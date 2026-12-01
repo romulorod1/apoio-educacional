@@ -2068,6 +2068,8 @@
     'modal-jogo-comecar': true,
     'modal-jogo-trilha': true,
     'modal-jogo-fim': true,
+    // os jogos (J3): o ateliê do boneco, por cima do começar ou da Trilha
+    'modal-jogo-boneco': true,
     // F5: o Voltar do aparelho fecha só o painel de assunto, e a aula atrás continua aberta
     'modal-tema': true
   };
@@ -2157,6 +2159,7 @@
     // os jogos (J2): a Trilha fechada por qualquer caminho guarda a partida no aparelho
     if (id === 'modal-jogo-trilha' && $('#' + id).classList.contains('aberto')) { try { trilhaFechou(); } catch (e) { jogoTrilha = null; } }
     if (id === 'modal-jogo-comecar') jogoComecar = null;
+    if (id === 'modal-jogo-boneco') jogoAtelie = null;
     var e = $('#' + id);
     var estavaAberto = e.classList.contains('aberto');
     if (estavaAberto && !fechandoPorVoltar && MODAIS_HISTORICO[id]) {
@@ -36197,7 +36200,9 @@
     certo: '<path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
     nao: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
     volta: '<path d="M6 8h9a5 5 0 010 10H8M6 8l4-4M6 8l4 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
-    apagar: '<path d="M8 6h12v12H8l-5-6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 9.5l5 5M16 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'
+    apagar: '<path d="M8 6h12v12H8l-5-6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 9.5l5 5M16 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    // J3: o dado do "Sortear um visual" (o da maquete)
+    dado: '<rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/><circle cx="15" cy="15" r="1.6" fill="currentColor"/><circle cx="15" cy="9" r="1.6" fill="currentColor"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/>'
   };
   function iconeDoJogo(nome, rotulo) {
     var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -36253,6 +36258,54 @@
       .sort(function (a, b) { return b.contas.aprovada - a.contas.aprovada; });
   }
   function historicoDoAluno(alunoId) { return (db.ajustes && db.ajustes[Jogos.PREFIXO_HISTORICO + alunoId]) || {}; }
+
+  // ---------- J3: o boneco do aluno e o visual por idade ----------
+  /* O boneco e o visual escolhido do aluno moram em 'jogo:avatar:<alunoId>'
+   * (ajustes, que sobem como registro; a exclusão do aluno leva a chave). O
+   * convidado escolhe um boneco que vale só na partida: ele fica na partida
+   * guardada no aparelho (partida.bonecos), nunca no banco. O visual (lúdico,
+   * do meio ou sóbrio) sai do ano escolar do cadastro e o aluno troca com um
+   * toque na janela de começar; a troca grava junto do boneco. */
+  var VISUAIS_DO_JOGO = [['ludico', 'Colorido'], ['meio', 'Claro'], ['sobrio', 'Escuro']];
+  var jogoAtelie = null;    // o ateliê do boneco aberto
+  function registroDoAvatar(alunoId) { return db.ajustes ? db.ajustes[Jogos.PREFIXO_AVATAR + alunoId] : undefined; }
+  function avatarDoAluno(alunoId) { return Jogos.lerAvatar(registroDoAvatar(alunoId)); }
+  function visualDoAlunoNoJogo(aluno) {
+    if (!aluno) return Jogos.VISUAL_SEM_ANO;
+    return Jogos.visualDoAluno(registroDoAvatar(aluno.id), anoEscolarCadastrado(aluno).ano);
+  }
+  function rotuloDoVisual(v) { return (VISUAIS_DO_JOGO.filter(function (x) { return x[0] === v; })[0] || ['', ''])[1]; }
+  /* Grava o boneco, as iniciais ou o visual do aluno (nunca o do convidado). */
+  function gravarAvatarDoAluno(alunoId, mudanca, depois) {
+    var chave = Jogos.PREFIXO_AVATAR + alunoId, novo;
+    try { novo = Jogos.mudarAvatar(registroDoAvatar(alunoId), mudanca, new Date()); } catch (e) { avisar('Este boneco não pôde ser guardado.'); return; }
+    gravarJogos(function () {
+      db.ajustes = db.ajustes || {};
+      db.ajustes[chave] = novo;
+    }, depois || function () {});
+  }
+  /* O que um jogador da partida mostra: o aluno, o dele (do banco); o
+   * convidado, o da partida; a professora, a inicial. */
+  function avatarDoJogador(partida, id) {
+    if (partida && id === partida.alunoId) return avatarDoAluno(id);
+    var b = partida && partida.bonecos ? partida.bonecos[id] : null;
+    return Jogos.lerAvatar(b ? { boneco: b } : null);
+  }
+  function nomeInteiroDoJogador(partida, j) {
+    var a = partida && j.id === partida.alunoId ? alunoPorId(j.id) : null;
+    return a ? a.nome : j.nome;
+  }
+  /* A figura de um jogador, para o placar, a vez, o fim e a janela de começar:
+   * o boneco num círculo na cor do jogador, as iniciais (só fora do lúdico) ou
+   * a inicial de hoje. */
+  function figuraDeJogador(avatar, visual, nome, nomeInteiro, cor, classe, expr) {
+    var fig = Jogos.figuraDoJogador(avatar, visual);
+    var caixa = el('span', { class: 'jt-peao-mini jg-fig ' + (classe || '') + (fig.tipo === 'boneco' ? ' jg-com-boneco' : ''),
+      style: 'border-color:' + cor + ';color:' + cor, 'aria-hidden': 'true', 'data-figura': fig.tipo });
+    if (fig.tipo === 'boneco') caixa.innerHTML = Jogos.desenharBoneco(fig.boneco, { expr: expr, rubor: expr === 'feliz', classe: 'jb-av' });
+    else caixa.textContent = fig.tipo === 'iniciais' ? Jogos.iniciaisDe(nomeInteiro || nome) : inicialDe(nome);
+    return caixa;
+  }
 
   // ---------- a partida guardada no aparelho ----------
   function lerPartidaGuardada(aulaId) {
@@ -36339,7 +36392,7 @@
     var prontos = baralhosProntosDoAluno(aluno.id);
     if (!prontos.length) { avisar('Nenhum baralho com cartas aprovadas para ' + primeiroNome(aluno.nome) + '.'); atualizarBlocoJogar(); return; }
     jogoComecar = { aulaId: aula.id, alunoId: aluno.id, baralhoId: prontos[0].id, convidado: false, professora: false,
-      casas: 30, opcao: Jogos.OPCAO_PADRAO, trocando: false };
+      casas: 30, opcao: Jogos.OPCAO_PADRAO, trocando: false, visual: visualDoAlunoNoJogo(aluno), bonecoConvidado: null };
     desenharComecarJogo();
     abrirModal('modal-jogo-comecar');
   }
@@ -36374,6 +36427,9 @@
     esq.appendChild(blocoDaEscolha('Jogo', [el('div', { class: 'jc-jogo', id: 'jogo-escolhido' }, [desenhoDaTrilha('jc-desenho'),
       el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', texto: 'Trilha de Cartas' }),
         el('span', { class: 'jc-apoio', texto: 'Peões, casas e estrelas. Cada acerto anda as casas da carta; errar não volta casa.' })])])]));
+    // J3: o boneco de cada jogador aluno (e o do convidado, só nesta partida) e o visual
+    esq.appendChild(blocoDaEscolha('Boneco', bonecosDoComecar(c, aluno, nome)));
+    esq.appendChild(blocoDaEscolha('Visual', visualDoComecar(c, aluno)));
     // Baralho, com Trocar
     var bb = item.dado.baralho;
     var linhaBaralho = el('div', { class: 'jc-baralho' }, [
@@ -36423,6 +36479,206 @@
     rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'jogo-comecar', texto: 'Começar', disabled: !(m && m.cartas.length),
       aoClick: comecarPartida }));
   }
+  /* J3: as linhas do boneco na janela de começar. O aluno monta o dele (grava);
+   * o convidado, ligado em Quem joga, escolhe um que vale só nesta partida. */
+  function bonecosDoComecar(c, aluno, nome) {
+    var linhas = [];
+    var av = avatarDoAluno(c.alunoId);
+    var temBoneco = !!av.boneco;
+    linhas.push(el('div', { class: 'jc-boneco', 'data-quem': 'aluno' }, [
+      figuraDeJogador(av, c.visual, nome, aluno && aluno.nome, CORES_DOS_PAPEIS.aluno, 'jc-fig', null),
+      el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', texto: nome }),
+        el('span', { class: 'jc-apoio', id: 'jogo-boneco-aluno-sub', texto: av.iniciais && c.visual !== 'ludico' ? 'Só as iniciais' : temBoneco ? 'Boneco guardado' : 'Sem boneco: aparece a inicial' })]),
+      el('button', { type: 'button', class: 'btn jc-trocar', id: 'jogo-boneco-aluno', texto: temBoneco ? 'Trocar o boneco' : 'Montar o boneco',
+        aoClick: function () {
+          abrirAtelie({ quem: 'aluno', alunoId: c.alunoId, nome: nome, nomeInteiro: aluno && aluno.nome, visual: c.visual,
+            depois: function () { if (jogoComecar === c) desenharComecarJogo(); } });
+        } })
+    ]));
+    if (c.convidado) {
+      var avC = Jogos.lerAvatar(c.bonecoConvidado ? { boneco: c.bonecoConvidado } : null);
+      linhas.push(el('div', { class: 'jc-boneco', 'data-quem': 'convidado' }, [
+        figuraDeJogador(avC, c.visual, 'Convidado', 'Convidado', CORES_DOS_PAPEIS.convidado, 'jc-fig', null),
+        el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', texto: 'Convidado' }),
+          el('span', { class: 'jc-apoio', texto: 'O boneco vale só nesta partida e não fica guardado.' })]),
+        el('button', { type: 'button', class: 'btn jc-trocar', id: 'jogo-boneco-convidado', texto: c.bonecoConvidado ? 'Trocar o boneco' : 'Escolher boneco',
+          aoClick: function () {
+            abrirAtelie({ quem: 'convidado', alunoId: 'convidado', nome: 'Convidado', nomeInteiro: 'Convidado', visual: c.visual, boneco: c.bonecoConvidado,
+              aoPronto: function (b) { c.bonecoConvidado = b; },
+              depois: function () { if (jogoComecar === c) desenharComecarJogo(); } });
+          } })
+      ]));
+    }
+    return linhas;
+  }
+  /* J3: o visual da partida. O padrão vem do ano escolar; trocar grava, junto
+   * do boneco, e vale para as próximas partidas do aluno. */
+  function visualDoComecar(c, aluno) {
+    var seg = el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Visual do jogo' });
+    VISUAIS_DO_JOGO.forEach(function (v) {
+      seg.appendChild(el('button', { type: 'button', class: 'opcao-seg' + (c.visual === v[0] ? ' ativa' : ''), 'data-visual': v[0], 'aria-pressed': c.visual === v[0] ? 'true' : 'false',
+        texto: v[1], aoClick: function () {
+          if (c.visual === v[0]) return;
+          c.visual = v[0];
+          desenharComecarJogo();
+          if (podeGravarJogos()) gravarAvatarDoAluno(c.alunoId, { visual: v[0] });
+        } }));
+    });
+    var ano = aluno ? anoEscolarCadastrado(aluno).ano : '';
+    var doAno = Jogos.visualPadraoDoAno(ano);
+    var frase = doAno ? 'Pelo ano escolar (' + (Core.ANOS_ESCOLARES[ano] || ano) + '), o padrão é ' + rotuloDoVisual(doAno) + '.' :
+      'Sem ano escolar no cadastro: o padrão é ' + rotuloDoVisual(Jogos.VISUAL_SEM_ANO) + '.';
+    return [seg, el('p', { class: 'jc-frase', id: 'jogo-frase-visual', texto: frase + ' A escolha fica guardada para as próximas partidas.' })];
+  }
+  // ---------- J3: o ateliê do boneco (como a maquete ludica-avatar) ----------
+  /* Pele; cabelo e camisa (o corte, a cor, lisa ou listrada de 2 ou 3 cores);
+   * óculos; acessório (boné ou fone, com a cor), mais "Sortear um visual". No
+   * do meio e no sóbrio, "Só as iniciais". Voltar não grava nada; Pronto (ou
+   * Salvar) grava o do aluno em 'jogo:avatar:<alunoId>' e devolve o do
+   * convidado para a partida, sem gravar. */
+  var ABAS_DO_ATELIE = [['pele', 'Pele'], ['cabelo', 'Cabelo e camisa'], ['oculos', 'Óculos'], ['acessorio', 'Acessórios']];
+  var NOMES_DOS_CORTES = { curto: 'Curto', cacheado: 'Cacheado', longo: 'Longo', coque: 'Coque', trancas: 'Tranças', black: 'Black', raspado: 'Raspado' };
+  var NOMES_DOS_OCULOS = { nenhum: 'Sem óculos', redondo: 'Redondo', quadrado: 'Quadrado' };
+  var NOMES_DOS_ACESSORIOS = { nenhum: 'Nenhum', bone: 'Boné', fone: 'Fone' };
+  var NOMES_DAS_CORES = { '#2B1B14': 'preto', '#6B4423': 'castanho', '#B5651D': 'ruivo', '#E0B050': 'loiro', '#C0392B': 'vermelho', '#8B6CF0': 'roxo',
+    '#FF7A59': 'coral', '#FFF4DC': 'creme', '#FFC533': 'amarelo', '#2DBE8F': 'verde', '#4DA8FF': 'azul', '#F06292': 'rosa' };
+  function abrirAtelie(a) {
+    var antes = a.quem === 'aluno' ? avatarDoAluno(a.alunoId) : Jogos.lerAvatar(a.boneco ? { boneco: a.boneco } : null);
+    jogoAtelie = { quem: a.quem, alunoId: a.alunoId, nome: a.nome, nomeInteiro: a.nomeInteiro, visual: Jogos.VISUAIS.indexOf(a.visual) >= 0 ? a.visual : Jogos.VISUAL_SEM_ANO,
+      boneco: antes.boneco || Jogos.sortearBoneco(String(a.alunoId) + '|' + Date.now()), iniciais: a.quem === 'aluno' && antes.iniciais,
+      aba: 'cabelo', aoPronto: a.aoPronto || null, depois: a.depois || null, gravando: false };
+    desenharAtelie();
+    abrirModal('modal-jogo-boneco');
+  }
+  function mudarNoAtelie(mudanca) {
+    var t = jogoAtelie;
+    if (!t) return;
+    var b = Object.assign({}, t.boneco, mudanca);
+    if (b.acessorio && !b.corAcessorio) b.corAcessorio = Jogos.CORES_DA_ROUPA[0];
+    if (!b.acessorio) b.corAcessorio = null;
+    if (Jogos.normalizarBoneco(b)) t.boneco = b;
+    desenharAtelie();
+  }
+  function botaoDeCor(cor, ativa, rotulo, aoClick, classe) {
+    return el('button', { type: 'button', class: 'jb-cor' + (ativa ? ' ativa' : '') + (classe ? ' ' + classe : ''), 'aria-pressed': ativa ? 'true' : 'false',
+      'aria-label': rotulo, 'data-cor': cor, aoClick: aoClick }, [el('span', { class: 'jb-cor-miolo', style: 'background:' + cor, 'aria-hidden': 'true' })]);
+  }
+  function opcaoComBoneco(b, ativa, rotulo, dado, aoClick) {
+    var bt = el('button', { type: 'button', class: 'jb-op' + (ativa ? ' ativa' : ''), 'aria-pressed': ativa ? 'true' : 'false', 'aria-label': rotulo, 'data-op': dado, aoClick: aoClick });
+    bt.innerHTML = Jogos.desenharBoneco(b, { classe: 'jb-av' });
+    return bt;
+  }
+  function linhaDeCores(rotulo, cores, atual, nomeDe, aoEscolher, classe) {
+    return el('div', { class: 'jb-linha' }, [el('span', { class: 'jb-rotulo', texto: rotulo })].concat(cores.map(function (k, i) {
+      return botaoDeCor(k, k === atual, rotulo + ': ' + nomeDe(k, i), function () { aoEscolher(k, i); }, classe);
+    })));
+  }
+  function painelDoAtelie(t) {
+    var b = t.boneco, p = el('div', { class: 'jb-painel', id: 'jb-painel', role: 'tabpanel', 'aria-labelledby': 'jb-aba-' + t.aba });
+    var nomeCor = function (k) { return NOMES_DAS_CORES[k] || k; };
+    if (t.aba === 'pele') {
+      p.appendChild(el('h4', { class: 'jb-grupo', texto: 'Pele' }));
+      p.appendChild(el('div', { class: 'jb-linha jb-ops' }, Jogos.PELES.map(function (k, i) {
+        return opcaoComBoneco(Object.assign({}, b, { pele: i }), b.pele === i, 'Pele ' + (i + 1), 'pele-' + i, function () { mudarNoAtelie({ pele: i }); });
+      })));
+    } else if (t.aba === 'cabelo') {
+      p.appendChild(el('h4', { class: 'jb-grupo', texto: 'Cabelo' }));
+      p.appendChild(el('div', { class: 'jb-linha jb-ops' }, Jogos.CORTES.map(function (k) {
+        return opcaoComBoneco(Object.assign({}, b, { cabelo: k, oculos: null, acessorio: null, corAcessorio: null }), b.cabelo === k, 'Cabelo ' + NOMES_DOS_CORTES[k], 'cabelo-' + k,
+          function () { mudarNoAtelie({ cabelo: k }); });
+      })));
+      p.appendChild(linhaDeCores('Cor', Jogos.CORES_DO_CABELO, b.corCabelo, nomeCor, function (k) { mudarNoAtelie({ corCabelo: k }); }, 'jb-cor-cabelo'));
+      p.appendChild(el('h4', { class: 'jb-grupo', texto: 'Camisa' }));
+      var n = b.camisa === 'lisa' ? 1 : b.cores.length;
+      p.appendChild(el('div', { class: 'jb-linha' }, [[1, 'Lisa'], [2, 'Listrada, 2 cores'], [3, 'Listrada, 3 cores']].map(function (o) {
+        return el('button', { type: 'button', class: 'jb-tipo' + (n === o[0] ? ' ativa' : ''), 'aria-pressed': n === o[0] ? 'true' : 'false', 'data-camisa': o[0], texto: o[1],
+          aoClick: function () {
+            var cores = b.cores.slice(0, o[0]);
+            Jogos.CORES_DA_ROUPA.forEach(function (k) { if (cores.length < o[0] && cores.indexOf(k) < 0) cores.push(k); });
+            mudarNoAtelie({ camisa: o[0] === 1 ? 'lisa' : 'listrada', cores: cores });
+          } });
+      })));
+      b.cores.forEach(function (atual, i) {
+        p.appendChild(linhaDeCores('Cor ' + (i + 1), Jogos.CORES_DA_ROUPA, atual, nomeCor, function (k) {
+          var cores = b.cores.slice(); cores[i] = k; mudarNoAtelie({ cores: cores });
+        }, 'jb-cor-camisa-' + (i + 1)));
+      });
+    } else if (t.aba === 'oculos') {
+      p.appendChild(el('h4', { class: 'jb-grupo', texto: 'Óculos' }));
+      p.appendChild(el('div', { class: 'jb-linha jb-ops' }, Jogos.OCULOS.map(function (k) {
+        var nome = NOMES_DOS_OCULOS[k || 'nenhum'];
+        return opcaoComBoneco(Object.assign({}, b, { oculos: k }), b.oculos === k, nome, 'oculos-' + (k || 'nenhum'), function () { mudarNoAtelie({ oculos: k }); });
+      })));
+    } else {
+      p.appendChild(el('h4', { class: 'jb-grupo', texto: 'Acessórios' }));
+      p.appendChild(el('div', { class: 'jb-linha jb-ops' }, Jogos.ACESSORIOS.map(function (k) {
+        var nome = NOMES_DOS_ACESSORIOS[k || 'nenhum'];
+        var prev = Object.assign({}, b, { acessorio: k, corAcessorio: k ? (b.corAcessorio || Jogos.CORES_DA_ROUPA[0]) : null });
+        return opcaoComBoneco(prev, b.acessorio === k, nome, 'acessorio-' + (k || 'nenhum'), function () { mudarNoAtelie({ acessorio: k }); });
+      })));
+      if (b.acessorio) p.appendChild(linhaDeCores('Cor', Jogos.CORES_DA_ROUPA, b.corAcessorio, nomeCor, function (k) { mudarNoAtelie({ corAcessorio: k }); }, 'jb-cor-acessorio'));
+    }
+    return p;
+  }
+  function desenharAtelie() {
+    var t = jogoAtelie, corpo = $('#corpo-modal-jogo-boneco'), rodape = $('#rodape-modal-jogo-boneco');
+    if (!t || !corpo) return;
+    var ludico = t.visual === 'ludico', aluno = t.quem === 'aluno';
+    var janela = $('#modal-jogo-boneco');
+    janela.setAttribute('data-visual', t.visual);
+    janela.setAttribute('data-quem', t.quem);
+    $('#titulo-modal-jogo-boneco').textContent = ludico ? 'Monte o seu boneco' : 'Seu boneco';
+    var rolagem = corpo.scrollTop;
+    corpo.innerHTML = '';
+    rodape.innerHTML = '';
+    var cor = CORES_DOS_PAPEIS[aluno ? 'aluno' : 'convidado'];
+    var palco = el('div', { class: 'jb-palco', id: 'jb-palco', style: 'border-color:' + cor });
+    if (t.iniciais && !ludico) palco.appendChild(el('span', { class: 'jb-palco-iniciais', id: 'jb-palco-iniciais', style: 'color:' + cor, texto: Jogos.iniciaisDe(t.nomeInteiro || t.nome) }));
+    else palco.innerHTML = Jogos.desenharBoneco(t.boneco, { expr: ludico ? 'feliz' : null, rubor: ludico, classe: 'jb-av jb-av-grande' });
+    var espelho = el('div', { class: 'jb-espelho' }, [palco, el('div', { class: 'jb-nome', id: 'jb-nome', texto: t.nome })]);
+    if (aluno && !ludico) {
+      var alterna = el('div', { class: 'segmentado jb-alterna', role: 'group', 'aria-label': 'Como aparece no jogo' });
+      [[false, 'Boneco'], [true, 'Só as iniciais']].forEach(function (o) {
+        alterna.appendChild(el('button', { type: 'button', class: 'opcao-seg' + (t.iniciais === o[0] ? ' ativa' : ''), 'aria-pressed': t.iniciais === o[0] ? 'true' : 'false',
+          'data-iniciais': String(o[0]), texto: o[1], aoClick: function () { t.iniciais = o[0]; desenharAtelie(); } }));
+      });
+      espelho.appendChild(alterna);
+    }
+    espelho.appendChild(el('button', { type: 'button', class: 'jb-sortear', id: 'jb-sortear', aoClick: function () {
+      t.boneco = Jogos.sortearBoneco(String(t.alunoId) + '|' + Date.now() + '|' + Math.random(), t.boneco);
+      desenharAtelie();
+    } }, [iconeDoJogo('dado'), 'Sortear um visual']));
+    var abas = el('div', { class: 'jb-abas', role: 'tablist', 'aria-label': 'Partes do boneco' });
+    ABAS_DO_ATELIE.forEach(function (a) {
+      abas.appendChild(el('button', { type: 'button', class: 'jb-aba' + (t.aba === a[0] ? ' ativa' : ''), id: 'jb-aba-' + a[0], role: 'tab', 'aria-selected': t.aba === a[0] ? 'true' : 'false',
+        'aria-controls': 'jb-painel', texto: a[1], aoClick: function () { t.aba = a[0]; desenharAtelie(); } }));
+    });
+    var opcoes = el('div', { class: 'jb-opcoes' }, [abas, painelDoAtelie(t)]);
+    corpo.appendChild(el('div', { class: 'jb-grade' }, [espelho, opcoes]));
+    corpo.scrollTop = rolagem;
+    rodape.appendChild(el('button', { type: 'button', class: 'jb-leve esquerda', id: 'jb-voltar', texto: 'Voltar', aoClick: function () { fecharModal('modal-jogo-boneco'); } }));
+    rodape.appendChild(el('button', { type: 'button', class: 'jb-pronto', id: 'jb-pronto', disabled: t.gravando, aoClick: prontoNoAtelie }, [iconeDoJogo('certo'), ludico ? 'Pronto!' : 'Salvar']));
+  }
+  function prontoNoAtelie() {
+    var a = jogoAtelie;
+    if (!a || a.gravando) return;
+    var boneco = Jogos.normalizarBoneco(a.boneco);
+    if (!boneco) return;
+    var depois = a.depois;
+    /* O convidado: o boneco volta para a partida e NÃO grava (não há aluno). */
+    if (a.quem !== 'aluno') {
+      if (a.aoPronto) a.aoPronto(boneco);
+      fecharModal('modal-jogo-boneco', function () { if (depois) depois(); });
+      return;
+    }
+    if (!podeGravarJogos()) return;
+    a.gravando = true;
+    gravarAvatarDoAluno(a.alunoId, { boneco: boneco, iniciais: !!a.iniciais }, function (ok) {
+      if (jogoAtelie === a) fecharModal('modal-jogo-boneco', function () { if (depois) depois(); });
+      else if (depois) depois();
+      avisar(ok ? (a.iniciais ? 'Pronto: no jogo, aparecem as iniciais.' : 'O boneco ficou guardado.') : 'O boneco não pôde ser guardado agora.');
+    });
+  }
   function comecarPartida() {
     var c = jogoComecar;
     if (!c) return;
@@ -36444,7 +36700,9 @@
       aulaId: c.aulaId, alunoId: c.alunoId, baralhoId: item.id, opcao: c.opcao, papeis: papeis, itens: itens,
       estado: Jogos.novaPartida({ jogadores: jogadores, monte: m.cartas.map(function (it) { return it.cartaId; }), premios: premios,
         casas: c.casas, inicio: new Date().toISOString(), estrelas: true }),
-      dica: false, menosMovimento: false
+      dica: false, menosMovimento: false,
+      // J3: o visual da partida e o boneco do convidado (só aqui, no aparelho; nunca no banco)
+      visual: c.visual, bonecos: c.convidado && c.bonecoConvidado ? { convidado: c.bonecoConvidado } : {}
     };
     guardarPartida(partida);
     jogoComecar = null;
@@ -36459,6 +36717,14 @@
   function jogadorDaTrilha(id) {
     return (jogoTrilha.partida.estado.jogadores.filter(function (j) { return j.id === id; })[0]) || { id: id, nome: '?' };
   }
+  /* O visual da partida aberta (a partida de antes do J3 não tem: vale o do aluno). */
+  function visualDaTrilha() {
+    var p = jogoTrilha && jogoTrilha.partida;
+    if (!p) return Jogos.VISUAL_SEM_ANO;
+    if (Jogos.VISUAIS.indexOf(p.visual) < 0) p.visual = visualDoAlunoNoJogo(alunoPorId(p.alunoId));
+    return p.visual;
+  }
+  function comPipa() { return visualDaTrilha() === 'ludico'; }
   function menosMovimento() {
     if (jogoTrilha && jogoTrilha.partida.menosMovimento) return true;
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -36556,7 +36822,11 @@
   function tabuleiroDaTrilha(e) {
     var g = geometriaDaPartida(), i, p, s = '', L = g.larg;
     var estrelas = e.estrelas || [];
-    // cenário: morros, nuvens e árvores, formas simples
+    /* J3: as cores do tabuleiro saem dos tokens do visual (as classes jt-t-*
+     * recebem fill e stroke do CSS, que vence o atributo); o atributo fica como
+     * o desenho lúdico de reserva. O cenário (morros, nuvens e árvores) é só do
+     * lúdico: o do meio e o sóbrio têm o fundo pontilhado. */
+    s += '<g class="jt-cenario">';
     s += '<path d="M0 ' + g.alt + ' L0 ' + (g.alt - 190) + ' C' + (L * 0.17) + ' ' + (g.alt - 250) + ' ' + (L * 0.33) + ' ' + (g.alt - 150) + ' ' + (L * 0.5) + ' ' + (g.alt - 190) +
       ' C' + (L * 0.69) + ' ' + (g.alt - 240) + ' ' + (L * 0.84) + ' ' + (g.alt - 160) + ' ' + L + ' ' + (g.alt - 210) + ' L' + L + ' ' + g.alt + ' Z" fill="#DDF2C4"/>';
     [[L * 0.18, 52, 0.9], [L * 0.72, 48, 1]].forEach(function (n) {
@@ -36569,37 +36839,49 @@
         s += '<rect x="' + (x - 4) + '" y="' + (yv + 4) + '" width="8" height="16" rx="3" fill="#B98A5A"/><circle cx="' + x + '" cy="' + (yv - 4) + '" r="17" fill="#7FCB8B"/>';
       });
     }
+    s += '</g>';
     var d = '';
     for (i = 0; i <= e.casas; i++) { p = pontoDaCasa(i, g); d += (i ? ' L' : 'M') + p.x + ' ' + p.y; }
-    s += '<path d="' + d + '" fill="none" stroke="#F2DDA9" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>';
-    s += '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 16" stroke-linecap="round" opacity=".9"/>';
+    s += '<path class="jt-t-caminho" d="' + d + '" fill="none" stroke="#F2DDA9" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>';
+    s += '<path class="jt-t-caminho-ponto" d="' + d + '" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 16" stroke-linecap="round" opacity=".9"/>';
     for (i = 0; i <= e.casas; i++) {
       p = pontoDaCasa(i, g);
       if (i === 0 || i === e.casas) {
         var fim = i === e.casas;
-        s += '<g class="jt-casa" data-casa="' + i + '"><rect x="' + (p.x - 46) + '" y="' + (p.y - 40) + '" width="92" height="80" rx="24" fill="' + (fim ? '#3B2A4A' : '#fff') +
+        s += '<g class="jt-casa" data-casa="' + i + '"><rect class="' + (fim ? 'jt-t-chegada' : 'jt-t-ponta') + '" x="' + (p.x - 46) + '" y="' + (p.y - 40) + '" width="92" height="80" rx="24" fill="' + (fim ? '#3B2A4A' : '#fff') +
           '" stroke="' + (fim ? '#FFC533' : '#3B2A4A') + '" stroke-width="5"/>';
-        s += '<text x="' + p.x + '" y="' + (p.y + 7) + '" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="' + (fim ? 16 : 19) +
+        s += '<text class="' + (fim ? 'jt-t-chegada-texto' : 'jt-t-ponta-texto') + '" x="' + p.x + '" y="' + (p.y + 7) + '" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="' + (fim ? 16 : 19) +
           '" fill="' + (fim ? '#FFC533' : '#3B2A4A') + '">' + (fim ? 'CHEGADA' : 'INÍCIO') + '</text></g>';
         continue;
       }
       var estrela = estrelas.indexOf(i) >= 0;
       s += '<g class="jt-casa' + (estrela ? ' jt-casa-estrela' : '') + '" data-casa="' + i + '">';
-      s += '<rect x="' + (p.x - 35) + '" y="' + (p.y - 29) + '" width="70" height="66" rx="20" fill="rgba(59,42,74,.16)"/>';
-      s += '<rect x="' + (p.x - 35) + '" y="' + (p.y - 35) + '" width="70" height="66" rx="20" fill="' + (estrela ? '#fff' : CORES_DAS_CASAS[i % 5]) +
+      s += '<rect class="jt-t-sombra" x="' + (p.x - 35) + '" y="' + (p.y - 29) + '" width="70" height="66" rx="20" fill="rgba(59,42,74,.16)"/>';
+      s += '<rect class="' + (estrela ? 'jt-t-estrela' : 'jt-t-casa jt-t-c' + (i % 5)) + '" x="' + (p.x - 35) + '" y="' + (p.y - 35) + '" width="70" height="66" rx="20" fill="' + (estrela ? '#fff' : CORES_DAS_CASAS[i % 5]) +
         '" stroke="' + (estrela ? '#FFC533' : '#fff') + '" stroke-width="4"/>';
-      if (estrela) s += '<g transform="translate(' + (p.x - 19) + ' ' + (p.y - 21) + ') scale(1.6)" color="#FFB300">' + ICONES_DO_JOGO.estrela + '</g>';
-      else s += '<text x="' + p.x + '" y="' + (p.y + 10) + '" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="28" fill="#fff">' + i + '</text>';
+      if (estrela) s += '<g class="jt-t-estrela-cor" transform="translate(' + (p.x - 19) + ' ' + (p.y - 21) + ') scale(1.6)" color="#FFB300">' + ICONES_DO_JOGO.estrela + '</g>';
+      else s += '<text class="jt-t-num" x="' + p.x + '" y="' + (p.y + 10) + '" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="28" fill="#fff">' + i + '</text>';
       s += '</g>';
     }
-    // os peões: até o J3, um círculo com a inicial, na cor do jogador
+    /* Os peões (J3): o boneco do jogador recortado no círculo, na cor dele; as
+     * iniciais (fora do lúdico, se ele escolheu); ou o círculo com a inicial de
+     * hoje. O peão de quem ainda não tem boneco abre o ateliê no toque. */
+    var visual = visualDaTrilha(), partida = jogoTrilha.partida;
     e.jogadores.forEach(function (j, k) {
       var cor = corDoJogador(j.id);
-      s += '<g class="jt-peao" id="jt-peao-' + k + '" data-jogador="' + String(j.id).replace(/[^A-Za-z0-9_:-]/g, '') + '">' +
+      var fig = Jogos.figuraDoJogador(avatarDoJogador(partida, j.id), visual);
+      var dentro;
+      if (fig.tipo === 'boneco') {
+        var corpo = Jogos.desenharBoneco(fig.boneco, { id: 'jt-pb' + k, classe: 'jb-av' }).replace('<svg ', '<svg x="-27" y="-24" width="54" height="59.4" ');
+        dentro = '<clipPath id="jt-pc-' + k + '"><circle r="25"/></clipPath><g clip-path="url(#jt-pc-' + k + ')">' + corpo + '</g>';
+      } else {
+        var letras = fig.tipo === 'iniciais' ? Jogos.iniciaisDe(nomeInteiroDoJogador(partida, j)) : inicialDe(j.nome);
+        dentro = '<text y="10" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="' + (letras.length > 1 ? 24 : 30) + '" fill="' + cor + '">' +
+          letras.replace(/[<>&"]/g, '') + '</text>';
+      }
+      s += '<g class="jt-peao" id="jt-peao-' + k + '" data-k="' + k + '" data-figura="' + fig.tipo + '" data-jogador="' + String(j.id).replace(/[^A-Za-z0-9_:-]/g, '') + '">' +
         '<circle class="jt-peao-halo" r="38" fill="' + cor + '" opacity=".22"/>' +
-        '<path d="M-9 24 L0 40 L9 24 Z" fill="' + cor + '"/><circle r="28" fill="#fff" stroke="' + cor + '" stroke-width="6"/>' +
-        '<text y="10" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="30" fill="' + cor + '">' +
-        inicialDe(j.nome).replace(/[<>&"]/g, '') + '</text></g>';
+        '<path d="M-9 24 L0 40 L9 24 Z" fill="' + cor + '"/><circle class="jt-t-peao" r="28" fill="#fff" stroke="' + cor + '" stroke-width="6"/>' + dentro + '</g>';
     });
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'jt-tabuleiro');
@@ -36608,6 +36890,11 @@
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Tabuleiro da Trilha, ' + e.casas + ' casas');
     svg.innerHTML = s;
+    // J3: o toque no peão de quem ainda não tem boneco abre o ateliê
+    svg.addEventListener('click', function (ev) {
+      var alvo = ev.target && ev.target.closest ? ev.target.closest('.jt-peao') : null;
+      if (alvo) tocarNoPeao(Number(alvo.getAttribute('data-k')));
+    });
     return svg;
   }
   function lugarDoPeao(casa, deslocamento, g) {
@@ -36649,6 +36936,8 @@
     jogoTrilha.colunas = colunasDaTrilha(e.casas);
     raiz.innerHTML = '';
     raiz.classList.toggle('jt-menos-movimento', !!jogoTrilha.partida.menosMovimento);
+    // J3: o visual (lúdico, do meio ou sóbrio) muda só os tokens da janela
+    $('#modal-jogo-trilha').setAttribute('data-visual', visualDaTrilha());
     raiz.appendChild(el('div', { class: 'jt-barra' }, [
       el('button', { type: 'button', class: 'jt-redondo', id: 'jt-sair', 'aria-label': 'Sair', aoClick: pausarTrilha }, [iconeDoJogo('sair')]),
       el('h2', { class: 'jt-titulo', texto: 'Trilha de Cartas' }),
@@ -36664,9 +36953,27 @@
     posicionarPeoes();
     desenharCamadaDaTrilha();
   }
-  function peaoPequeno(j, classe) {
-    var cor = corDoJogador(j.id);
-    return el('span', { class: 'jt-peao-mini ' + (classe || ''), style: 'border-color:' + cor + ';color:' + cor, 'aria-hidden': 'true', texto: inicialDe(j.nome) });
+  function peaoPequeno(j, classe, expr) {
+    var p = jogoTrilha.partida;
+    return figuraDeJogador(avatarDoJogador(p, j.id), visualDaTrilha(), j.nome, nomeInteiroDoJogador(p, j), corDoJogador(j.id), classe, expr);
+  }
+  /* O primeiro toque no peão (J3): quem ainda não tem boneco monta o dele. O
+   * do aluno grava; o do convidado vale só nesta partida (fica na partida
+   * guardada no aparelho). A professora fica com a inicial. Com a carta, a
+   * pausa ou a animação por cima, o toque não faz nada. */
+  function tocarNoPeao(k) {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno || jogoTrilha.pausa) return;
+    var p = jogoTrilha.partida, e = p.estado, j = e.jogadores[k];
+    if (!j || e.aberta || e.fim) return;
+    var av = avatarDoJogador(p, j.id);
+    if (av.boneco || av.iniciais) return;
+    var redesenhar = function () { if (jogoTrilha && jogoTrilha.partida === p) desenharJogoTrilha(); };
+    if (j.id === p.alunoId) {
+      abrirAtelie({ quem: 'aluno', alunoId: j.id, nome: j.nome, nomeInteiro: nomeInteiroDoJogador(p, j), visual: visualDaTrilha(), depois: redesenhar });
+    } else if (p.papeis && p.papeis[j.id] === 'convidado') {
+      abrirAtelie({ quem: 'convidado', alunoId: 'convidado', nome: j.nome, nomeInteiro: j.nome, visual: visualDaTrilha(),
+        aoPronto: function (b) { p.bonecos = p.bonecos || {}; p.bonecos[j.id] = b; guardarPartida(p); }, depois: redesenhar });
+    }
   }
   function fraseDaPipa() {
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, ult = jogoTrilha.ultimoRetorno;
@@ -36681,7 +36988,7 @@
     }
     if (ult && ult.ultimaVoltaAgora) partes.push('Última volta! ' + jogadorDaTrilha(e.ultimaVolta.jogadorId).nome + ' entrou nas 5 últimas casas.');
     if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
-    else partes.push(partes.length ? 'Agora é a vez de ' + vez.nome + '.' : 'Sua vez, ' + vez.nome + '! Toque em Pegar carta.');
+    else partes.push(partes.length ? 'Agora é a vez de ' + vez.nome + '.' : comPipa() ? 'Sua vez, ' + vez.nome + '! Toque em Pegar carta.' : 'Vez de ' + vez.nome + '. Toque em Pegar carta.');
     return partes.join(' ');
   }
   function desenharLadoDaTrilha() {
@@ -36694,8 +37001,8 @@
     if (festa) {
       var jr = jogadorDaTrilha(ret.jogadorId);
       lado.appendChild(el('div', { class: 'jt-cartao jt-festa', id: 'jt-festa', role: 'status' }, [
-        peaoPequeno(jr, 'jt-peao-grande'),
-        el('div', { class: 'jt-festa-tit', texto: 'Mandou bem, ' + jr.nome + '!' }),
+        peaoPequeno(jr, 'jt-peao-grande', 'feliz'),
+        el('div', { class: 'jt-festa-tit', texto: comPipa() ? 'Mandou bem, ' + jr.nome + '!' : 'Boa, ' + jr.nome + '.' }),
         el('span', { class: 'jt-mais' }, [iconeDoJogo('estrela'), '+ ' + plural(ret.andou, 'casa', 'casas')])
       ]));
     } else {
@@ -36729,7 +37036,8 @@
       ]));
     });
     lado.appendChild(placar);
-    lado.appendChild(el('div', { class: 'jt-fala' }, [pipaDoJogo(festa), el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: fraseDaPipa() })]));
+    // a Pipa só no lúdico; no do meio e no sóbrio, o balão sem mascote
+    lado.appendChild(el('div', { class: 'jt-fala' }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: fraseDaPipa() })]));
     var ultima = $('#jt-ultima-volta');
     if (ultima) ultima.hidden = !Jogos.naUltimaVolta(e);
     posicionarPeoes(anim ? anim.jogadorId : null);
@@ -36972,7 +37280,7 @@
     }
     var certoTexto = respostaCertaEmTexto(c);
     miolo.appendChild(el('div', { class: 'jt-explica', id: 'jt-explica' }, [
-      pipaDoJogo(false),
+      comPipa() ? pipaDoJogo(false) : null,
       el('div', { class: 'jt-explica-texto' }, [
         el('div', { class: 'jt-explica-tit' }, ['Não foi dessa vez, ' + jog.nome + '.'].concat(certoTexto && c.tipo !== 'aberta' ? [' A resposta é '].concat(textoComFracoes(certoTexto), ['.']) : [])),
         c.tipo === 'aberta' ? el('p', {}, [el('b', { texto: 'Resposta esperada: ' })].concat(textoComFracoes(certoTexto))) : null,
@@ -37126,7 +37434,11 @@
     else titulo = 'Partida encerrada';
     var min = minutosDaPartida(e);
     quem.innerHTML = '';
-    quem.appendChild(el('span', { class: 'jt-peao-mini jf-peao', style: 'border-color:' + CORES_DOS_PAPEIS.aluno + ';color:' + CORES_DOS_PAPEIS.aluno, 'aria-hidden': 'true', texto: inicialDe(aluno.nome) }));
+    // J3: o boneco do aluno (ou as iniciais, ou a inicial), no visual da partida
+    var visualDoFim = Jogos.VISUAIS.indexOf(p.visual) >= 0 ? p.visual : visualDoAlunoNoJogo(alunoPorId(p.alunoId));
+    var alunoDoFim = alunoPorId(p.alunoId);
+    quem.appendChild(figuraDeJogador(avatarDoAluno(p.alunoId), visualDoFim, aluno.nome, alunoDoFim ? alunoDoFim.nome : aluno.nome, CORES_DOS_PAPEIS.aluno, 'jf-peao',
+      e.fim && e.fim.vencedor === p.alunoId ? 'feliz' : null));
     quem.appendChild(el('div', { class: 'jf-quem-texto' }, [el('h3', { id: 'titulo-modal-jogo-fim', texto: titulo }),
       el('span', { class: 'jf-sub', texto: [f.baralho.baralho.titulo, min ? min + ' min' : '', plural(res.total, 'carta', 'cartas')].filter(Boolean).join(' · ') })]));
     corpo.innerHTML = '';

@@ -22,7 +22,10 @@
  *     fixa (avançar 1 ou mais uma carta) e a marca da última volta;
  *   - resumoDaPartida: acerto por assunto, as erradas e o texto sugerido do
  *     relato, por modelo, sem IA;
- *   - alunoDoBaralho: a ligação do baralho com o aluno (o nome do `para`).
+ *   - alunoDoBaralho: a ligação do baralho com o aluno (o nome do `para`);
+ *   - J3: o boneco do aluno (normalizarBoneco, mudarAvatar, sortearBoneco,
+ *     desenharBoneco) e o visual por idade (visualPadraoDoAno, visualDoAluno),
+ *     guardados em 'jogo:avatar:<alunoId>'.
  *
  * Onde se guarda (app.js, padrão do planejamento): db.ajustes, nas chaves
  * 'jogo:baralho:<id>' (o JSON inteiro), 'jogo:aprovacao:<id>' (o que ela
@@ -813,6 +816,208 @@
     return [PREFIXO_HISTORICO + alunoId, PREFIXO_AVATAR + alunoId];
   }
 
+  // ------------------------------------------------------------------ J3: o boneco e o visual
+
+  /* O boneco do aluno (PLANO, seção 5) e o visual do jogo por idade (seção 4).
+   * Guarda-se em 'jogo:avatar:<alunoId>', sem sufixo, um registro pequeno:
+   *   { versao: 1, boneco: {...} | null, iniciais: true | false,
+   *     visual: 'ludico' | 'meio' | 'sobrio' | null, atualizadoEm }
+   * O boneco é feito só de escolhas de listas fixas (a cor é uma das da
+   * paleta, nunca um texto livre): o que chega fora delas não vira boneco
+   * (normalizarBoneco devolve null e fica o círculo com a inicial). Campo a
+   * mais, de uma versão mais nova do app, não estraga o registro: é mantido. */
+  var VISUAIS = ['ludico', 'meio', 'sobrio'];
+  var VISUAL_SEM_ANO = 'ludico';   // sem ano no cadastro: o visual do J2, e ela troca com um toque
+  var PELES = ['#FBD9BF', '#F1C19C', '#DDA36F', '#B97A4E', '#8D5A3A', '#5E3B28'];
+  var SOMBRAS_DA_PELE = ['#EDBFA0', '#DDA57C', '#C4884F', '#9C633C', '#73472C', '#48291B'];
+  var CORTES = ['curto', 'cacheado', 'longo', 'coque', 'trancas', 'black', 'raspado'];
+  var CORES_DO_CABELO = ['#2B1B14', '#6B4423', '#B5651D', '#E0B050', '#C0392B', '#8B6CF0'];
+  var CORES_DA_ROUPA = ['#FF7A59', '#FFF4DC', '#FFC533', '#2DBE8F', '#4DA8FF', '#8B6CF0', '#F06292'];
+  var OCULOS = [null, 'redondo', 'quadrado'];
+  var ACESSORIOS = [null, 'bone', 'fone'];
+  /* O ano escolar do cadastro (Core.ANOS_ESCOLARES) e o visual que ele pede:
+   * lúdico do 2º ao 5º ano, o do meio do 6º ao 8º, sóbrio do 9º ao médio (e
+   * no cursinho). Fora da escola, outro ou sem ano: nenhum (vale o padrão). */
+  var VISUAL_DO_ANO = { '02': 'ludico', '03': 'ludico', '04': 'ludico', '05': 'ludico', '06': 'meio', '07': 'meio', '08': 'meio',
+    '09': 'sobrio', em1: 'sobrio', em2: 'sobrio', em3: 'sobrio', cursinho: 'sobrio' };
+
+  function naLista(lista, v) { return lista.indexOf(v) >= 0; }
+  /* O boneco válido, só com as partes conhecidas, ou null. */
+  function normalizarBoneco(b) {
+    if (!ehObjeto(b)) return null;
+    if (typeof b.pele !== 'number' || b.pele % 1 !== 0 || b.pele < 0 || b.pele >= PELES.length) return null;
+    if (!naLista(CORTES, b.cabelo) || !naLista(CORES_DO_CABELO, b.corCabelo)) return null;
+    if (b.camisa !== 'lisa' && b.camisa !== 'listrada') return null;
+    if (!Array.isArray(b.cores)) return null;
+    var n = b.cores.length;
+    if (b.camisa === 'lisa' ? n !== 1 : (n < 2 || n > 3)) return null;
+    if (!b.cores.every(function (c) { return naLista(CORES_DA_ROUPA, c); })) return null;
+    var oculos = b.oculos === undefined ? null : b.oculos;
+    var acessorio = b.acessorio === undefined ? null : b.acessorio;
+    if (!naLista(OCULOS, oculos) || !naLista(ACESSORIOS, acessorio)) return null;
+    var corAcessorio = null;
+    if (acessorio) {
+      if (!naLista(CORES_DA_ROUPA, b.corAcessorio)) return null;
+      corAcessorio = b.corAcessorio;
+    }
+    return { pele: b.pele, cabelo: b.cabelo, corCabelo: b.corCabelo, camisa: b.camisa, cores: b.cores.slice(),
+      oculos: oculos, acessorio: acessorio, corAcessorio: corAcessorio };
+  }
+  /* O registro lido: o boneco (ou null), as iniciais e o visual escolhido. */
+  function lerAvatar(reg) {
+    var r = ehObjeto(reg) ? reg : {};
+    return { boneco: normalizarBoneco(r.boneco), iniciais: r.iniciais === true, visual: naLista(VISUAIS, r.visual) ? r.visual : null };
+  }
+  /* O registro novo depois de uma mudança ({ boneco }, { iniciais }, { visual },
+   * ou mais de uma). Sem mexer no que recebeu; boneco ou visual fora das listas
+   * é recusado (lança), para a tela nunca gravar um registro que não se lê. */
+  function mudarAvatar(reg, mudanca, agora) {
+    var antes = ehObjeto(reg) ? reg : {};
+    var lido = lerAvatar(antes);
+    var novo = {};
+    Object.keys(antes).forEach(function (k) { novo[k] = antes[k]; });
+    var m = ehObjeto(mudanca) ? mudanca : {};
+    var boneco = lido.boneco, iniciais = lido.iniciais, visual = lido.visual;
+    if (Object.prototype.hasOwnProperty.call(m, 'boneco')) {
+      if (m.boneco === null) boneco = null;
+      else {
+        boneco = normalizarBoneco(m.boneco);
+        if (!boneco) throw new Error('boneco fora das listas');
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(m, 'iniciais')) iniciais = m.iniciais === true;
+    if (Object.prototype.hasOwnProperty.call(m, 'visual')) {
+      if (m.visual !== null && !naLista(VISUAIS, m.visual)) throw new Error('visual desconhecido');
+      visual = m.visual;
+    }
+    novo.versao = 1;
+    novo.boneco = boneco;
+    novo.iniciais = iniciais;
+    novo.visual = visual;
+    novo.atualizadoEm = (agora instanceof Date ? agora : new Date(agora || Date.now())).toISOString();
+    return novo;
+  }
+  function visualPadraoDoAno(ano) { return VISUAL_DO_ANO[String(ano || '')] || null; }
+  /* O visual do aluno: o que ficou escolhido, senão o do ano, senão o lúdico. */
+  function visualDoAluno(reg, ano) { return lerAvatar(reg).visual || visualPadraoDoAno(ano) || VISUAL_SEM_ANO; }
+  /* O que o jogador mostra: o boneco, as iniciais (só fora do lúdico) ou a
+   * inicial de hoje (sem boneco). */
+  function figuraDoJogador(lido, visual) {
+    var a = lido || { boneco: null, iniciais: false };
+    if (a.iniciais && visual !== 'ludico') return { tipo: 'iniciais' };
+    if (a.boneco) return { tipo: 'boneco', boneco: a.boneco };
+    return { tipo: 'inicial' };
+  }
+  /* As iniciais do nome inteiro: a primeira e a última palavra ("Ana Lima" dá
+   * AL); com uma palavra só, a primeira letra. */
+  function iniciaisDe(nome) {
+    var p = String(nome || '').trim().split(/\s+/).filter(Boolean);
+    if (!p.length) return '?';
+    var a = p[0].charAt(0), b = p.length > 1 ? p[p.length - 1].charAt(0) : '';
+    return (a + b).toUpperCase();
+  }
+  /* "Sortear um visual": um boneco inteiro, com semente; diferente do de antes. */
+  function sortearBoneco(semente, antes) {
+    var r = gerador(semente);
+    var um = function (lista) { return lista[Math.floor(r() * lista.length)]; };
+    var anterior = normalizarBoneco(antes);
+    for (var volta = 0; volta < 8; volta++) {
+      var listrada = r() < 0.6, n = listrada ? (r() < 0.5 ? 2 : 3) : 1;
+      var cores = embaralhar(CORES_DA_ROUPA, r).slice(0, n);
+      var acessorio = um(ACESSORIOS);
+      var b = { pele: Math.floor(r() * PELES.length), cabelo: um(CORTES), corCabelo: um(CORES_DO_CABELO), camisa: listrada ? 'listrada' : 'lisa',
+        cores: cores, oculos: um(OCULOS), acessorio: acessorio, corAcessorio: acessorio ? um(CORES_DA_ROUPA) : null };
+      if (!anterior || JSON.stringify(b) !== JSON.stringify(anterior)) return b;
+    }
+    return b;
+  }
+
+  /* O desenho: um SVG de 120 x 132 em 9 camadas, de trás para a frente (o
+   * avatar.js da maquete aprovada): cabelo de trás, camisa, pescoço, orelhas,
+   * cabeça, rosto, cabelo da frente, óculos e acessório. Só desenha boneco
+   * válido (as cores vêm das listas, nunca de texto livre). opcoes: expr
+   * ('feliz' ou 'normal'), rubor, classe, id (do recorte da camisa). */
+  var contaDoRecorte = 0;
+  function cabeloAtras(c) {
+    var k = c.corCabelo;
+    if (c.cabelo === 'longo') return '<path d="M25 58 C22 12 98 12 95 58 L100 108 C84 116 36 116 20 108 Z" fill="' + k + '"/>';
+    if (c.cabelo === 'black') return '<circle cx="60" cy="44" r="41" fill="' + k + '"/>';
+    if (c.cabelo === 'trancas') {
+      var s = '';
+      [[27, 1], [93, -1]].forEach(function (p) {
+        for (var i = 0; i < 5; i++) s += '<ellipse cx="' + (p[0] - p[1] * (i % 2)) + '" cy="' + (66 + i * 10) + '" rx="7.5" ry="6.5" fill="' + k + '"/>';
+      });
+      return s;
+    }
+    return '';
+  }
+  function cabeloFrente(c) {
+    var k = c.corCabelo, s = '';
+    var capa = '<path d="M30 54 C27 18 93 18 90 54 C85 40 74 33 60 33 C46 33 35 40 30 54 Z" fill="' + k + '"/>';
+    if (c.cabelo === 'curto') return capa;
+    if (c.cabelo === 'raspado') return '<path d="M31 50 C30 22 90 22 89 50 C83 38 73 33 60 33 C47 33 37 38 31 50 Z" fill="' + k + '" opacity=".55"/>';
+    if (c.cabelo === 'coque') return '<circle cx="60" cy="15" r="13" fill="' + k + '"/>' + capa;
+    if (c.cabelo === 'trancas') return capa + '<path d="M60 24 L60 34" stroke="' + PELES[c.pele] + '" stroke-width="1.6" opacity=".5"/>';
+    if (c.cabelo === 'longo') return '<path d="M30 54 C30 22 90 22 90 54 C80 36 58 44 30 54 Z" fill="' + k + '"/>';
+    if (c.cabelo === 'black') return '<path d="M31 50 C36 30 84 30 89 50 C80 40 70 37 60 37 C50 37 40 40 31 50 Z" fill="' + k + '"/>';
+    if (c.cabelo === 'cacheado') {
+      [[32, 46], [36, 33], [46, 25], [58, 22], [70, 24], [81, 31], [87, 43], [42, 38], [54, 33], [66, 33], [77, 39]].forEach(function (p) {
+        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9.5" fill="' + k + '"/>';
+      });
+      return s;
+    }
+    return '';
+  }
+  function camisaDoBoneco(c, id) {
+    var forma = 'M8 132 C8 104 30 96 60 96 C90 96 112 104 112 132 Z';
+    var s = '<clipPath id="' + id + '"><path d="' + forma + '"/></clipPath><path d="' + forma + '" fill="' + c.cores[0] + '"/>';
+    if (c.camisa === 'listrada' && c.cores.length > 1) {
+      s += '<g clip-path="url(#' + id + ')">';
+      for (var i = 0; i < 6; i++) s += '<rect x="0" y="' + (96 + i * 6.5) + '" width="120" height="6.5" fill="' + c.cores[i % c.cores.length] + '"/>';
+      s += '</g>';
+    }
+    return s;
+  }
+  function rostoDoBoneco(expr, rubor) {
+    var t = '#2A211C', s = '';
+    if (rubor) s += '<circle cx="42" cy="68" r="5.5" fill="#FF7A59" opacity=".28"/><circle cx="78" cy="68" r="5.5" fill="#FF7A59" opacity=".28"/>';
+    if (expr === 'feliz') {
+      s += '<path d="M43 60 q5 -7 10 0" stroke="' + t + '" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
+      s += '<path d="M67 60 q5 -7 10 0" stroke="' + t + '" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
+      s += '<path d="M49 69 Q60 86 71 69 Z" fill="' + t + '"/><path d="M54 76 Q60 81 66 76 Q60 73 54 76 Z" fill="#F0635A"/>';
+    } else {
+      s += '<circle cx="48" cy="59" r="3.3" fill="' + t + '"/><circle cx="72" cy="59" r="3.3" fill="' + t + '"/>';
+      s += '<path d="M51 71 Q60 78 69 71" stroke="' + t + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+    }
+    return s;
+  }
+  function oculosDoBoneco(c) {
+    var t = '#23262B';
+    if (c.oculos === 'redondo') return '<g fill="#FFFFFF" fill-opacity=".22" stroke="' + t + '" stroke-width="2.4"><circle cx="47.5" cy="59" r="9.5"/><circle cx="72.5" cy="59" r="9.5"/></g><path d="M57 58 Q60 56 63 58" stroke="' + t + '" stroke-width="2.4" fill="none"/>';
+    if (c.oculos === 'quadrado') return '<g fill="#FFFFFF" fill-opacity=".22" stroke="' + t + '" stroke-width="2.4"><rect x="38" y="51" width="19" height="15" rx="4"/><rect x="63" y="51" width="19" height="15" rx="4"/></g><path d="M57 57 L63 57" stroke="' + t + '" stroke-width="2.4"/>';
+    return '';
+  }
+  function acessorioDoBoneco(c) {
+    var k = c.corAcessorio;
+    if (c.acessorio === 'bone') return '<path d="M29 40 C30 12 90 12 91 40 Z" fill="' + k + '"/><path d="M27 39 C50 33 86 34 108 44 C92 46 60 44 27 43 Z" fill="' + k + '"/><path d="M27 41 C50 37 86 38 108 44" stroke="#000000" stroke-opacity=".18" stroke-width="2" fill="none"/>';
+    if (c.acessorio === 'fone') return '<path d="M27 58 C24 12 96 12 93 58" stroke="#2E3440" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="20" y="50" width="12" height="22" rx="6" fill="' + k + '"/><rect x="88" y="50" width="12" height="22" rx="6" fill="' + k + '"/>';
+    return '';
+  }
+  function desenharBoneco(boneco, opcoes) {
+    var c = normalizarBoneco(boneco);
+    if (!c) return '';
+    var o = opcoes || {};
+    var id = (o.id ? String(o.id).replace(/[^A-Za-z0-9_-]/g, '') : 'jb') + '-cam' + (++contaDoRecorte);
+    var pele = PELES[c.pele], som = SOMBRAS_DA_PELE[c.pele];
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" class="' + (o.classe ? String(o.classe).replace(/[^A-Za-z0-9_ -]/g, '') : 'jb-av') + '" aria-hidden="true" focusable="false">';
+    s += cabeloAtras(c) + camisaDoBoneco(c, id);
+    s += '<path d="M47 96 Q60 110 73 96 Z" fill="' + som + '"/><rect x="50" y="80" width="20" height="20" rx="8" fill="' + som + '"/>';
+    s += '<circle cx="31" cy="60" r="6" fill="' + pele + '"/><circle cx="89" cy="60" r="6" fill="' + pele + '"/>';
+    s += '<ellipse cx="60" cy="57" rx="29" ry="32" fill="' + pele + '"/>';
+    s += rostoDoBoneco(o.expr, !!o.rubor) + cabeloFrente(c) + oculosDoBoneco(c) + acessorioDoBoneco(c);
+    return s + '</svg>';
+  }
+
   return {
     FORMATO: FORMATO, TIPOS: TIPOS, OPCOES: OPCOES, OPCAO_PADRAO: OPCAO_PADRAO, RESULTADOS: RESULTADOS, VOLTA_EM_RODADAS: VOLTA_EM_RODADAS,
     PREFIXO_BARALHO: PREFIXO_BARALHO, PREFIXO_APROVACAO: PREFIXO_APROVACAO, PREFIXO_HISTORICO: PREFIXO_HISTORICO, PREFIXO_AVATAR: PREFIXO_AVATAR,
@@ -825,6 +1030,11 @@
     chaveDoHistorico: chaveDoHistorico, registrarResposta: registrarResposta, registrarPartida: registrarPartida, CHAVE_PARTIDAS: CHAVE_PARTIDAS, dataBr: dataBr,
     novaPartida: novaPartida, jogar: jogar, resumoDaPartida: resumoDaPartida,
     casasDeEstrela: casasDeEstrela, surpresaDaEstrela: surpresaDaEstrela, naUltimaVolta: naUltimaVolta,
-    alunoDoBaralho: alunoDoBaralho, chavesDoAluno: chavesDoAluno
+    alunoDoBaralho: alunoDoBaralho, chavesDoAluno: chavesDoAluno,
+    // J3: o boneco e o visual
+    VISUAIS: VISUAIS, VISUAL_SEM_ANO: VISUAL_SEM_ANO, PELES: PELES, CORTES: CORTES, CORES_DO_CABELO: CORES_DO_CABELO, CORES_DA_ROUPA: CORES_DA_ROUPA,
+    OCULOS: OCULOS, ACESSORIOS: ACESSORIOS,
+    normalizarBoneco: normalizarBoneco, lerAvatar: lerAvatar, mudarAvatar: mudarAvatar, visualPadraoDoAno: visualPadraoDoAno, visualDoAluno: visualDoAluno,
+    figuraDoJogador: figuraDoJogador, iniciaisDe: iniciaisDe, sortearBoneco: sortearBoneco, desenharBoneco: desenharBoneco
   };
 });

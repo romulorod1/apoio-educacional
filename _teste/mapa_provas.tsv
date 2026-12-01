@@ -65,6 +65,8 @@ novidades/*	-
 _teste/testa_livros_impressa.js	-
 _teste/testa_chaves_capitulos.py	-
 _teste/testa_*.js	-
+# J3: o nucleo da trava do sistema visual (sem navegador; quem cobre e o testa_sistema_visual, no portao-rapido)
+_teste/estatisticas_css.js	-
 _teste/hooks/*	-
 # Mexe em como o portao roda tudo: a bateria inteira.
 _teste/confere_tudo.sh	*
