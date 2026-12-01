@@ -428,7 +428,7 @@ roda "jogos --envenenado-visual-nao-segue-ano"  node _teste/testa_jogos.js --env
 # J4: o circuito com dado (a particao das casas, a conta refeita do zero em 800
 # partidas) e a professora sempre atras, com os venenos dos dois lados
 for v in desafio-nao-dobra ponte-para-tras sorte-tira-casa erro-anda largada-sem-surpresa dado-fora \
-         professora-passa dado-mostra-outro desligada-segura; do
+         professora-passa dado-mostra-outro desligada-segura figura-entrega-resposta; do
   roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
 done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
@@ -1105,6 +1105,7 @@ roda "jogos --envenenado-escala-vaza"               node "_teste/testa_jogos_bon
 # transbordo nos tres visuais; a partida linear guardada continua. Porta 9185.
 roda "jogos (J4, dado e circuito)"                  node "_teste/testa_jogos_circuito_navegador.js"
 roda "jogos --envenenado-tela-mostra-outro"         node "_teste/testa_jogos_circuito_navegador.js" --envenenado-tela-mostra-outro
+roda "jogos --envenenado-figura-entrega-resposta (tela)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-figura-entrega-resposta
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.

@@ -4856,7 +4856,15 @@ body.modo-celular .celular .cel-bib-pe-pdf .btn:disabled { opacity: 1; color: va
 .jg-estado.est-para_conferir { color: var(--aviso-texto); }
 .jg-estado.est-fora { color: var(--muted); }
 .jg-enunciado { margin: 8px 0 6px; font-size: var(--letra-16); line-height: 1.45; }
-.jg-figura { display: block; width: 72px; height: 72px; margin: 4px 0 6px; color: var(--navy); }
+/* a figura da carta (J4): grande para ler a escala; as cores pelas classes */
+.jg-figura { display: block; margin: 6px 0 8px; color: var(--navy); }
+.jg-figura-termometro { width: 80px; height: 204px; }
+.jg-figura-relogio { width: 150px; height: 150px; }
+.jg-fig-traco, .jg-fig-ponteiro { stroke: currentColor; }
+.jg-fig-texto, .jg-fig-eixo { fill: currentColor; }
+.jg-fig-vidro, .jg-fig-mostrador { fill: var(--branco); stroke: currentColor; }
+.jg-fig-vidro.jg-fig-bulbo { fill: none; }
+.jg-fig-coluna { fill: var(--vermelho); }
 .jg-alternativas { margin: 6px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .jg-alternativa { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--soft); }
 .jg-alternativa.certa { background: var(--teal-claro); color: var(--info-texto); font-weight: var(--peso-forte); }
@@ -5184,7 +5192,15 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   font: var(--jogo-peso-forte) var(--jogo-l-marca) var(--jogo-fonte-titulo); }
 #modal-jogo-trilha .jt-comando { margin: 12px 0 2px; font: var(--jogo-peso-forte) var(--jogo-l-comando)/1.1 var(--jogo-fonte-titulo); color: var(--jogo-uva); }
 #modal-jogo-trilha .jt-enunciado { margin: 6px 0 10px; font: var(--jogo-peso-forte) var(--jogo-l-enunciado)/1.3 var(--jogo-fonte-titulo); }
-#modal-jogo-trilha .jt .jt-figura { width: 120px; height: 120px; color: var(--jogo-tinta); margin: 4px 0 10px; }
+#modal-jogo-trilha .jt .jt-figura { flex: none; color: var(--jogo-tinta); margin: 0; }
+/* J4: a figura ao lado da resposta, com pelo menos 220 px de altura para ler a escala */
+#modal-jogo-trilha .jt .jg-figura-termometro.jt-figura { width: 92px; height: 234px; }
+#modal-jogo-trilha .jt .jg-figura-relogio.jt-figura { width: 230px; height: 230px; }
+#modal-jogo-trilha .jt-com-figura { display: flex; align-items: flex-start; gap: 24px; margin-top: 6px; }
+#modal-jogo-trilha .jt-miolo-figura { flex: 1 1 0; min-width: 0; }
+#modal-jogo-trilha .jt-com-figura .jt-tec-esq { flex-basis: 10rem; }
+#modal-jogo-trilha .jt .jg-fig-vidro, #modal-jogo-trilha .jt .jg-fig-mostrador { fill: var(--jogo-papel); }
+#modal-jogo-trilha .jt .jg-fig-vidro.jg-fig-bulbo { fill: none; }
 #modal-jogo-trilha .jt-alts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 #modal-jogo-trilha .jt-alt { position: relative; display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 4px 18px; border: 4px solid var(--jogo-lilas) !important; border-radius: 22px;
   background: var(--jogo-papel); box-shadow: 0 6px 0 var(--jogo-lilas); font: var(--jogo-peso-forte) var(--jogo-l-resposta)/1.15 var(--jogo-fonte-titulo) !important; color: var(--jogo-tinta); text-align: left; }

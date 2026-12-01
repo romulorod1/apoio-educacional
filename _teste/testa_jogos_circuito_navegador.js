@@ -43,7 +43,10 @@ const { conf, secao, esperar, pausa } = H;
 const ler = nome => fs.readFileSync(path.join(H.RAIZ, nome), 'utf8').replace(/\r\n/g, '\n');
 const FONTES = { app: ['/app.js', ler('app.js')], jogos: ['/jogos.js', ler('jogos.js')], css: ['/styles.css', ler('styles.css')] };
 const VENENOS = {
-  '--envenenado-tela-mostra-outro': [['app', "texto: 'Tirou ' + e.dado.valor + '!' }),", "texto: 'Tirou ' + (e.dado.valor % 6 + 1) + '!' }),"]]
+  '--envenenado-tela-mostra-outro': [['app', "texto: 'Tirou ' + e.dado.valor + '!' }),", "texto: 'Tirou ' + (e.dado.valor % 6 + 1) + '!' }),"]],
+  // o termômetro escreve o valor ao lado da coluna (o defeito que o dono viu)
+  '--envenenado-figura-entrega-resposta': [['jogos', "      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>",
+    "      s += '<text class=\"jg-fig-texto\" x=\"80\" y=\"' + yv + '\" font-size=\"12\">' + g + '°</text>';\n      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>"]]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -185,6 +188,11 @@ async function transbordoEm(pag, raiz, nome, tamanhos) {
       const rot = nome + ' a ' + l + ' x ' + a + ', letra ' + Math.round(esc * 100) + '%';
       await semTransbordo(pag, raiz, rot);
       if (raiz === '#jogo-trilha') {
+        // o aviso de uma ação de antes pode estar no meio da transição de fechar: mede-se o aviso parado
+        await pag.waitForFunction(() => {
+          const av = document.getElementById('aviso');
+          return !av || !av.getAnimations || av.getAnimations({ subtree: true }).every(x => x.playState !== 'running');
+        }, { timeout: 4000 }).catch(() => null);
         const v = await foraNoPe(pag);
         conf(rot + ': nada de fora do jogo no pé da tela (' + v.olhados + ' fixos olhados; achados: ' + v.achados.join(', ') + ')', v.olhados > 0 && v.achados.length === 0, true);
       }
@@ -551,6 +559,40 @@ const peao = (pag, k) => pag.evaluate(i => {
       await semTransbordo(pag, '#jt-carta', 'a carta no circuito (' + v + ')');
     }
   }
+  // ====================================================================
+  secao('8. As figuras da carta não entregam a resposta (a carta da Trilha)');
+  /* A figura medida na tela: a altura, os tracinhos, os textos e o rótulo. */
+  const medirFigura = (pag, sel) => pag.evaluate(s => {
+    const f = document.querySelector(s);
+    if (!f) return null;
+    const r = f.getBoundingClientRect();
+    return { altura: Math.round(r.height), tracos: f.querySelectorAll('.jg-fig-traco').length, textos: Array.from(f.querySelectorAll('text')).map(t => t.textContent),
+      rotulo: f.getAttribute('aria-label'), title: f.querySelectorAll('title').length };
+  }, sel);
+  for (const [l, a] of [[1280, 800], [800, 1280]]) {
+    await pag.setViewport({ width: l, height: a, hasTouch: true });
+    for (const [cid, tipo] of [['fr-07', 'termometro'], ['fr-06', 'relogio']]) {
+      await mexerNaPartida(pag, "p.visual = 'ludico'; p.estado.vez = 0; p.estado.dado = { valor: 1, jogadorId: 'ana', de: p.estado.posicoes.ana, destino: p.estado.posicoes.ana + 1, tipo: 'assunto', casa: 1 };" +
+        " p.estado.aberta = { cartaId: '" + cid + "', jogadorId: 'ana', voltou: false, tipo: 'assunto', dado: 1, escudo: false };");
+      await pag.waitForSelector('#jt-carta .jg-figura', { visible: true, timeout: 5000 });
+      await pausa(300);
+      const m = await medirFigura(pag, '#jt-carta .jg-figura');
+      const c = PORID[cid], resposta = tipo === 'termometro' ? String(c.figura.graus) : null;
+      const cabe = await pag.evaluate(() => { const k = document.querySelector('#jt-carta'); return k.scrollHeight <= k.clientHeight + 1; });
+      if (tipo === 'termometro') {
+        prop('a ' + l + ' x ' + a + ', o termômetro da carta: ' + m.altura + ' px de altura (220 ou mais), 51 tracinhos, só a escala escrita, nada de "' + resposta + '" (' + JSON.stringify(m.textos) + ', rótulo "' + m.rotulo + '")',
+          m.altura >= 220 && m.tracos === 51 && JSON.stringify(m.textos) === JSON.stringify(['°C', '0', '10', '20', '30', '40', '50']) && !/\d/.test(m.rotulo) && m.title === 0,
+          '--envenenado-figura-entrega-resposta');
+      } else {
+        conf('a ' + l + ' x ' + a + ', o relógio da carta: ' + m.altura + ' px de altura (220 ou mais), 60 tracinhos, os 12 números, sem a hora escrita',
+          [m.altura >= 220, m.tracos, m.textos.join(','), /\d/.test(m.rotulo)], [true, 60, '1,2,3,4,5,6,7,8,9,10,11,12', false]);
+      }
+      conf('a ' + l + ' x ' + a + ', a carta com a figura (' + tipo + ') cabe sem rolar', cabe, true);
+      if (l === 1280) await print(pag, 'j4-7-figura-' + tipo);
+    }
+  }
+  await pag.setViewport({ width: 1280, height: 800, hasTouch: true });
+  await pausa(300);
   if (DESEMPENHO) {
     /* O tempo de quadro no pulo do peão: o tracing do Chrome (o painel
      * Desempenho) com a CPU limitada a 4x, do acerto até a vez seguinte. */
@@ -620,6 +662,29 @@ const peao = (pag, k) => pag.evaluate(i => {
   const velha = await partida(pag, AULA_VELHA);
   conf('a jogada andou pela regra de antes (o prêmio da carta) e a partida segue na versão 1', [velha.versao, velha.estado.modo, velha.estado.posicoes[ALUNO] >= 4 + 1],
     [1, undefined, true]);
+  // ====================================================================
+  secao('9. As figuras da carta na conferência (a tela Jogos da Biblioteca)');
+  if (await aberto(pag, 'modal-jogo-trilha')) {
+    await pausar(pag);
+    await clicar(pag, '#jt-continuar-depois');
+    await esperar('a Trilha fechou', () => aberto(pag, 'modal-jogo-trilha'), v => !v, 5000);
+  }
+  await pag.evaluate(() => { const b = document.querySelector('#modal-aula .fechar'); if (b) b.click(); });
+  await esperar('a aula fechou', () => aberto(pag, 'modal-aula'), v => !v, 8000);
+  await H.irParaAba(pag, 'biblioteca');
+  await esperar('o atalho Jogos', () => existe(pag, '#bib-jogos-topo, #bib-abrir-jogos'), Boolean, 8000);
+  await pag.evaluate(() => { const b = document.querySelector('#bib-jogos-topo, #bib-abrir-jogos'); b.click(); });
+  await esperar('a janela abriu', () => existe(pag, '#modal-jogos.aberto .jg-baralho'), v => v === true, 8000);
+  await clicar(pag, '#corpo-modal-jogos .jg-baralho[data-baralho="' + BAR.baralho.id + '"]');
+  await esperar('as cartas', () => pag.evaluate(() => document.querySelectorAll('#corpo-modal-jogos .jg-carta').length), v => v > 0, 8000);
+  const mt = await medirFigura(pag, '#corpo-modal-jogos .jg-carta[data-carta="fr-07"] .jg-figura');
+  const mr = await medirFigura(pag, '#corpo-modal-jogos .jg-carta[data-carta="fr-06"] .jg-figura');
+  prop('na conferência, o termômetro: ' + mt.altura + ' px (140 ou mais), 51 tracinhos, só a escala escrita (' + JSON.stringify(mt.textos) + ')',
+    mt.altura >= 140 && mt.tracos === 51 && JSON.stringify(mt.textos) === JSON.stringify(['°C', '0', '10', '20', '30', '40', '50']) && !/\d/.test(mt.rotulo), '--envenenado-figura-entrega-resposta');
+  conf('na conferência, o relógio: 140 px ou mais, 60 tracinhos, os 12 números, sem a hora escrita', [mr.altura >= 140, mr.tracos, mr.textos.join(','), /\d/.test(mr.rotulo)],
+    [true, 60, '1,2,3,4,5,6,7,8,9,10,11,12', false]);
+  await pag.evaluate(() => { const c = document.querySelector('#corpo-modal-jogos .jg-carta[data-carta="fr-07"]'); if (c) c.scrollIntoView(); });
+  await print(pag, 'j4-8-conferencia-figuras');
   conf('nenhum erro de página', pag.errosDePagina, []);
   if (MODO) conf('o veneno ' + MODO + ' foi visto', vistos.indexOf(MODO) >= 0, true);
 })().then(() => H.fim(amb)(), e => H.fim(amb)(e));

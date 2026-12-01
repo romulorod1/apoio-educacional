@@ -35909,33 +35909,19 @@
     if (ultimo < s.length) partes.push(document.createTextNode(s.slice(ultimo)));
     return partes;
   }
-  /* A figura da carta: o relógio de ponteiros ou o termômetro, pequenos. */
+  /* A figura da carta: o relógio de ponteiros ou o termômetro, desenhados no
+   * motor (Jogos.desenharFigura), para a criança LER: a figura nunca escreve
+   * a resposta (J4, defeito visto pelo dono na carta do termômetro). */
   function figuraDaCarta(f) {
-    if (!f || typeof f !== 'object') return null;
-    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
-    s.setAttribute('class', 'jg-figura');
-    s.setAttribute('viewBox', '0 0 64 64');
+    var d = Jogos.desenharFigura(f);
+    if (!d) return null;
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'jg-figura jg-figura-' + d.tipo);
+    s.setAttribute('viewBox', d.viewBox);
     s.setAttribute('role', 'img');
-    if (f.tipo === 'relogio') {
-      var h = Number(f.h) % 12, mi = Number(f.m);
-      s.setAttribute('aria-label', 'Relógio marcando ' + f.h + ' h ' + (mi < 10 ? '0' : '') + mi);
-      var ah = (h + mi / 60) * 30 * Math.PI / 180, am = mi * 6 * Math.PI / 180;
-      s.innerHTML = '<circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { var a = i * 30 * Math.PI / 180; return '<line x1="' + (32 + 24 * Math.sin(a)).toFixed(1) + '" y1="' + (32 - 24 * Math.cos(a)).toFixed(1) + '" x2="' + (32 + 27 * Math.sin(a)).toFixed(1) + '" y2="' + (32 - 27 * Math.cos(a)).toFixed(1) + '" stroke="currentColor" stroke-width="2"/>'; }).join('') +
-        '<line x1="32" y1="32" x2="' + (32 + 14 * Math.sin(ah)).toFixed(1) + '" y2="' + (32 - 14 * Math.cos(ah)).toFixed(1) + '" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' +
-        '<line x1="32" y1="32" x2="' + (32 + 21 * Math.sin(am)).toFixed(1) + '" y2="' + (32 - 21 * Math.cos(am)).toFixed(1) + '" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<circle cx="32" cy="32" r="2.5" fill="currentColor"/>';
-      return s;
-    }
-    if (f.tipo === 'termometro') {
-      var g = Math.max(-10, Math.min(50, Number(f.graus))), y = 46 - (g + 10) * 38 / 60;
-      s.setAttribute('aria-label', 'Termômetro marcando ' + f.graus + ' °C');
-      s.innerHTML = '<rect x="27" y="6" width="10" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
-        '<circle cx="32" cy="52" r="8" fill="currentColor"/><rect x="30" y="' + y.toFixed(1) + '" width="4" height="' + (52 - y).toFixed(1) + '" fill="currentColor"/>' +
-        '<text x="44" y="' + (y + 4).toFixed(1) + '" font-size="10" fill="currentColor">' + String(f.graus).replace(/[<&]/g, '') + '°</text>';
-      return s;
-    }
-    return null;
+    s.setAttribute('aria-label', d.rotulo);
+    s.innerHTML = d.svg;
+    return s;
   }
   function respostaDaCarta(c) {
     if (c.tipo === 'alternativas') {
@@ -37717,10 +37703,16 @@
     ]));
     caixa.appendChild(el('h3', { class: 'jt-comando', texto: c.comando }));
     if (c.enunciado) caixa.appendChild(el('p', { class: 'jt-enunciado' }, textoComFracoes(c.enunciado)));
-    var fig = figuraDaCarta(c.figura);
-    if (fig) { fig.setAttribute('class', 'jg-figura jt-figura'); caixa.appendChild(fig); }
-    if (ret) { caixa.appendChild(retornoDaCarta(c, it, ret, jog)); return caixa; }
-    caixa.appendChild(respostaNaCarta(c, it));
+    /* A figura fica ao lado da resposta (grande o bastante para ler a escala),
+     * e não em cima dela, para a carta caber sem rolar. */
+    var fig = figuraDaCarta(c.figura), lugar = caixa;
+    if (fig) {
+      fig.setAttribute('class', fig.getAttribute('class') + ' jt-figura');
+      lugar = el('div', { class: 'jt-miolo-figura' });
+      caixa.appendChild(el('div', { class: 'jt-com-figura' }, [fig, lugar]));
+    }
+    if (ret) { lugar.appendChild(retornoDaCarta(c, it, ret, jog)); return caixa; }
+    lugar.appendChild(respostaNaCarta(c, it));
     var apoios = el('div', { class: 'jt-apoios' });
     if (c.dica) {
       if (jogoTrilha.partida.dica) apoios.appendChild(el('p', { class: 'jt-dica', id: 'jt-dica-texto' }, [iconeDoJogo('lampada')].concat(textoComFracoes(c.dica))));

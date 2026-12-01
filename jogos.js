@@ -1340,7 +1340,67 @@
     return s + '</svg>';
   }
 
+  // ------------------------------------------------------------------ as figuras da carta (J4: o conserto do termômetro)
+  /* A figura é para a criança LER: ela nunca escreve a resposta. O termômetro
+   * tem a escala graduada (um tracinho a cada 1 °C, maior a cada 5 °C e o
+   * número a cada 10 °C), de 0 a 50 °C (as cartas do fundamental I não têm
+   * negativo); fora dessa faixa, uma faixa de 50 °C em volta do valor, com ele
+   * no meio. O "°C" fica só na legenda da escala. O relógio tem os 12 números
+   * e os 60 tracinhos dos minutos, sem a hora escrita. O rótulo acessível diz
+   * o que é a figura, sem o valor. Devolve { tipo, viewBox, svg, rotulo } ou
+   * null. As cores saem do CSS (classes jg-fig-*). */
+  function n1(v) { return Math.round(v * 10) / 10; }
+  function faixaDoTermometro(graus) {
+    var g = Number(graus);
+    if (g >= 0 && g <= 50) return { de: 0, ate: 50 };
+    var de = Math.floor(g / 10) * 10 - 20;
+    return { de: de, ate: de + 50 };
+  }
+  function desenharFigura(fig) {
+    if (!ehObjeto(fig)) return null;
+    var s = '';
+    if (fig.tipo === 'termometro') {
+      var g = Number(fig.graus);
+      if (!isFinite(g)) return null;
+      var f = faixaDoTermometro(g), topo = 40, base = 250, passo = (base - topo) / (f.ate - f.de);
+      var yDe = function (t) { return base - (t - f.de) * passo; };
+      var gv = Math.max(f.de, Math.min(f.ate, g));
+      s += '<text class="jg-fig-texto jg-fig-unidade" x="62" y="22" text-anchor="middle" font-size="18" font-weight="700">°C</text>';
+      s += '<rect class="jg-fig-vidro" x="50" y="' + (topo - 12) + '" width="24" height="' + (base - topo + 34) + '" rx="12" stroke-width="3"/>';
+      for (var t = f.de; t <= f.ate; t++) {
+        var y = n1(yDe(t)), cinco = t % 5 === 0;
+        s += '<line class="jg-fig-traco' + (cinco ? ' jg-fig-traco-maior' : '') + '" data-grau="' + t + '" x1="' + (cinco ? 30 : 38) + '" y1="' + y + '" x2="47" y2="' + y + '" stroke-width="' + (cinco ? 2.6 : 1.4) + '"/>';
+        if (t % 10 === 0) s += '<text class="jg-fig-texto jg-fig-numero" x="27" y="' + n1(y + 6) + '" text-anchor="end" font-size="17" font-weight="700">' + t + '</text>';
+      }
+      var yv = n1(yDe(gv));
+      s += '<rect class="jg-fig-coluna" x="56" y="' + yv + '" width="12" height="' + n1(base + 30 - yv) + '" rx="3"/>';
+      s += '<circle class="jg-fig-coluna" cx="62" cy="286" r="24"/><circle class="jg-fig-vidro jg-fig-bulbo" cx="62" cy="286" r="24" fill="none" stroke-width="3"/>';
+      return { tipo: 'termometro', viewBox: '0 0 124 316', svg: s, rotulo: 'Termômetro' };
+    }
+    if (fig.tipo === 'relogio') {
+      var h = Number(fig.h), mi = Number(fig.m);
+      if (!isFinite(h) || !isFinite(mi)) return null;
+      var c = 100, ponto = function (r, a) { return [n1(c + r * Math.sin(a)), n1(c - r * Math.cos(a))]; };
+      s += '<circle class="jg-fig-mostrador" cx="100" cy="100" r="94" stroke-width="4"/>';
+      for (var k = 0; k < 60; k++) {
+        var a = k * 6 * Math.PI / 180, hora = k % 5 === 0, p1 = ponto(hora ? 76 : 82, a), p2 = ponto(88, a);
+        s += '<line class="jg-fig-traco' + (hora ? ' jg-fig-traco-maior' : '') + '" data-minuto="' + k + '" x1="' + p1[0] + '" y1="' + p1[1] + '" x2="' + p2[0] + '" y2="' + p2[1] + '" stroke-width="' + (hora ? 3.4 : 1.4) + '"/>';
+      }
+      for (var nn = 1; nn <= 12; nn++) {
+        var pn = ponto(62, nn * 30 * Math.PI / 180);
+        s += '<text class="jg-fig-texto jg-fig-numero" x="' + pn[0] + '" y="' + n1(pn[1] + 7.5) + '" text-anchor="middle" font-size="21" font-weight="700">' + nn + '</text>';
+      }
+      var ah = ((h % 12) + mi / 60) * 30 * Math.PI / 180, am = mi * 6 * Math.PI / 180, ph = ponto(44, ah), pm = ponto(70, am);
+      s += '<line class="jg-fig-ponteiro" x1="100" y1="100" x2="' + ph[0] + '" y2="' + ph[1] + '" stroke-width="8" stroke-linecap="round"/>';
+      s += '<line class="jg-fig-ponteiro" x1="100" y1="100" x2="' + pm[0] + '" y2="' + pm[1] + '" stroke-width="5" stroke-linecap="round"/>';
+      s += '<circle class="jg-fig-eixo" cx="100" cy="100" r="6"/>';
+      return { tipo: 'relogio', viewBox: '0 0 200 200', svg: s, rotulo: 'Relógio de ponteiros' };
+    }
+    return null;
+  }
+
   return {
+    desenharFigura: desenharFigura, faixaDoTermometro: faixaDoTermometro,
     FORMATO: FORMATO, TIPOS: TIPOS, OPCOES: OPCOES, OPCAO_PADRAO: OPCAO_PADRAO, RESULTADOS: RESULTADOS, VOLTA_EM_RODADAS: VOLTA_EM_RODADAS,
     PREFIXO_BARALHO: PREFIXO_BARALHO, PREFIXO_APROVACAO: PREFIXO_APROVACAO, PREFIXO_HISTORICO: PREFIXO_HISTORICO, PREFIXO_AVATAR: PREFIXO_AVATAR,
     ID_DE_BARALHO: ID_DE_BARALHO, TETO_DO_BARALHO: TETO_DO_BARALHO,

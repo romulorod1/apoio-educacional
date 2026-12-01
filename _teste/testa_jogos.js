@@ -39,6 +39,10 @@
  *   --envenenado-professora-passa  (J4) a professora pode passar o aluno;
  *   --envenenado-dado-mostra-outro (J4) o dado mostra um número e a professora anda outro;
  *   --envenenado-desligada-segura  (J4) com a opção desligada, a professora segue presa.
+ *  12. (J4) as figuras da carta não entregam a resposta: o termômetro com a
+ *      escala graduada (51 tracinhos de 0 a 50) e o relógio com os 12 números
+ *      e os 60 tracinhos; nenhum texto além da escala.
+ *   --envenenado-figura-entrega-resposta (J4) o termômetro escreve o valor ao lado da coluna.
  */
 'use strict';
 const fs = require('fs');
@@ -81,7 +85,10 @@ const VENENOS = {
     '  function limiteDaProfessora(e) { return alunoMaisAtrasado(e) + 6; }'],
   '--envenenado-dado-mostra-outro': ['      e.dado = { valor: valor, jogadorId', '      e.dado = { valor: faces[0], jogadorId'],
   '--envenenado-desligada-segura': ['    return !!(e.professoraAtras && e.professora && id === e.professora && e.jogadores.length > 1);',
-    '    return !!(e.professora && id === e.professora && e.jogadores.length > 1);']
+    '    return !!(e.professora && id === e.professora && e.jogadores.length > 1);'],
+  // J4: a figura do termômetro escreve o valor de volta (o defeito que o dono viu)
+  '--envenenado-figura-entrega-resposta': ["      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>",
+    "      s += '<text class=\"jg-fig-texto\" x=\"80\" y=\"' + yv + '\" font-size=\"12\">' + g + '°</text>';\n      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>"]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -773,6 +780,41 @@ for (let i = 0; i < 500; i++) {
 prop('desligada, a professora joga como todos: passa o aluno às vezes (' + passou + ' jogadas à frente) e o dado dela dá os seis (' + Array.from(facesDesl).sort().join(',') + ')',
   passou > 100 && JSON.stringify(Array.from(facesDesl).sort()) === '[1,2,3,4,5,6]', ['--envenenado-desligada-segura', '--envenenado-dado-fora', '--envenenado-dado-mostra-outro']);
 conf('desligada, nenhuma ajuda a mais', ajudasDesl, 0);
+}
+
+// ====================================================================
+secao('12. (J4) As figuras da carta não entregam a resposta');
+{
+const textosDe = svg => (svg.match(/<text[^>]*>([^<]*)<\/text>/g) || []).map(t => t.replace(/<[^>]+>/g, ''));
+const contar = (svg, re) => (svg.match(re) || []).length;
+/* O termômetro: os únicos textos são os números da escala (a cada 10 °C) e o
+ * "°C" da legenda; de 0 a 50, 51 tracinhos, 11 maiores e 6 números. Nos
+ * valores fora de 0 a 50, a faixa de 50 °C fica em volta, com o valor no meio. */
+const valores = [0, 4, 18, 28, 30, 32, 37.5, 50, -7, -15, 63];
+const ruins = [];
+valores.forEach(v => {
+  const d = J.desenharFigura({ tipo: 'termometro', graus: v }), f = J.faixaDoTermometro(v);
+  const esperados = ['°C'];
+  for (let t = f.de; t <= f.ate; t += 10) esperados.push(String(t));
+  const textos = textosDe(d.svg);
+  const aMais = textos.filter(t => esperados.indexOf(t) < 0);
+  const tracos = contar(d.svg, /class="jg-fig-traco[ "]/g), maiores = contar(d.svg, /jg-fig-traco-maior/g);
+  const meio = f.de + 15 <= v && v <= f.ate - 15;
+  if (aMais.length || JSON.stringify(textos.slice().sort()) !== JSON.stringify(esperados.slice().sort()) || tracos !== 51 || maiores !== 11 || /\d/.test(d.rotulo) ||
+    (!(v >= 0 && v <= 50) && !meio)) ruins.push(v + ': textos ' + JSON.stringify(textos) + ', tracos ' + tracos + ', maiores ' + maiores + ', rotulo ' + d.rotulo);
+});
+prop('o termômetro (' + valores.join(', ') + ' °C): só a escala escrita, 51 tracinhos, 11 maiores, os números a cada 10 °C, o rótulo sem número (' + ruins.join(' | ') + ')',
+  ruins.length === 0, '--envenenado-figura-entrega-resposta');
+const t28 = J.desenharFigura({ tipo: 'termometro', graus: 28 });
+prop('a carta de 28 °C: nenhum "28" e nenhum grau escrito além da legenda (' + JSON.stringify(textosDe(t28.svg)) + ')',
+  textosDe(t28.svg).every(t => t !== '28' && !/\d\s*°/.test(t)) && !/28/.test(t28.rotulo), '--envenenado-figura-entrega-resposta');
+conf('de 0 a 50 a faixa é fixa; fora dela, 50 °C em volta do valor', [J.faixaDoTermometro(28), J.faixaDoTermometro(-7), J.faixaDoTermometro(63)],
+  [{ de: 0, ate: 50 }, { de: -30, ate: 20 }, { de: 40, ate: 90 }]);
+/* O relógio: os 12 números, os 60 tracinhos (12 maiores), sem a hora escrita. */
+const rel = J.desenharFigura({ tipo: 'relogio', h: 3, m: 20 });
+conf('o relógio: os 12 números e só eles, 60 tracinhos (12 maiores), o rótulo sem a hora', [textosDe(rel.svg), contar(rel.svg, /class="jg-fig-traco[ "]/g), contar(rel.svg, /jg-fig-traco-maior/g), /\d/.test(rel.rotulo)],
+  [['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], 60, 12, false]);
+conf('figura que não existe ou sem valor: nada', [J.desenharFigura(null), J.desenharFigura({ tipo: 'regua' }), J.desenharFigura({ tipo: 'termometro' })], [null, null, null]);
 }
 
 // ====================================================================
