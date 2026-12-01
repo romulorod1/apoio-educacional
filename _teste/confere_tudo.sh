@@ -418,6 +418,7 @@ roda "jogos --envenenado-volta-na-hora"           node _teste/testa_jogos.js --e
 roda "jogos --envenenado-hash-fixo"               node _teste/testa_jogos.js --envenenado-hash-fixo
 roda "jogos --envenenado-pares-subconjunto"       node _teste/testa_jogos.js --envenenado-pares-subconjunto
 roda "jogos --envenenado-sem-embaralhar"          node _teste/testa_jogos.js --envenenado-sem-embaralhar
+roda "jogos --envenenado-id-nao-texto"           node _teste/testa_jogos.js --envenenado-id-nao-texto
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
@@ -1051,6 +1052,8 @@ roda "jogos --envenenado-publicador-sem-carimbo"  node "_teste/testa_jogos_naveg
 roda "jogos --envenenado-app-aceita-malformado"   node "_teste/testa_jogos_navegador.js" --envenenado-app-aceita-malformado
 roda "jogos --envenenado-aprovacao-sem-hash"      node "_teste/testa_jogos_navegador.js" --envenenado-aprovacao-sem-hash
 roda "jogos --envenenado-cascata-deixa-historico" node "_teste/testa_jogos_navegador.js" --envenenado-cascata-deixa-historico
+roda "jogos --envenenado-cascata-por-prefixo"    node "_teste/testa_jogos_navegador.js" --envenenado-cascata-por-prefixo
+roda "jogos --envenenado-sem-precondicao"        node "_teste/testa_jogos_navegador.js" --envenenado-sem-precondicao
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.

@@ -24,7 +24,12 @@
  *      defeito é recusado com o motivo à vista;
  *   6. a tela aguenta 64 cartas; nada passa da borda no tablet deitado e em pé;
  *   7. a exclusão do aluno leva o histórico e o boneco dele (e os órfãos), e a
- *      aprovação do baralho dele só perde o vínculo.
+ *      aprovação do baralho dele só perde o vínculo; o aluno de id parecido
+ *      (a-an ao lado de a-ana) fica com os dele;
+ *   8. a precondição do publicador: ele lê, alguém grava o documento por fora,
+ *      e só então ele faz o commit: sai RECUSADO e a nuvem fica com a versão de
+ *      fora, no documento que não existia (exists: false) e no que já existia
+ *      (updateTime).
  *
  * Venenos (a prova TEM de ver o defeito, e passa dizendo que viu):
  *   --envenenado-publicador-sem-conferir  o publicador não roda o conferidor (1);
@@ -33,7 +38,11 @@
  *                                         tablet nunca recebe (2);
  *   --envenenado-app-aceita-malformado    a lista mostra o baralho com defeito (2);
  *   --envenenado-aprovacao-sem-hash       a carta mudada continua aprovada (4);
- *   --envenenado-cascata-deixa-historico  a exclusão do aluno deixa o histórico (7).
+ *   --envenenado-cascata-deixa-historico  a exclusão do aluno deixa o histórico (7);
+ *   --envenenado-cascata-por-prefixo      a exclusão compara o id pelo começo: excluir
+ *                                         a-ana leva o histórico do a-an (7);
+ *   --envenenado-sem-precondicao          a escrita do publicador vai sem o
+ *                                         currentDocument: cobre a gravação de fora (8).
  *
  * Precisa do firebase-tools (FIREBASE_TOOLS) e de um JDK 21 em JAVA_HOME;
  * sem eles REPROVA dizendo onde procurou. Portas: 9151 (app), 9152 (auth),
@@ -70,7 +79,11 @@ const VENENOS = {
   '--envenenado-app-aceita-malformado': ['app', "      if (r.erros.length || r.id !== k.slice(Jogos.PREFIXO_BARALHO.length)) { defeituosos++; return; }\n",
     "      if (!r.id) r.id = k.slice(Jogos.PREFIXO_BARALHO.length);\n"],
   '--envenenado-aprovacao-sem-hash': ['jogos', " && hs[c.id] === hashDaCarta(c) ? e : 'para_conferir';", " ? e : 'para_conferir';"],
-  '--envenenado-cascata-deixa-historico': ['store', '        if (dono === alunoId || !ficam[dono]) delete novo.ajustes[k];\n', '        if (false) delete novo.ajustes[k];\n']
+  '--envenenado-cascata-deixa-historico': ['store', '        if (dono === alunoId || !ficam[dono]) delete novo.ajustes[k];\n', '        if (false) delete novo.ajustes[k];\n'],
+  // A5 da lente A: a comparação pelo começo do id (a-ana leva o a-an junto)
+  '--envenenado-cascata-por-prefixo': ['store', '        if (dono === alunoId || !ficam[dono]) delete novo.ajustes[k];\n', '        if (alunoId.indexOf(dono) === 0 || !ficam[dono]) delete novo.ajustes[k];\n'],
+  // A2 da lente A: a escrita sem a precondição do que foi lido
+  '--envenenado-sem-precondicao': ['py', "            w['currentDocument'] = {'updateTime': e['updateTime']} if e.get('updateTime') else {'exists': False}\n", '']
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -110,6 +123,32 @@ function escreverFora(uid) {
     'except p.Recusa as e:',
     '    print("RECUSADO: " + str(e))', ''].join('\n'));
   const r = spawnSync(PYTHON, ['-X', 'utf8', prog], { encoding: 'utf8', timeout: 60000 });
+  return (r.stdout || '') + (r.stderr || '');
+}
+/* A corrida da precondição, pelas funções do próprio publicador (o mesmo texto
+ * servido, com o veneno quando há): planejar lê o documento; a escrita de fora
+ * (com o carimbo, como um aparelho dela faria) entra no meio; só então o commit. */
+function corridaDoPublicador(uid, arquivo, marca) {
+  const prog = path.join(TMP, 'corrida.py');
+  fs.writeFileSync(prog, ['import sys, json, urllib.request', 'sys.path.insert(0, ' + JSON.stringify(TMP) + ')', 'import publicar_baralhos as p',
+    'uid, arquivo, marca = sys.argv[1], sys.argv[2], int(sys.argv[3])',
+    'fs = p.Firestore(' + JSON.stringify(PROJETO) + ', "owner", "127.0.0.1:' + PORTA_FS + '")',
+    'baralhos, recusas = p.ler_baralhos([arquivo])',
+    'plano = p.planejar(baralhos, fs, uid, "2026-12-01T10:00:00.000Z")',
+    'escritas = [e for (_, _, _, e) in plano if e]',
+    'nome = "projects/' + PROJETO + '/databases/(default)/documents/usuarios/%s/registros/ajuste:jogo:baralho:leo-corrida" % uid',
+    'corpo = {"writes": [{"update": {"name": nome, "fields": {"id": {"stringValue": "ajuste:jogo:baralho:leo-corrida"}, "tipo": {"stringValue": "ajuste"},',
+    '  "atualizadoEm": {"stringValue": "2026-12-01T10:00:01.000Z"}, "aparelho": {"stringValue": "apDeFora"}, "esquema": {"integerValue": "1"},',
+    '  "dados": {"mapValue": {"fields": {"de_fora": {"integerValue": str(marca)}}}}}},',
+    '  "updateTransforms": [{"fieldPath": "servidorEm", "setToServerValue": "REQUEST_TIME"}]}]}',
+    'req = urllib.request.Request(fs.url + ":commit", data=json.dumps(corpo).encode(), method="POST", headers={"Authorization": "Bearer owner", "Content-Type": "application/json"})',
+    'urllib.request.urlopen(req, timeout=30).read()',
+    'try:',
+    '    fs.commit(escritas)',
+    '    print("GRAVOU %d" % len(escritas))',
+    'except p.Recusa as e:',
+    '    print("RECUSADO: " + str(e))', ''].join('\n'));
+  const r = spawnSync(PYTHON, ['-X', 'utf8', prog, uid, arquivo, String(marca)], { encoding: 'utf8', timeout: 60000 });
   return (r.stdout || '') + (r.stderr || '');
 }
 const escrever = (nome, d) => { const p = path.join(TMP, nome); fs.writeFileSync(p, JSON.stringify(d, null, 1)); return p; };
@@ -301,10 +340,10 @@ const transbordos = pag => pag.evaluate(() => {
   await pag.evaluate(async () => {
     const d = await Store.carregar();
     d.alunos = [{ id: 'a-ana', nome: 'Ana Souza', ativo: true, precos: [] }, { id: 'a-leo', nome: 'Leo', ativo: true, precos: [] },
-      { id: 'a-bia', nome: 'Bia Prado', ativo: true, precos: [] }];
+      { id: 'a-bia', nome: 'Bia Prado', ativo: true, precos: [] }, { id: 'a-an', nome: 'Bruno Lima', ativo: true, precos: [] }];
     d.aulas = []; d.series = []; d.resumos = []; d.pagamentos = [];
     d.ajustes = Object.assign({}, d.ajustes, { 'jogo:historico:a-ana': { 'ana-fracoes/fr-01': { vezes: 1, ultima: '20/11/2026', resultado: 'certo' } },
-      'jogo:avatar:a-ana': { pele: 3 }, 'jogo:historico:a-leo': { 'leo-ciencias/ag-01': { vezes: 1, ultima: '20/11/2026', resultado: 'errado' } },
+      'jogo:avatar:a-ana': { pele: 3 }, 'jogo:historico:a-an': { 'leo-ciencias/ag-02': { vezes: 1, ultima: '20/11/2026', resultado: 'certo' } }, 'jogo:avatar:a-an': { pele: 1 }, 'jogo:historico:a-leo': { 'leo-ciencias/ag-01': { vezes: 1, ultima: '20/11/2026', resultado: 'errado' } },
       'jogo:historico:a-sumiu': { 'x/y': { vezes: 1, ultima: '01/11/2026', resultado: 'certo' } } });
     await Store.salvar(d);
   });
@@ -452,10 +491,32 @@ const transbordos = pag => pag.evaluate(() => {
     const k = Object.keys(novo.ajustes).filter(x => x.indexOf('jogo:') === 0).sort();
     return { chaves: k, vinculo: (novo.ajustes['jogo:aprovacao:ana-fracoes'] || {}).alunoId, cartas: Object.keys((novo.ajustes['jogo:aprovacao:ana-fracoes'] || {}).cartas || {}).length };
   });
-  prop('o histórico e o boneco da Ana saem, e o órfão também; o do Leo fica', JSON.stringify(cascata.chaves.filter(k => /^jogo:(historico|avatar):/.test(k))) ===
-    JSON.stringify(['jogo:historico:a-leo']), '--envenenado-cascata-deixa-historico');
+  prop('o histórico e o boneco da Ana saem, e o órfão também; o do Leo fica', ['jogo:historico:a-ana', 'jogo:avatar:a-ana', 'jogo:historico:a-sumiu']
+    .every(k => cascata.chaves.indexOf(k) < 0) && cascata.chaves.indexOf('jogo:historico:a-leo') >= 0, '--envenenado-cascata-deixa-historico');
+  prop('o aluno de id parecido (a-an, ao lado de a-ana) fica com o histórico e o boneco dele',
+    cascata.chaves.indexOf('jogo:historico:a-an') >= 0 && cascata.chaves.indexOf('jogo:avatar:a-an') >= 0, '--envenenado-cascata-por-prefixo');
+  prop('só ficam os do Leo e do a-an', JSON.stringify(cascata.chaves.filter(k => /^jogo:(historico|avatar):/.test(k))) === JSON.stringify(['jogo:avatar:a-an', 'jogo:historico:a-an', 'jogo:historico:a-leo']),
+    ['--envenenado-cascata-deixa-historico', '--envenenado-cascata-por-prefixo']);
   conf('a aprovação do baralho dela fica, só sem o vínculo', [cascata.vinculo, cascata.cartas], [null, 10]);
   conf('os baralhos ficam', cascata.chaves.filter(k => /^jogo:baralho:/.test(k)), ['jogo:baralho:ana-fracoes', 'jogo:baralho:grande-64', 'jogo:baralho:leo-ciencias', 'jogo:baralho:leo-importado', 'jogo:baralho:quebrado']);
   conf('a página não deu erro', pag.errosDePagina, []);
   await pag.close();
+
+  // ================================================================
+  secao('8. A precondição do publicador: a gravação de fora entre a leitura e o commit');
+  const corrida = JSON.parse(JSON.stringify(leo)); corrida.baralho.id = 'leo-corrida'; corrida.baralho.titulo = 'Baralho da corrida';
+  const arqCorrida = escrever('corrida.json', corrida);
+  const r1 = corridaDoPublicador(uid, arqCorrida, 1);
+  const doc1 = await lerDoc(uid, 'ajuste:jogo:baralho:leo-corrida');
+  prop('documento que não existia: o publicador leu, alguém o criou por fora, e o commit sai RECUSADO; a nuvem fica com a versão de fora',
+    /RECUSADO: outra gravação mudou um destes baralhos depois da leitura/.test(r1) && !!doc1 && doc1.fields.dados.mapValue.fields.de_fora &&
+    doc1.fields.dados.mapValue.fields.de_fora.integerValue === '1', '--envenenado-sem-precondicao');
+  if (MODO === '--envenenado-sem-precondicao') return;
+  const r2 = corridaDoPublicador(uid, arqCorrida, 2);
+  const doc2 = await lerDoc(uid, 'ajuste:jogo:baralho:leo-corrida');
+  prop('documento que já existia: a precondição pelo updateTime lido recusa o commit; a nuvem fica com a segunda versão de fora',
+    /RECUSADO: outra gravação mudou/.test(r2) && !!doc2 && doc2.fields.dados.mapValue.fields.de_fora.integerValue === '2', '--envenenado-sem-precondicao');
+  const r3 = publicador([arqCorrida, '--emulador', '--uid', uid, '--publicar']);
+  conf('rodando de novo (sem ninguém no meio), o publicador relê e grava', [r3.st, /leo-corrida \(corrida\.json, 5 cartas\): muda/.test(r3.saida), /PUBLICADO: 1 baralho/.test(r3.saida)], [0, true, true]);
+  if (r1.indexOf('RECUSADO') < 0 || r2.indexOf('RECUSADO') < 0) console.log(r1 + r2);
 })().then(() => fim(), e => fim(e || new Error('erro')));

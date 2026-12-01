@@ -17,7 +17,9 @@
  *   --envenenado-hash-fixo         o hash não olha o conteúdo: a carta mudada
  *                                  continua aprovada;
  *   --envenenado-pares-subconjunto os pares aceitam um par a menos;
- *   --envenenado-sem-embaralhar    as alternativas ficam na ordem do baralho.
+ *   --envenenado-sem-embaralhar    as alternativas ficam na ordem do baralho;
+ *   --envenenado-id-nao-texto      a trava do id volta a olhar só o texto: id 123
+ *                                  e ["a/b"] passam (a lente A, A1).
  */
 'use strict';
 const fs = require('fs');
@@ -34,7 +36,8 @@ const VENENOS = {
   '--envenenado-hash-fixo': ["    var s = canonico(c);\n    return fnv(s) + fnv('j1|' + s);", "    var s = 'fixo';\n    return fnv(s) + fnv('j1|' + s);"],
   '--envenenado-pares-subconjunto': ["      return { resultado: JSON.stringify(dados) === JSON.stringify(esperados) ? 'certo' : 'errado' };",
     "      return { resultado: dados.every(function (x) { return esperados.indexOf(x) >= 0; }) ? 'certo' : 'errado' };"],
-  '--envenenado-sem-embaralhar': ['        item.ordem = embaralhar(idx, aleatorio);', '        item.ordem = idx;']
+  '--envenenado-sem-embaralhar': ['        item.ordem = embaralhar(idx, aleatorio);', '        item.ordem = idx;'],
+  '--envenenado-id-nao-texto': ['    if (!falso(id) && !idBom) erros.push(', "    if (typeof id === 'string' && id && !idBom) erros.push("]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -121,6 +124,55 @@ conf('o mesmo baralho duas vezes no arquivo: o segundo é recusado', J.lerArquiv
   'o mesmo baralho aparece duas vezes no arquivo: leo-ciencias');
 conf('o arquivo que não é JSON vira recusa, sem quebrar', J.lerArquivoDeBaralhos('{ não é json').recusas[0].erros, ['o arquivo não é um JSON válido']);
 conf('o arquivo com BOM é lido', J.lerArquivoDeBaralhos('﻿' + JSON.stringify(S.baralhoLeo())).baralhos.length, 1);
+
+secao('1c. O id que não é texto, e o aplicativo e o publicador dizem o mesmo');
+const comId = id => { const d = JSON.parse(JSON.stringify(S.baralhoLeo())); d.baralho.id = id; return d; };
+const ruinsDeId = [['número', 123], ['lista com barra', ['a/b']], ['lista de pontos', ['..', '..']], ['objeto com toString nulo', { toString: null }], ['texto com barra', 'a/b'], ['verdadeiro', true]];
+ruinsDeId.forEach(([nome, id]) => {
+  let r = null, lancou = '';
+  try { r = J.lerArquivoDeBaralhos(JSON.stringify([comId(id)])); } catch (e) { lancou = e.message; }
+  prop('o id ' + nome + ' (' + JSON.stringify(id) + ') é recusado na importação, sem lançar, com o motivo',
+    !lancou && !!r && r.baralhos.length === 0 && r.recusas.length === 1 && r.recusas[0].erros.some(e => /^id do baralho com caractere que não serve/.test(e)),
+  nome === 'texto com barra' ? [] : '--envenenado-id-nao-texto');
+});
+const cartaObjeto = JSON.parse(JSON.stringify(S.baralhoLeo())); cartaObjeto.cartas[0].id = { toString: null };
+let lancouCarta = '';
+let rc = null;
+try { rc = J.lerArquivoDeBaralhos(JSON.stringify(cartaObjeto)); } catch (e) { lancouCarta = e.message; }
+conf('a carta com id objeto (toString nulo) não faz o conferidor lançar, e é recusada', [lancouCarta, rc && rc.baralhos.length, rc && rc.recusas[0].erros.some(e => /^carta com id que não é texto/.test(e))], ['', 0, true]);
+const cartaNumero = JSON.parse(JSON.stringify(S.baralhoLeo())); cartaNumero.cartas[0].id = 7;
+conf('a carta com id número é recusada', J.conferirParaGravar(cartaNumero).erros, ['carta com id que não é texto: 7']);
+// o publicador (Python) e o jogos.js, nas mesmas entradas: as mesmas mensagens
+const enormeUtf16 = JSON.parse(JSON.stringify(S.baralhoLeo())); enormeUtf16.baralho.fontes = ['ç'.repeat(400000) + String.fromCodePoint(0x1F600).repeat(220000)];
+const quaseNoTeto = JSON.parse(JSON.stringify(S.baralhoLeo())); quaseNoTeto.baralho.fontes = [String.fromCodePoint(0x1F600).repeat(395000)];
+const casosGravar = [['bom', S.baralhoLeo()]].concat(ruinsDeId.filter(x => x[0] !== 'objeto com toString nulo').map(([n, id]) => ['id ' + n, comId(id)]),
+  [['id objeto', comId({ a: 1 })], ['formato 2', Object.assign(S.baralhoLeo(), { formato: 2 })], ['formato true', Object.assign(S.baralhoLeo(), { formato: true })],
+    ['formato texto', Object.assign(S.baralhoLeo(), { formato: '1' })], ['formato nulo', Object.assign(S.baralhoLeo(), { formato: null })],
+    ['sem formato', (() => { const d = S.baralhoLeo(); delete d.formato; return d; })()], ['carta com id número', cartaNumero],
+    ['acima do teto em UTF-16', enormeUtf16], ['abaixo do teto em UTF-16 (o emoji conta 2)', quaseNoTeto], ['não é objeto', [1, 2]]]);
+const arqCasos = path.join(TMP, 'casos_gravar.json');
+fs.writeFileSync(arqCasos, JSON.stringify(casosGravar.map(c => c[1])));
+const prog = path.join(TMP, 'gravar.py');
+fs.writeFileSync(prog, ['import json, sys', 'sys.path.insert(0, ' + JSON.stringify(path.join(RAIZ, 'jogos')) + ')', 'import publicar_baralhos as p',
+  'casos = json.load(open(sys.argv[1], encoding="utf-8"))', 'print(json.dumps([p.conferir_para_gravar(d) for d in casos], ensure_ascii=False))',
+  'ok = open(sys.argv[2], "w", encoding="utf-8"); ok.write("{\\"formato\\": NaN, \\"baralho\\": {}}"); ok.close()',
+  'b, r = p.ler_baralhos([sys.argv[2]])', 'print(json.dumps([len(b), r], ensure_ascii=False))', ''].join('\n'));
+const pg = spawnSync(PYTHON, ['-X', 'utf8', prog, arqCasos, path.join(TMP, 'nan.json')], { encoding: 'utf8', timeout: 60000 });
+const linhasPy = (pg.stdout || '').trim().split('\n');
+let deGravar = null, deNan = null;
+try { deGravar = JSON.parse(linhasPy[0]); deNan = JSON.parse(linhasPy[1]); } catch (e) { console.log((pg.stdout || '') + (pg.stderr || '')); }
+conf('o publicador respondeu aos ' + casosGravar.length + ' casos', !!deGravar && deGravar.length, casosGravar.length);
+let iguaisGravar = 0;
+casosGravar.forEach(([nome, d], i) => {
+  const js = J.conferirParaGravar(d).erros, py = deGravar ? deGravar[i] : null;
+  if (JSON.stringify(js) === JSON.stringify(py)) iguaisGravar++;
+  else console.log('   diferença em ' + nome + ': js ' + JSON.stringify(js).slice(0, 300) + ' | py ' + JSON.stringify(py).slice(0, 300));
+});
+prop('o jogos.js e o publicador dão as mesmas mensagens nos ' + casosGravar.length + ' casos (id, formato, id da carta, teto em UTF-16)', iguaisGravar === casosGravar.length,
+  '--envenenado-id-nao-texto');
+conf('o teto conta em unidades UTF-16: o de cima é recusado e o de baixo passa, nos dois',
+  [J.conferirParaGravar(enormeUtf16).erros.some(e => /^baralho grande demais/.test(e)), J.conferirParaGravar(quaseNoTeto).erros], [true, []]);
+conf('o publicador recusa NaN no arquivo (o JSON do aplicativo não tem NaN)', !!deNan && deNan[0] === 0 && /não é um JSON legível \(ValueError\)/.test(deNan[1][0]), true);
 
 // ====================================================================
 secao('2. A correção, dos dois lados');

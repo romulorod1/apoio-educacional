@@ -36064,14 +36064,28 @@
     var r = Jogos.lerArquivoDeBaralhos(texto);
     jogosNav.recusas = r.recusas;
     var novos = 0, trocados = 0, iguais = 0;
+    /* Tudo é preparado ANTES de tocar no banco: a chave de cada um (o id já
+     * conferido, só texto do padrão) e a cópia. Se algo falhar aqui, o banco
+     * fica como estava; só então as chaves entram, de uma vez. */
+    var plano = [];
+    try {
+      var aj0 = (db && db.ajustes) || {};
+      r.baralhos.forEach(function (d) {
+        var id = d.baralho.id;
+        if (typeof id !== 'string' || !Jogos.ID_DE_BARALHO.test(id)) throw new Error('id inválido');
+        var chave = Jogos.PREFIXO_BARALHO + id, antes = aj0[chave];
+        if (antes && Jogos.canonico(antes) === Jogos.canonico(d)) { iguais++; return; }
+        plano.push({ chave: chave, dado: JSON.parse(JSON.stringify(d)), novo: !antes });
+      });
+    } catch (e) {
+      jogosNav.recusas = r.recusas.concat([{ titulo: 'o arquivo', erros: ['não consegui preparar a importação; nada foi gravado'] }]);
+      desenharJogos();
+      return;
+    }
+    plano.forEach(function (p) { if (p.novo) novos++; else trocados++; });
     var aplicar = function () {
       db.ajustes = db.ajustes || {};
-      r.baralhos.forEach(function (d) {
-        var chave = Jogos.PREFIXO_BARALHO + d.baralho.id, antes = db.ajustes[chave];
-        if (antes && Jogos.canonico(antes) === Jogos.canonico(d)) { iguais++; return; }
-        if (antes) trocados++; else novos++;
-        db.ajustes[chave] = JSON.parse(JSON.stringify(d));
-      });
+      plano.forEach(function (p) { db.ajustes[p.chave] = p.dado; });
     };
     var frase = function () {
       var partes = [];
@@ -36081,7 +36095,7 @@
       if (r.recusas.length) partes.push(r.recusas.length === 1 ? '1 recusado' : r.recusas.length + ' recusados');
       return partes.length ? partes.join(', ') + '.' : 'Nada para importar.';
     };
-    if (!r.baralhos.length) { desenharJogos(); avisar(frase()); return; }
+    if (!plano.length) { desenharJogos(); avisar(frase()); return; }
     gravarJogos(aplicar, function (gravou) {
       redesenharJogosSeAbertos();
       if (gravou) avisar(frase());

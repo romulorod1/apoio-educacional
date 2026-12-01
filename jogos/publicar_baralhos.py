@@ -268,6 +268,25 @@ def email_do_token(token):
 
 # ------------------------------------------------------------------ os baralhos
 
+def id_bom(bid):
+    return isinstance(bid, str) and bool(ID_DE_BARALHO.fullmatch(bid))
+
+
+def mostra_id(v):
+    """O id como a mensagem o mostra: o texto como está; o resto em JSON compacto (igual ao jogos.js)."""
+    if isinstance(v, str):
+        return v
+    try:
+        return json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+    except (TypeError, ValueError):
+        return '?'
+
+
+def recusar_constante(nome):
+    """NaN, Infinity e -Infinity não são JSON (o JSON.parse do aplicativo recusa): recusa aqui também."""
+    raise ValueError('%s não é número de JSON' % nome)
+
+
 def conferir_para_gravar(d):
     """O conferidor e o que o aplicativo exige a mais (jogos.js, conferirParaGravar)."""
     if not isinstance(d, dict):
@@ -276,13 +295,21 @@ def conferir_para_gravar(d):
         erros = list(conferir_dado(d)[0])
     except Exception as e:  # o conferidor de referência quebra em forma muito errada: é recusa
         erros = ['o conferidor não conseguiu ler o baralho (%s: %s)' % (type(e).__name__, e)]
-    if d.get('formato') != FORMATO:
-        erros.insert(0, 'formato %s, e o aplicativo lê o formato 1' % ('ausente' if d.get('formato') is None else d.get('formato')))
+    formato = d.get('formato')
+    if isinstance(formato, bool) or formato != FORMATO:
+        erros.insert(0, 'formato %s, e o aplicativo lê o formato 1' % ('ausente' if 'formato' not in d else mostra_id(formato)))
     b = d.get('baralho') if isinstance(d.get('baralho'), dict) else {}
     bid = b.get('id')
-    if isinstance(bid, str) and bid and not ID_DE_BARALHO.fullmatch(bid):
-        erros.append('id do baralho com caractere que não serve (use letras sem acento, números e hífen): ' + bid)
-    tamanho = len(json.dumps(d, ensure_ascii=False, separators=(',', ':')))
+    # o id vira nome de documento: só TEXTO que casa com o padrão; número, lista ou
+    # objeto é recusado aqui (o vazio já é "baralho sem id"), com a mesma mensagem do jogos.js
+    if bid and not id_bom(bid):
+        erros.append('id do baralho com caractere que não serve (use letras sem acento, números e hífen): ' + mostra_id(bid))
+    # o id da carta vira chave da aprovação e do histórico: só texto
+    for c in (d.get('cartas') if isinstance(d.get('cartas'), list) else []):
+        if isinstance(c, dict) and 'id' in c and not isinstance(c['id'], str):
+            erros.append('carta com id que não é texto: ' + mostra_id(c['id']))
+    # o teto em unidades UTF-16, como o JSON.stringify(d).length do jogos.js
+    tamanho = len(json.dumps(d, ensure_ascii=False, separators=(',', ':')).encode('utf-16-le', 'surrogatepass')) // 2
     if tamanho > TETO_DO_BARALHO:
         erros.append('baralho grande demais para a nuvem (%d caracteres; o teto é %d)' % (tamanho, TETO_DO_BARALHO))
     return erros
@@ -302,7 +329,7 @@ def ler_baralhos(entradas):
     for a in arquivos:
         try:
             with open(a, encoding='utf-8-sig') as f:
-                dado = json.load(f)
+                dado = json.load(f, parse_constant=recusar_constante)
         except (OSError, ValueError) as ex:
             recusas.append('%s: não é um JSON legível (%s)' % (os.path.basename(a), type(ex).__name__))
             continue
@@ -371,6 +398,8 @@ def principal(argv=None):
         for origem, d in baralhos:
             erros = conferir_para_gravar(d)
             bid = d.get('baralho', {}).get('id') if isinstance(d, dict) and isinstance(d.get('baralho'), dict) else None
+            if not id_bom(bid):
+                bid = None   # o id que não é texto já foi recusado acima, e nem serve de chave aqui
             if bid and bid in vistos:
                 erros.append('o mesmo id (%s) em %s e %s' % (bid, vistos[bid], origem))
             if bid:

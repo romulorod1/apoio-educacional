@@ -170,6 +170,21 @@
   // ------------------------------------------------------------------ o conferidor (porte do confere_baralho.py)
 
   function ehObjeto(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  /* O texto de um valor que veio do arquivo, sem nunca lançar: um objeto com
+   * toString trocado (null, por exemplo) faria o String() e o + lançarem no
+   * meio da conferência. */
+  function txt(v) {
+    if (typeof v === 'string') return v;
+    try { return String(v); } catch (e) {
+      try { return JSON.stringify(v); } catch (e2) { return '?'; }
+    }
+  }
+  /* O id do baralho como a mensagem o mostra: o texto como está; o que não é
+   * texto, em JSON compacto (o publicador mostra igual, json.dumps). */
+  function mostraId(id) {
+    if (typeof id === 'string') return id;
+    try { return JSON.stringify(id); } catch (e) { return '?'; }
+  }
   /* Todos os textos de um valor, em profundidade (valores, não chaves). */
   function textos(obj, saida) {
     saida = saida || [];
@@ -210,37 +225,37 @@
     textos(d).forEach(function (t) {
       if (TRAVESSAO.test(t)) erros.push('travessão em: ' + t.slice(0, 60));
     });
-    var nome = (typeof b.para === 'string' ? b.para : (b.para ? String(b.para) : '')).trim();
+    var nome = (typeof b.para === 'string' ? b.para : (b.para ? txt(b.para) : '')).trim();
     var ids = {}, abertas = 0, tipos = {};
     cartas.forEach(function (c) {
       if (!ehObjeto(c)) { erros.push('?: carta que não é um objeto'); return; }
-      var cid = c.id === undefined ? '?' : String(c.id);
+      var cid = c.id === undefined ? '?' : txt(c.id);
       if (ids[cid]) erros.push(cid + ': id repetido');
       ids[cid] = true;
       ['id', 'assunto', 'nivel', 'tipo', 'comando', 'explicacao', 'premio', 'origem', 'estado'].forEach(function (k) {
         if (vazio(c[k])) erros.push(cid + ': falta ' + k);
       });
       var tp = c.tipo;
-      var chaveTipo = tp === undefined ? 'None' : String(tp);
+      var chaveTipo = tp === undefined ? 'None' : txt(tp);
       tipos[chaveTipo] = (tipos[chaveTipo] || 0) + 1;
       if (TIPOS.indexOf(tp) < 0) { erros.push(cid + ': tipo desconhecido ' + chaveTipo); return; }
       if (NIVEIS.indexOf(c.nivel) < 0) erros.push(cid + ': nível inválido');
       if (ORIGENS.indexOf(c.origem) < 0) erros.push(cid + ': origem inválida');
-      if (!contem(b.assuntos === undefined ? [] : b.assuntos, c.assunto)) erros.push(cid + ': assunto fora da lista do baralho: ' + (c.assunto === undefined ? 'None' : String(c.assunto)));
+      if (!contem(b.assuntos === undefined ? [] : b.assuntos, c.assunto)) erros.push(cid + ': assunto fora da lista do baralho: ' + (c.assunto === undefined ? 'None' : txt(c.assunto)));
       if ([1, 2, 3].indexOf(c.premio) < 0) erros.push(cid + ': prêmio fora de 1 a 3');
       if (c.premio === 3 && c.nivel !== 'aprofundamento') avisos.push(cid + ': prêmio 3 sem ser aprofundamento');
       if (c.estado !== 'para_conferir') erros.push(cid + ': carta nasce para_conferir');
       if (nome && textos(c).some(function (t) { return t.toLowerCase().indexOf(nome.toLowerCase()) >= 0; })) erros.push(cid + ': nome do aluno dentro da carta');
       var fig = c.figura;
       if (!falso(fig)) {
-        if (!ehObjeto(fig)) erros.push(cid + ': figura desconhecida ' + String(fig));
+        if (!ehObjeto(fig)) erros.push(cid + ': figura desconhecida ' + txt(fig));
         else if (fig.tipo === 'relogio') {
           var h = Number(fig.h === undefined ? 0 : fig.h), mi = Number(fig.m === undefined ? -1 : fig.m);
           if (!(isFinite(h) && isFinite(mi) && Math.trunc(h) >= 1 && Math.trunc(h) <= 12 && Math.trunc(mi) >= 0 && Math.trunc(mi) <= 59) ||
               typeof fig.h === 'boolean' || typeof fig.m === 'boolean' || fig.h === null || fig.m === null) erros.push(cid + ': relógio com hora inválida');
         } else if (fig.tipo === 'termometro') {
           if (typeof fig.graus !== 'number' || !isFinite(fig.graus)) erros.push(cid + ': termômetro sem graus');
-        } else erros.push(cid + ': figura desconhecida ' + (fig.tipo === undefined ? 'None' : String(fig.tipo)));
+        } else erros.push(cid + ': figura desconhecida ' + (fig.tipo === undefined ? 'None' : txt(fig.tipo)));
       }
       if (tp === 'alternativas') {
         var alts = Array.isArray(c.alternativas) ? c.alternativas : [];
@@ -248,7 +263,7 @@
         var certa = inteiroPy(c.certa);
         if (certa === null || !(certa >= 0 && certa < alts.length)) erros.push(cid + ': certa fora da lista');
         var vistos = {};
-        alts.forEach(function (a) { vistos[String(a).trim().toLowerCase()] = true; });
+        alts.forEach(function (a) { vistos[txt(a).trim().toLowerCase()] = true; });
         if (Object.keys(vistos).length !== alts.length) erros.push(cid + ': alternativas repetidas');
         var nums = alts.map(valor).filter(Boolean).map(textoDaFracao);
         var unicos = {};
@@ -260,7 +275,7 @@
         if (!falso(c.conta)) {
           try {
             var v = calcula(c.conta);
-            if (!igual(v, r)) erros.push(cid + ': conta ' + c.conta + ' dá ' + textoDaFracao(v) + ', resposta diz ' + String(c.resposta));
+            if (!igual(v, r)) erros.push(cid + ': conta ' + txt(c.conta) + ' dá ' + textoDaFracao(v) + ', resposta diz ' + txt(c.resposta));
           } catch (e) {
             erros.push(cid + ': conta ilegível: ' + e.message);
           }
@@ -268,14 +283,14 @@
         if (negativa(r) && anoNum(b.ano) < 7) erros.push(cid + ': resultado negativo antes do 7º ano');
         var aceita = c.aceita === undefined ? [] : c.aceita;
         if (!Array.isArray(aceita)) erros.push(cid + ': aceita tem de ser uma lista');
-        else aceita.forEach(function (a) { if (valor(a) === null) erros.push(cid + ': aceita com valor ilegível ' + String(a)); });
+        else aceita.forEach(function (a) { if (valor(a) === null) erros.push(cid + ': aceita com valor ilegível ' + txt(a)); });
       } else if (tp === 'vf') {
         if (typeof c.resposta !== 'boolean') erros.push(cid + ': vf sem resposta true ou false');
       } else if (tp === 'pares') {
         var ps = Array.isArray(c.pares) ? c.pares : [];
         if (ps.length < 3 || ps.length > 6 || ps.some(function (p) { return !Array.isArray(p) || p.length !== 2; })) erros.push(cid + ': pares precisa de 3 a 6 pares de dois');
         var tudo = [];
-        ps.forEach(function (p) { (Array.isArray(p) ? p : [p]).forEach(function (x) { tudo.push(String(x).trim().toLowerCase()); }); });
+        ps.forEach(function (p) { (Array.isArray(p) ? p : [p]).forEach(function (x) { tudo.push(txt(x).trim().toLowerCase()); }); });
         var u = {};
         tudo.forEach(function (x) { u[x] = true; });
         if (tudo.length !== Object.keys(u).length) erros.push(cid + ': texto repetido nos pares');
@@ -293,22 +308,34 @@
    * receber): o conferidor sem erro, o formato 1, o id que serve de nome de
    * documento e o tamanho que cabe num documento da nuvem. */
   function conferirParaGravar(d) {
-    var r = conferirBaralho(d);
+    var r;
+    try { r = conferirBaralho(d); } catch (e) {
+      r = { erros: ['o conferidor não conseguiu ler o baralho (' + txt(e && e.message) + ')'], avisos: [], titulo: '', cartas: 0, tipos: {} };
+    }
     var erros = r.erros.slice();
-    if (ehObjeto(d) && d.formato !== FORMATO) erros.unshift('formato ' + (d.formato === undefined ? 'ausente' : String(d.formato)) + ', e o aplicativo lê o formato 1');
+    if (ehObjeto(d) && d.formato !== FORMATO) erros.unshift('formato ' + (d.formato === undefined ? 'ausente' : mostraId(d.formato)) + ', e o aplicativo lê o formato 1');
     var id = ehObjeto(d) && ehObjeto(d.baralho) ? d.baralho.id : null;
-    if (typeof id === 'string' && id && !ID_DE_BARALHO.test(id)) erros.push('id do baralho com caractere que não serve (use letras sem acento, números e hífen): ' + id);
+    /* O id vira nome de documento: só TEXTO que casa com o padrão. Número,
+     * lista ou objeto é recusado aqui (o "baralho sem id" do conferidor já
+     * cobre o vazio), com a mesma mensagem do publicador. */
+    var idBom = typeof id === 'string' && ID_DE_BARALHO.test(id);
+    if (!falso(id) && !idBom) erros.push('id do baralho com caractere que não serve (use letras sem acento, números e hífen): ' + mostraId(id));
+    // o id da carta vira chave da aprovação e do histórico: só texto
+    if (ehObjeto(d) && Array.isArray(d.cartas)) d.cartas.forEach(function (c) {
+      if (ehObjeto(c) && c.id !== undefined && typeof c.id !== 'string') erros.push('carta com id que não é texto: ' + mostraId(c.id));
+    });
     if (ehObjeto(d)) {
-      var tamanho = JSON.stringify(d).length;
+      var tamanho = -1;
+      try { tamanho = JSON.stringify(d).length; } catch (e) { erros.push('o baralho não vira JSON'); }
       if (tamanho > TETO_DO_BARALHO) erros.push('baralho grande demais para a nuvem (' + tamanho + ' caracteres; o teto é ' + TETO_DO_BARALHO + ')');
     }
-    return { erros: erros, avisos: r.avisos, titulo: r.titulo, cartas: r.cartas, tipos: r.tipos, id: typeof id === 'string' ? id : null };
+    return { erros: erros, avisos: r.avisos, titulo: r.titulo, cartas: r.cartas, tipos: r.tipos, id: idBom ? id : null };
   }
 
   /* O texto de um arquivo importado: um baralho ou uma lista de baralhos. */
   function lerArquivoDeBaralhos(texto) {
     var dado;
-    try { dado = JSON.parse(String(texto || '').replace(/^﻿/, '')); } catch (e) {
+    try { dado = JSON.parse(String(texto || '').replace(/^\uFEFF/, '')); } catch (e) {
       return { baralhos: [], recusas: [{ titulo: '', erros: ['o arquivo não é um JSON válido'] }] };
     }
     var lista = Array.isArray(dado) ? dado : [dado];
@@ -325,24 +352,24 @@
 
   // ------------------------------------------------------------------ correção da resposta
 
-  function normalizarTexto(s) { return String(s === undefined || s === null ? '' : s).trim().toLowerCase().replace(/\s+/g, ' '); }
+  function normalizarTexto(s) { return txt(s === undefined || s === null ? '' : s).trim().toLowerCase().replace(/\s+/g, ' '); }
   /* A resposta digitada: número ou fração, com vírgula ou ponto decimal; os
    * espaços em volta da barra saem, um espaço no meio do número ("1 1/2") não
    * é lido. A unidade da carta escrita no fim ("45 minutos") é aceita. */
-  function lerDigitado(txt, unidade) {
-    if (typeof txt === 'number') return valor(txt);
-    if (typeof txt !== 'string') return null;
-    var s = txt.trim();
+  function lerDigitado(entrada, unidade) {
+    if (typeof entrada === 'number') return valor(entrada);
+    if (typeof entrada !== 'string') return null;
+    var s = entrada.trim();
     if (unidade) {
-      var u = String(unidade).trim().toLowerCase();
+      var u = txt(unidade).trim().toLowerCase();
       if (u && s.toLowerCase().slice(-u.length) === u) s = s.slice(0, s.length - u.length).trim();
     }
     s = s.replace(/\s*\/\s*/g, '/').replace(/,/g, '.');
     if (/\s/.test(s)) return null;
     return valor(s);
   }
-  function irredutivel(txt) {
-    var s = String(txt).trim().replace(/\s*\/\s*/g, '/');
+  function irredutivel(entrada) {
+    var s = txt(entrada).trim().replace(/\s*\/\s*/g, '/');
     var m = /^-?(\d+)\/(\d+)$/.exec(s);
     if (!m) return /^-?\d+$/.test(s);
     var n = BigInt(m[1]), d = BigInt(m[2]);
@@ -369,13 +396,13 @@
       if (!certo) return { resultado: 'errado', motivo: 'a carta não tem resposta' };
       var dado = lerDigitado(resposta, carta.unidade);
       var aceitas = Array.isArray(carta.aceita) ? carta.aceita : [];
-      var textoDado = typeof resposta === 'string' ? normalizarTexto(resposta).replace(/\s*\/\s*/g, '/') : String(resposta);
+      var textoDado = typeof resposta === 'string' ? normalizarTexto(resposta).replace(/\s*\/\s*/g, '/') : txt(resposta);
       if (aceitas.some(function (a) { return normalizarTexto(a).replace(/\s*\/\s*/g, '/') === textoDado; })) return { resultado: 'certo' };
       if (!dado) return { resultado: 'errado', motivo: 'não é número' };
       if (carta.simplificar === true) {
         if (!igual(dado, certo)) return { resultado: 'errado' };
-        var forma = typeof resposta === 'string' ? resposta.replace(/,/g, '.') : String(resposta);
-        if (carta.unidade) forma = forma.trim().replace(new RegExp(String(carta.unidade).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'), '');
+        var forma = typeof resposta === 'string' ? resposta.replace(/,/g, '.') : txt(resposta);
+        if (carta.unidade) forma = forma.trim().replace(new RegExp(txt(carta.unidade).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'), '');
         return { resultado: irredutivel(forma) ? 'certo' : 'errado', motivo: irredutivel(forma) ? undefined : 'não simplificou' };
       }
       if (igual(dado, certo)) return { resultado: 'certo' };
@@ -384,9 +411,9 @@
     }
     if (tp === 'vf') return { resultado: typeof resposta === 'boolean' && resposta === carta.resposta ? 'certo' : 'errado' };
     if (tp === 'pares') {
-      var esperados = (Array.isArray(carta.pares) ? carta.pares : []).map(function (p) { return JSON.stringify([String(p[0]).trim(), String(p[1]).trim()]); }).sort();
+      var esperados = (Array.isArray(carta.pares) ? carta.pares : []).map(function (p) { return JSON.stringify([txt(p[0]).trim(), txt(p[1]).trim()]); }).sort();
       if (!Array.isArray(resposta)) return { resultado: 'errado' };
-      var dados = resposta.map(function (p) { return Array.isArray(p) && p.length === 2 ? JSON.stringify([String(p[0]).trim(), String(p[1]).trim()]) : '?'; }).sort();
+      var dados = resposta.map(function (p) { return Array.isArray(p) && p.length === 2 ? JSON.stringify([txt(p[0]).trim(), txt(p[1]).trim()]) : '?'; }).sort();
       return { resultado: JSON.stringify(dados) === JSON.stringify(esperados) ? 'certo' : 'errado' };
     }
     if (tp === 'aberta') return { resultado: 'professora', motivo: 'a professora decide' };
@@ -694,7 +721,7 @@
   // ------------------------------------------------------------------ a ligação com o aluno
 
   function semAcento(s) {
-    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
   }
   /* O aluno do baralho: o que ela escolheu (aprovacao.alunoId, se o aluno
    * existe); senão o aluno de mesmo nome que o `para` do baralho, pelo nome
