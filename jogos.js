@@ -1,0 +1,830 @@
+/* jogos.js (módulo de jogos, J1: motor, baralhos e conferência)
+ *
+ * Puro: sem DOM e sem IndexedDB, roda no navegador e no Node (as provas). O
+ * formato do baralho é o formato 1 (design\jogos\FORMATO_DO_BARALHO.md):
+ * { formato: 1, baralho: {...}, cartas: [...] }.
+ *
+ * O que mora aqui:
+ *   - conferirBaralho(json): o porte fiel do confere_baralho.py (o mesmo
+ *     arquivo está em jogos/confere_baralho.py, e a prova roda os dois nos
+ *     mesmos baralhos e compara). Recusa com o motivo legível;
+ *   - corrigir(carta, resposta): alternativas pelo índice, número e fração
+ *     (fração equivalente vale, menos com simplificar), verdadeiro ou falso,
+ *     pares pelo conjunto exato; a aberta é a professora quem decide;
+ *   - hashDaCarta e estadoDasCartas: a carta que mudou de conteúdo depois de
+ *     aprovada volta a "para conferir" (o hash do conteúdo fica na aprovação);
+ *   - montarMonte(baralho, aprovacao, historico, opcao, semente): só as
+ *     aprovadas, nas três opções de "Cartas já usadas", embaralhadas com
+ *     semente, com a ordem das alternativas embaralhada e o mapa guardado;
+ *   - registrarResposta: o histórico por aluno, sem mexer no que recebeu;
+ *   - novaPartida e jogar(estado, acao): a partida da Trilha (o J2 desenha);
+ *     com { estrelas: true } (J2), as casas de estrela com a carta surpresa
+ *     fixa (avançar 1 ou mais uma carta) e a marca da última volta;
+ *   - resumoDaPartida: acerto por assunto, as erradas e o texto sugerido do
+ *     relato, por modelo, sem IA;
+ *   - alunoDoBaralho: a ligação do baralho com o aluno (o nome do `para`).
+ *
+ * Onde se guarda (app.js, padrão do planejamento): db.ajustes, nas chaves
+ * 'jogo:baralho:<id>' (o JSON inteiro), 'jogo:aprovacao:<id>' (o que ela
+ * aprovou) e 'jogo:historico:<alunoId>' (o histórico). Ajuste, e não tipo novo
+ * de registro: o tablet com a versão anterior carrega a chave sem ler.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Jogos = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var FORMATO = 1;
+  var TIPOS = ['alternativas', 'numero', 'vf', 'pares', 'aberta'];
+  var NIVEIS = ['base', 'regular', 'aprofundamento'];
+  var ORIGENS = ['lista', 'livro', 'mao', 'ia', 'modelo'];
+  var TRAVESSAO = /[\u2013\u2014]/;
+  var PREFIXO_BARALHO = 'jogo:baralho:';
+  var PREFIXO_APROVACAO = 'jogo:aprovacao:';
+  var PREFIXO_HISTORICO = 'jogo:historico:';
+  var PREFIXO_AVATAR = 'jogo:avatar:';   // do J3; a exclusão do aluno já o conhece
+  /* O id do baralho vira nome de documento na nuvem ('ajuste:jogo:baralho:<id>'):
+   * só letras sem acento, números, hífen e sublinhado, sem barra. */
+  var ID_DE_BARALHO = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/;
+  var TETO_DO_BARALHO = 800 * 1024;   // o documento do Firestore tem 1 MiB; o baralho para antes
+  var OPCOES = ['novas', 'novas_e_erradas', 'repetir'];
+  var OPCAO_PADRAO = 'novas_e_erradas';
+  var RESULTADOS = ['certo', 'em_parte', 'errado'];
+  var VOLTA_EM_RODADAS = 3;
+
+  // ------------------------------------------------------------------ frações exatas (BigInt)
+
+  var ZERO = BigInt(0), UM = BigInt(1), DEZ = BigInt(10);
+  function mdc(a, b) {
+    a = a < ZERO ? -a : a; b = b < ZERO ? -b : b;
+    while (b !== ZERO) { var t = a % b; a = b; b = t; }
+    return a;
+  }
+  function fr(n, d) {
+    if (d === ZERO) throw new Error('divisão por zero');
+    if (d < ZERO) { n = -n; d = -d; }
+    var g = mdc(n, d);
+    if (g > UM) { n = n / g; d = d / g; }
+    return { n: n, d: d };
+  }
+  function soma(a, b) { return fr(a.n * b.d + b.n * a.d, a.d * b.d); }
+  function sub(a, b) { return fr(a.n * b.d - b.n * a.d, a.d * b.d); }
+  function mul(a, b) { return fr(a.n * b.n, a.d * b.d); }
+  function div(a, b) { if (b.n === ZERO) throw new Error('divisão por zero'); return fr(a.n * b.d, a.d * b.n); }
+  function igual(a, b) { return !!a && !!b && a.n === b.n && a.d === b.d; }
+  function negativa(a) { return a.n < ZERO; }
+  function piso(a) {
+    var q = a.n / a.d;   // BigInt trunca para zero
+    if (a.n < ZERO && q * a.d !== a.n) q = q - UM;
+    return fr(q, UM);
+  }
+  function potencia(a, e) {
+    if (e.d !== UM) throw new Error('expoente que não é inteiro');
+    var k = e.n < ZERO ? -e.n : e.n;
+    if (k > BigInt(64)) throw new Error('expoente grande demais');
+    var r = fr(UM, UM);
+    for (var i = ZERO; i < k; i = i + UM) r = mul(r, a);
+    return e.n < ZERO ? div(fr(UM, UM), r) : r;
+  }
+  /* "3/4", "2", "-1/2": como o str() da Fraction do Python. */
+  function textoDaFracao(a) {
+    return a.d === UM ? String(a.n) : String(a.n) + '/' + String(a.d);
+  }
+  /* Um decimal em texto ("12", "-0.25", "1.5e-3") para fração exata. */
+  function fracaoDoDecimal(s) {
+    var m = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(s);
+    if (!m) return null;
+    var dig = m[2] + (m[3] || ''), casas = (m[3] || '').length - (m[4] ? Number(m[4]) : 0);
+    var n = BigInt(dig) * (m[1] ? -UM : UM);
+    if (casas >= 0) return fr(n, DEZ ** BigInt(casas));
+    return fr(n * DEZ ** BigInt(-casas), UM);
+  }
+
+  /* O valor() do conferidor: número ou fração em texto para fração exata; null
+   * se não for número. Booleano nunca é número. Vírgula decimal vale, e os
+   * espaços saem (como no Python). */
+  function valor(txt) {
+    if (typeof txt === 'boolean') return null;
+    if (typeof txt === 'number') return isFinite(txt) ? fracaoDoDecimal(String(txt)) : null;
+    if (typeof txt !== 'string') return null;
+    var s = txt.trim().replace(/,/g, '.').replace(/ /g, '');
+    var m = /^(-?\d+(?:\.\d+)?)(?:\/(\d+))?$/.exec(s);
+    if (!m) return null;
+    var base = fracaoDoDecimal(m[1]);
+    if (m[2] !== undefined) {
+      var d = BigInt(m[2]);
+      if (d === ZERO) return null;
+      return div(base, fr(d, UM));
+    }
+    return base;
+  }
+
+  /* O calcula() do conferidor: só números, + - * / e parênteses (o Python
+   * também aceita ** e //, que os mesmos caracteres formam), em frações
+   * exatas. O que não se lê é erro com o motivo. */
+  function calcula(expr) {
+    if (typeof expr !== 'string' || !/^[\d\s+\-*/().,]+$/.test(expr)) throw new Error('caractere não permitido na conta: ' + expr);
+    var toks = [], i = 0, m;
+    while (i < expr.length) {
+      var resto = expr.slice(i);
+      if ((m = /^\s+/.exec(resto))) { i += m[0].length; continue; }
+      if ((m = /^\d+(?:[.,]\d+)?/.exec(resto))) { toks.push({ t: 'n', v: fracaoDoDecimal(m[0].replace(',', '.')) }); i += m[0].length; continue; }
+      if (resto.slice(0, 2) === '**' || resto.slice(0, 2) === '//') { toks.push({ t: resto.slice(0, 2) }); i += 2; continue; }
+      toks.push({ t: resto[0] }); i += 1;
+    }
+    var p = 0;
+    function olha() { return toks[p] ? toks[p].t : null; }
+    function exigir(t) { if (olha() !== t) throw new Error('conta mal formada'); p++; }
+    function expressao() {
+      var v = termo();
+      while (olha() === '+' || olha() === '-') { var op = toks[p++].t; var w = termo(); v = op === '+' ? soma(v, w) : sub(v, w); }
+      return v;
+    }
+    function termo() {
+      var v = fator();
+      while (olha() === '*' || olha() === '/' || olha() === '//') {
+        var op = toks[p++].t, w = fator();
+        v = op === '*' ? mul(v, w) : op === '/' ? div(v, w) : piso(div(v, w));
+      }
+      return v;
+    }
+    function fator() {
+      if (olha() === '-') { p++; var v = fator(); return fr(-v.n, v.d); }
+      if (olha() === '+') { p++; return fator(); }
+      return pot();
+    }
+    function pot() {
+      var base = atomo();
+      if (olha() === '**') { p++; return potencia(base, fator()); }
+      return base;
+    }
+    function atomo() {
+      if (olha() === 'n') return toks[p++].v;
+      if (olha() === '(') { p++; var v = expressao(); exigir(')'); return v; }
+      throw new Error('conta mal formada');
+    }
+    var r = expressao();
+    if (p !== toks.length) throw new Error('conta mal formada');
+    return r;
+  }
+
+  // ------------------------------------------------------------------ o conferidor (porte do confere_baralho.py)
+
+  function ehObjeto(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  /* O texto de um valor que veio do arquivo, sem nunca lançar: um objeto com
+   * toString trocado (null, por exemplo) faria o String() e o + lançarem no
+   * meio da conferência. */
+  function txt(v) {
+    if (typeof v === 'string') return v;
+    try { return String(v); } catch (e) {
+      try { return JSON.stringify(v); } catch (e2) { return '?'; }
+    }
+  }
+  /* O id do baralho como a mensagem o mostra: o texto como está; o que não é
+   * texto, em JSON compacto (o publicador mostra igual, json.dumps). */
+  function mostraId(id) {
+    if (typeof id === 'string') return id;
+    try { return JSON.stringify(id); } catch (e) { return '?'; }
+  }
+  /* Todos os textos de um valor, em profundidade (valores, não chaves). */
+  function textos(obj, saida) {
+    saida = saida || [];
+    if (typeof obj === 'string') saida.push(obj);
+    else if (Array.isArray(obj)) obj.forEach(function (v) { textos(v, saida); });
+    else if (ehObjeto(obj)) Object.keys(obj).forEach(function (k) { textos(obj[k], saida); });
+    return saida;
+  }
+  /* O número do ano escolar, com o Médio depois do 9º: "4º ano EF" é 4, "1º EM" é 10. */
+  function anoNum(ano) {
+    var s = typeof ano === 'string' ? ano : '';
+    var m = /(\d+)/.exec(s);
+    var n = m ? Number(m[1]) : 99;
+    return (s.indexOf('EM') >= 0 || s.indexOf('médio') >= 0) ? n + 9 : n;
+  }
+  function vazio(v) { return v === null || v === undefined || v === ''; }
+  function falso(v) {
+    return v === null || v === undefined || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length) ||
+      (ehObjeto(v) && !Object.keys(v).length);
+  }
+  function inteiroPy(v) { return typeof v === 'boolean' ? (v ? 1 : 0) : (typeof v === 'number' && Math.floor(v) === v ? v : null); }
+  function contem(lista, v) { return Array.isArray(lista) ? lista.indexOf(v) >= 0 : (typeof lista === 'string' && typeof v === 'string' ? lista.indexOf(v) >= 0 : false); }
+
+  /* Confere um baralho no formato 1. Devolve { erros, avisos, titulo, cartas,
+   * tipos }; nenhum erro é o baralho que pode entrar. Nunca lança: o que não
+   * tem a forma esperada vira erro com o motivo. As mensagens são as do
+   * confere_baralho.py, palavra por palavra. */
+  function conferirBaralho(d) {
+    var erros = [], avisos = [];
+    if (!ehObjeto(d)) return { erros: ['o arquivo não é um baralho (falta o objeto com "baralho" e "cartas")'], avisos: [], titulo: '', cartas: 0, tipos: {} };
+    var b = ehObjeto(d.baralho) ? d.baralho : {};
+    var cartas = Array.isArray(d.cartas) ? d.cartas : [];
+    if (d.baralho !== undefined && !ehObjeto(d.baralho)) erros.push('baralho não é um objeto');
+    if (d.cartas !== undefined && !Array.isArray(d.cartas)) erros.push('cartas não é uma lista');
+    ['id', 'titulo', 'materia', 'ano', 'nivel', 'assuntos'].forEach(function (k) {
+      if (falso(b[k])) erros.push('baralho sem ' + k);
+    });
+    textos(d).forEach(function (t) {
+      if (TRAVESSAO.test(t)) erros.push('travessão em: ' + t.slice(0, 60));
+    });
+    var nome = (typeof b.para === 'string' ? b.para : (b.para ? txt(b.para) : '')).trim();
+    var ids = {}, abertas = 0, tipos = {};
+    cartas.forEach(function (c) {
+      if (!ehObjeto(c)) { erros.push('?: carta que não é um objeto'); return; }
+      var cid = c.id === undefined ? '?' : txt(c.id);
+      if (ids[cid]) erros.push(cid + ': id repetido');
+      ids[cid] = true;
+      ['id', 'assunto', 'nivel', 'tipo', 'comando', 'explicacao', 'premio', 'origem', 'estado'].forEach(function (k) {
+        if (vazio(c[k])) erros.push(cid + ': falta ' + k);
+      });
+      var tp = c.tipo;
+      var chaveTipo = tp === undefined ? 'None' : txt(tp);
+      tipos[chaveTipo] = (tipos[chaveTipo] || 0) + 1;
+      if (TIPOS.indexOf(tp) < 0) { erros.push(cid + ': tipo desconhecido ' + chaveTipo); return; }
+      if (NIVEIS.indexOf(c.nivel) < 0) erros.push(cid + ': nível inválido');
+      if (ORIGENS.indexOf(c.origem) < 0) erros.push(cid + ': origem inválida');
+      if (!contem(b.assuntos === undefined ? [] : b.assuntos, c.assunto)) erros.push(cid + ': assunto fora da lista do baralho: ' + (c.assunto === undefined ? 'None' : txt(c.assunto)));
+      if ([1, 2, 3].indexOf(c.premio) < 0) erros.push(cid + ': prêmio fora de 1 a 3');
+      if (c.premio === 3 && c.nivel !== 'aprofundamento') avisos.push(cid + ': prêmio 3 sem ser aprofundamento');
+      if (c.estado !== 'para_conferir') erros.push(cid + ': carta nasce para_conferir');
+      if (nome && textos(c).some(function (t) { return t.toLowerCase().indexOf(nome.toLowerCase()) >= 0; })) erros.push(cid + ': nome do aluno dentro da carta');
+      var fig = c.figura;
+      if (!falso(fig)) {
+        if (!ehObjeto(fig)) erros.push(cid + ': figura desconhecida ' + txt(fig));
+        else if (fig.tipo === 'relogio') {
+          var h = Number(fig.h === undefined ? 0 : fig.h), mi = Number(fig.m === undefined ? -1 : fig.m);
+          if (!(isFinite(h) && isFinite(mi) && Math.trunc(h) >= 1 && Math.trunc(h) <= 12 && Math.trunc(mi) >= 0 && Math.trunc(mi) <= 59) ||
+              typeof fig.h === 'boolean' || typeof fig.m === 'boolean' || fig.h === null || fig.m === null) erros.push(cid + ': relógio com hora inválida');
+        } else if (fig.tipo === 'termometro') {
+          if (typeof fig.graus !== 'number' || !isFinite(fig.graus)) erros.push(cid + ': termômetro sem graus');
+        } else erros.push(cid + ': figura desconhecida ' + (fig.tipo === undefined ? 'None' : txt(fig.tipo)));
+      }
+      if (tp === 'alternativas') {
+        var alts = Array.isArray(c.alternativas) ? c.alternativas : [];
+        if (alts.length < 3 || alts.length > 4) erros.push(cid + ': precisa de 3 ou 4 alternativas');
+        var certa = inteiroPy(c.certa);
+        if (certa === null || !(certa >= 0 && certa < alts.length)) erros.push(cid + ': certa fora da lista');
+        var vistos = {};
+        alts.forEach(function (a) { vistos[txt(a).trim().toLowerCase()] = true; });
+        if (Object.keys(vistos).length !== alts.length) erros.push(cid + ': alternativas repetidas');
+        var nums = alts.map(valor).filter(Boolean).map(textoDaFracao);
+        var unicos = {};
+        nums.forEach(function (x) { unicos[x] = true; });
+        if (nums.length !== Object.keys(unicos).length) erros.push(cid + ': duas alternativas com o mesmo valor');
+      } else if (tp === 'numero') {
+        var r = valor(c.resposta);
+        if (r === null) { erros.push(cid + ': resposta não é número'); return; }
+        if (!falso(c.conta)) {
+          try {
+            var v = calcula(c.conta);
+            if (!igual(v, r)) erros.push(cid + ': conta ' + txt(c.conta) + ' dá ' + textoDaFracao(v) + ', resposta diz ' + txt(c.resposta));
+          } catch (e) {
+            erros.push(cid + ': conta ilegível: ' + e.message);
+          }
+        } else avisos.push(cid + ': número sem conta (conferir à mão)');
+        if (negativa(r) && anoNum(b.ano) < 7) erros.push(cid + ': resultado negativo antes do 7º ano');
+        var aceita = c.aceita === undefined ? [] : c.aceita;
+        if (!Array.isArray(aceita)) erros.push(cid + ': aceita tem de ser uma lista');
+        else aceita.forEach(function (a) { if (valor(a) === null) erros.push(cid + ': aceita com valor ilegível ' + txt(a)); });
+      } else if (tp === 'vf') {
+        if (typeof c.resposta !== 'boolean') erros.push(cid + ': vf sem resposta true ou false');
+      } else if (tp === 'pares') {
+        var ps = Array.isArray(c.pares) ? c.pares : [];
+        if (ps.length < 3 || ps.length > 6 || ps.some(function (p) { return !Array.isArray(p) || p.length !== 2; })) erros.push(cid + ': pares precisa de 3 a 6 pares de dois');
+        var tudo = [];
+        ps.forEach(function (p) { (Array.isArray(p) ? p : [p]).forEach(function (x) { tudo.push(txt(x).trim().toLowerCase()); }); });
+        var u = {};
+        tudo.forEach(function (x) { u[x] = true; });
+        if (tudo.length !== Object.keys(u).length) erros.push(cid + ': texto repetido nos pares');
+      } else if (tp === 'aberta') {
+        abertas++;
+        if (falso(c.resposta_esperada)) erros.push(cid + ': aberta sem resposta_esperada');
+      }
+    });
+    if (cartas.length && abertas * 5 > cartas.length) erros.push('abertas demais: ' + abertas + ' de ' + cartas.length);
+    if (!cartas.length) erros.push('baralho sem cartas');
+    return { erros: erros, avisos: avisos, titulo: typeof b.titulo === 'string' ? b.titulo : '', cartas: cartas.length, tipos: tipos };
+  }
+
+  /* O que o APLICATIVO exige a mais para gravar um baralho (importar ou
+   * receber): o conferidor sem erro, o formato 1, o id que serve de nome de
+   * documento e o tamanho que cabe num documento da nuvem. */
+  function conferirParaGravar(d) {
+    var r;
+    try { r = conferirBaralho(d); } catch (e) {
+      r = { erros: ['o conferidor não conseguiu ler o baralho (' + txt(e && e.message) + ')'], avisos: [], titulo: '', cartas: 0, tipos: {} };
+    }
+    var erros = r.erros.slice();
+    if (ehObjeto(d) && d.formato !== FORMATO) erros.unshift('formato ' + (d.formato === undefined ? 'ausente' : mostraId(d.formato)) + ', e o aplicativo lê o formato 1');
+    var id = ehObjeto(d) && ehObjeto(d.baralho) ? d.baralho.id : null;
+    /* O id vira nome de documento: só TEXTO que casa com o padrão. Número,
+     * lista ou objeto é recusado aqui (o "baralho sem id" do conferidor já
+     * cobre o vazio), com a mesma mensagem do publicador. */
+    var idBom = typeof id === 'string' && ID_DE_BARALHO.test(id);
+    if (!falso(id) && !idBom) erros.push('id do baralho com caractere que não serve (use letras sem acento, números e hífen): ' + mostraId(id));
+    // o id da carta vira chave da aprovação e do histórico: só texto
+    if (ehObjeto(d) && Array.isArray(d.cartas)) d.cartas.forEach(function (c) {
+      if (ehObjeto(c) && c.id !== undefined && typeof c.id !== 'string') erros.push('carta com id que não é texto: ' + mostraId(c.id));
+    });
+    if (ehObjeto(d)) {
+      var tamanho = -1;
+      try { tamanho = JSON.stringify(d).length; } catch (e) { erros.push('o baralho não vira JSON'); }
+      if (tamanho > TETO_DO_BARALHO) erros.push('baralho grande demais para a nuvem (' + tamanho + ' caracteres; o teto é ' + TETO_DO_BARALHO + ')');
+    }
+    return { erros: erros, avisos: r.avisos, titulo: r.titulo, cartas: r.cartas, tipos: r.tipos, id: idBom ? id : null };
+  }
+
+  /* O texto de um arquivo importado: um baralho ou uma lista de baralhos. */
+  function lerArquivoDeBaralhos(texto) {
+    var dado;
+    try { dado = JSON.parse(String(texto || '').replace(/^\uFEFF/, '')); } catch (e) {
+      return { baralhos: [], recusas: [{ titulo: '', erros: ['o arquivo não é um JSON válido'] }] };
+    }
+    var lista = Array.isArray(dado) ? dado : [dado];
+    var baralhos = [], recusas = [], vistos = {};
+    lista.forEach(function (d, i) {
+      var r = conferirParaGravar(d);
+      if (r.id && vistos[r.id]) r.erros.push('o mesmo baralho aparece duas vezes no arquivo: ' + r.id);
+      if (r.erros.length) { recusas.push({ titulo: r.titulo || ('baralho ' + (i + 1)), id: r.id, erros: r.erros }); return; }
+      vistos[r.id] = true;
+      baralhos.push(d);
+    });
+    return { baralhos: baralhos, recusas: recusas };
+  }
+
+  // ------------------------------------------------------------------ correção da resposta
+
+  function normalizarTexto(s) { return txt(s === undefined || s === null ? '' : s).trim().toLowerCase().replace(/\s+/g, ' '); }
+  /* A resposta digitada: número ou fração, com vírgula ou ponto decimal; os
+   * espaços em volta da barra saem, um espaço no meio do número ("1 1/2") não
+   * é lido. A unidade da carta escrita no fim ("45 minutos") é aceita. */
+  function lerDigitado(entrada, unidade) {
+    if (typeof entrada === 'number') return valor(entrada);
+    if (typeof entrada !== 'string') return null;
+    var s = entrada.trim();
+    if (unidade) {
+      var u = txt(unidade).trim().toLowerCase();
+      if (u && s.toLowerCase().slice(-u.length) === u) s = s.slice(0, s.length - u.length).trim();
+    }
+    s = s.replace(/\s*\/\s*/g, '/').replace(/,/g, '.');
+    if (/\s/.test(s)) return null;
+    return valor(s);
+  }
+  function irredutivel(entrada) {
+    var s = txt(entrada).trim().replace(/\s*\/\s*/g, '/');
+    var m = /^-?(\d+)\/(\d+)$/.exec(s);
+    if (!m) return /^-?\d+$/.test(s);
+    var n = BigInt(m[1]), d = BigInt(m[2]);
+    return d !== ZERO && mdc(n, d) === UM && d !== UM;
+  }
+
+  /* Corrige uma resposta. `resposta` é, por tipo:
+   *   alternativas: o índice ORIGINAL da alternativa tocada (o monte guarda a
+   *                 ordem embaralhada; ver indiceOriginal);
+   *   numero:       o texto digitado (ou um número);
+   *   vf:           true ou false;
+   *   pares:        a lista de pares [frente, verso] que a criança ligou;
+   *   aberta:       qualquer coisa: quem decide é a professora.
+   * Devolve { resultado: 'certo' | 'errado' | 'professora', motivo }. */
+  function corrigir(carta, resposta) {
+    if (!ehObjeto(carta)) return { resultado: 'errado', motivo: 'sem carta' };
+    var tp = carta.tipo;
+    if (tp === 'alternativas') {
+      var i = inteiroPy(resposta);
+      return { resultado: i !== null && typeof resposta !== 'boolean' && i === carta.certa ? 'certo' : 'errado' };
+    }
+    if (tp === 'numero') {
+      var certo = valor(carta.resposta);
+      if (!certo) return { resultado: 'errado', motivo: 'a carta não tem resposta' };
+      var dado = lerDigitado(resposta, carta.unidade);
+      var aceitas = Array.isArray(carta.aceita) ? carta.aceita : [];
+      var textoDado = typeof resposta === 'string' ? normalizarTexto(resposta).replace(/\s*\/\s*/g, '/') : txt(resposta);
+      if (aceitas.some(function (a) { return normalizarTexto(a).replace(/\s*\/\s*/g, '/') === textoDado; })) return { resultado: 'certo' };
+      if (!dado) return { resultado: 'errado', motivo: 'não é número' };
+      if (carta.simplificar === true) {
+        if (!igual(dado, certo)) return { resultado: 'errado' };
+        var forma = typeof resposta === 'string' ? resposta.replace(/,/g, '.') : txt(resposta);
+        if (carta.unidade) forma = forma.trim().replace(new RegExp(txt(carta.unidade).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'), '');
+        return { resultado: irredutivel(forma) ? 'certo' : 'errado', motivo: irredutivel(forma) ? undefined : 'não simplificou' };
+      }
+      if (igual(dado, certo)) return { resultado: 'certo' };
+      if (aceitas.some(function (a) { return igual(valor(a), dado); })) return { resultado: 'certo' };
+      return { resultado: 'errado' };
+    }
+    if (tp === 'vf') return { resultado: typeof resposta === 'boolean' && resposta === carta.resposta ? 'certo' : 'errado' };
+    if (tp === 'pares') {
+      var esperados = (Array.isArray(carta.pares) ? carta.pares : []).map(function (p) { return JSON.stringify([txt(p[0]).trim(), txt(p[1]).trim()]); }).sort();
+      if (!Array.isArray(resposta)) return { resultado: 'errado' };
+      var dados = resposta.map(function (p) { return Array.isArray(p) && p.length === 2 ? JSON.stringify([txt(p[0]).trim(), txt(p[1]).trim()]) : '?'; }).sort();
+      return { resultado: JSON.stringify(dados) === JSON.stringify(esperados) ? 'certo' : 'errado' };
+    }
+    if (tp === 'aberta') return { resultado: 'professora', motivo: 'a professora decide' };
+    return { resultado: 'errado', motivo: 'tipo desconhecido' };
+  }
+
+  // ------------------------------------------------------------------ aprovação e hash da carta
+
+  /* JSON com as chaves em ordem: o baralho volta da nuvem com as chaves em
+   * outra ordem, e o hash não pode mudar por isso. */
+  function canonico(v) {
+    if (Array.isArray(v)) return '[' + v.map(canonico).join(',') + ']';
+    if (ehObjeto(v)) return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; })
+      .map(function (k) { return JSON.stringify(k) + ':' + canonico(v[k]); }).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function fnv(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+  }
+  /* O hash do CONTEÚDO da carta: tudo menos o `estado` (que nasce sempre
+   * para_conferir e não é conteúdo). Duas funções FNV com sementes diferentes,
+   * 64 bits, para a troca de conteúdo nunca cair no mesmo hash por acaso. */
+  function hashDaCarta(carta) {
+    var c = {};
+    Object.keys(carta || {}).forEach(function (k) { if (k !== 'estado') c[k] = carta[k]; });
+    var s = canonico(c);
+    return fnv(s) + fnv('j1|' + s);
+  }
+
+  /* O estado de cada carta do baralho para a conferência dela:
+   * 'aprovada' | 'fora' | 'para_conferir'. A carta aprovada ou tirada cujo
+   * conteúdo mudou (o hash guardado não bate) volta a 'para_conferir'. */
+  function estadoDasCartas(baralho, aprovacao) {
+    var ap = ehObjeto(aprovacao) && ehObjeto(aprovacao.cartas) ? aprovacao.cartas : {};
+    var hs = ehObjeto(aprovacao) && ehObjeto(aprovacao.hashes) ? aprovacao.hashes : {};
+    var saida = {};
+    ((baralho && baralho.cartas) || []).forEach(function (c) {
+      var e = ap[c.id];
+      saida[c.id] = (e === 'aprovada' || e === 'fora') && hs[c.id] === hashDaCarta(c) ? e : 'para_conferir';
+    });
+    return saida;
+  }
+  function contarEstados(baralho, aprovacao) {
+    var est = estadoDasCartas(baralho, aprovacao), n = { aprovada: 0, fora: 0, para_conferir: 0, total: 0 };
+    Object.keys(est).forEach(function (k) { n[est[k]]++; n.total++; });
+    return n;
+  }
+  /* A aprovação nova, sem mexer na que recebeu: `mudancas` é { cartaId:
+   * 'aprovada' | 'fora' | 'para_conferir' }. Cada carta decidida leva o hash do
+   * conteúdo de agora. Carta que não está no baralho é ignorada. */
+  function mudarAprovacao(baralho, aprovacao, mudancas, agora) {
+    var antes = ehObjeto(aprovacao) ? aprovacao : {};
+    var cartas = Object.assign({}, ehObjeto(antes.cartas) ? antes.cartas : {});
+    var hashes = Object.assign({}, ehObjeto(antes.hashes) ? antes.hashes : {});
+    var porId = {};
+    ((baralho && baralho.cartas) || []).forEach(function (c) { porId[c.id] = c; });
+    Object.keys(mudancas || {}).forEach(function (id) {
+      var c = porId[id], e = mudancas[id];
+      if (!c) return;
+      if (e === 'aprovada' || e === 'fora') { cartas[id] = e; hashes[id] = hashDaCarta(c); }
+      else if (e === 'para_conferir') { delete cartas[id]; delete hashes[id]; }
+    });
+    var nova = Object.assign({}, antes, { cartas: cartas, hashes: hashes, atualizadoEm: agora || new Date().toISOString() });
+    return nova;
+  }
+
+  // ------------------------------------------------------------------ o monte
+
+  /* Gerador com semente (mulberry32): a mesma semente, o mesmo monte. A
+   * semente pode ser número ou texto. */
+  function gerador(semente) {
+    var s = 0;
+    if (typeof semente === 'number' && isFinite(semente)) s = semente >>> 0;
+    else { var t = String(semente === undefined ? '' : semente); s = parseInt(fnv(t), 16) >>> 0; }
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      var x = s;
+      x = Math.imul(x ^ (x >>> 15), x | 1);
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function embaralhar(lista, aleatorio) {
+    var a = lista.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(aleatorio() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function chaveDoHistorico(baralhoId, cartaId) { return baralhoId + '/' + cartaId; }
+
+  /* Monta o monte de uma partida. Só entram as cartas APROVADAS (e com o
+   * conteúdo de quando ela aprovou). As três opções de "Cartas já usadas":
+   *   'novas'            só as que o aluno nunca viu;
+   *   'novas_e_erradas'  (o padrão) as nunca vistas e as que ele errou ou
+   *                      acertou em parte da última vez;
+   *   'repetir'          todas, as menos vistas primeiro.
+   * Cada item: { cartaId, carta, ordem }, com `ordem` a ordem em que as
+   * alternativas aparecem (índices originais) e `certaNaTela`. Devolve também
+   * quantas aprovadas ele ainda não viu, quantas errou da última vez e, quando
+   * o monte sai vazio, por quê. */
+  function montarMonte(baralho, aprovacao, historico, opcao, semente) {
+    var op = OPCOES.indexOf(opcao) >= 0 ? opcao : OPCAO_PADRAO;
+    var bid = baralho && baralho.baralho ? baralho.baralho.id : '';
+    var est = estadoDasCartas(baralho, aprovacao);
+    var hist = ehObjeto(historico) ? historico : {};
+    var aleatorio = gerador(semente);
+    var aprovadas = ((baralho && baralho.cartas) || []).filter(function (c) { return est[c.id] === 'aprovada'; });
+    var visto = function (c) { var h = hist[chaveDoHistorico(bid, c.id)]; return h && h.vezes > 0 ? h : null; };
+    var naoVistas = aprovadas.filter(function (c) { return !visto(c); });
+    var erradas = aprovadas.filter(function (c) { var h = visto(c); return h && (h.resultado === 'errado' || h.resultado === 'em_parte'); });
+    var escolhidas;
+    if (op === 'novas') escolhidas = embaralhar(naoVistas, aleatorio);
+    else if (op === 'novas_e_erradas') escolhidas = embaralhar(naoVistas.concat(erradas), aleatorio);
+    else {
+      // todas, as menos vistas primeiro; dentro da mesma contagem, embaralhadas
+      var grupos = {};
+      embaralhar(aprovadas, aleatorio).forEach(function (c) { var h = visto(c); var n = h ? h.vezes : 0; (grupos[n] = grupos[n] || []).push(c); });
+      escolhidas = [];
+      Object.keys(grupos).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) { escolhidas = escolhidas.concat(grupos[n]); });
+    }
+    var monte = escolhidas.map(function (c) {
+      var item = { cartaId: c.id, carta: c };
+      if (c.tipo === 'alternativas') {
+        var idx = (c.alternativas || []).map(function (_, i) { return i; });
+        item.ordem = embaralhar(idx, aleatorio);
+        item.certaNaTela = item.ordem.indexOf(c.certa);
+      }
+      if (c.tipo === 'pares') item.versos = embaralhar((c.pares || []).map(function (p) { return p[1]; }), aleatorio);
+      return item;
+    });
+    var vazioPor = null;
+    if (!monte.length) vazioPor = !aprovadas.length ? 'nenhuma_aprovada' : (op === 'repetir' ? 'nenhuma_aprovada' : 'acabaram_as_novas');
+    return { opcao: op, cartas: monte, aprovadas: aprovadas.length, naoVistas: naoVistas.length, erradasDaUltima: erradas.length, vazioPor: vazioPor };
+  }
+  /* A posição tocada na tela vira o índice original da alternativa. */
+  function indiceOriginal(item, posicaoNaTela) {
+    return item && Array.isArray(item.ordem) ? item.ordem[posicaoNaTela] : posicaoNaTela;
+  }
+  /* "ainda não viu 9 das 14" */
+  function fraseDoQueFalta(m) {
+    if (!m || !m.aprovadas) return 'Nenhuma carta aprovada neste baralho.';
+    if (!m.naoVistas) return 'Já viu todas as ' + m.aprovadas + ' cartas aprovadas.';
+    return 'Ainda não viu ' + m.naoVistas + ' das ' + m.aprovadas + ' cartas.';
+  }
+
+  // ------------------------------------------------------------------ histórico
+
+  function dataBr(data) {
+    if (typeof data === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(data)) return data;
+    if (typeof data === 'string' && /^\d{4}-\d{2}-\d{2}/.test(data)) return data.slice(8, 10) + '/' + data.slice(5, 7) + '/' + data.slice(0, 4);
+    var d = data instanceof Date ? data : new Date();
+    var q = function (n) { return (n < 10 ? '0' : '') + n; };
+    return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+  /* O histórico novo com a resposta registrada; o que recebeu não muda. */
+  function registrarResposta(historico, baralhoId, cartaId, resultado, data) {
+    if (RESULTADOS.indexOf(resultado) < 0) throw new Error('resultado inválido: ' + resultado);
+    if (!baralhoId || cartaId === undefined || cartaId === null || cartaId === '') throw new Error('falta o baralho ou a carta');
+    var novo = Object.assign({}, ehObjeto(historico) ? historico : {});
+    var k = chaveDoHistorico(baralhoId, cartaId);
+    var antes = ehObjeto(novo[k]) ? novo[k] : null;
+    novo[k] = { vezes: (antes && typeof antes.vezes === 'number' ? antes.vezes : 0) + 1, ultima: dataBr(data), resultado: resultado };
+    return novo;
+  }
+
+  /* J2: as respostas de uma partida inteira entram no histórico UMA vez, pela
+   * identidade da partida. O histórico guarda, na chave '_partidas' (sem barra,
+   * então nunca é uma carta), os ids das partidas já gravadas (as 200 mais
+   * novas). A mesma partida de novo (um toque duplo, o app que morreu entre
+   * gravar o histórico e apagar a partida) devolve o histórico como estava.
+   * Devolve { historico, jaEstava }; o que recebeu não muda. */
+  var CHAVE_PARTIDAS = '_partidas', TETO_PARTIDAS = 200;
+  function registrarPartida(historico, partidaId, baralhoId, registros, data) {
+    if (typeof partidaId !== 'string' || !partidaId) throw new Error('falta o id da partida');
+    var antes = ehObjeto(historico) ? historico : {};
+    var feitas = Array.isArray(antes[CHAVE_PARTIDAS]) ? antes[CHAVE_PARTIDAS] : [];
+    if (feitas.indexOf(partidaId) >= 0) return { historico: antes, jaEstava: true };
+    var h = antes;
+    (registros || []).forEach(function (r) {
+      var quando = r && typeof r.em === 'string' && !isNaN(Date.parse(r.em)) ? new Date(r.em) : data;
+      h = registrarResposta(h, baralhoId, r.cartaId, r.resultado, quando);
+    });
+    h = Object.assign({}, h);
+    h[CHAVE_PARTIDAS] = feitas.concat([partidaId]).slice(-TETO_PARTIDAS);
+    return { historico: h, jaEstava: false };
+  }
+
+  // ------------------------------------------------------------------ a partida da Trilha
+
+  function copiar(x) { return JSON.parse(JSON.stringify(x)); }
+  function erroDeJogada(codigo, texto) { return Object.assign(new Error(texto), { codigo: codigo }); }
+
+  /* As casas de estrela do tabuleiro (J2): uma a cada 6 casas, a partir da 5ª,
+   * e nenhuma nas duas casas antes da chegada. 15 casas: 5 e 11; 30: 5, 11, 17
+   * e 23; 45: 5, 11, 17, 23, 29, 35 e 41. */
+  function casasDeEstrela(casas) {
+    var n = [15, 30, 45].indexOf(casas) >= 0 ? casas : 30, saida = [];
+    for (var i = 5; i <= n - 3; i += 6) saida.push(i);
+    return saida;
+  }
+  /* As cartas surpresa desta fase são só as fixas do motor (nenhuma escrita
+   * por ela): a estrela de ordem par (a 1ª, a 3ª...) faz avançar 1 casa; a de
+   * ordem ímpar dá mais uma carta ao mesmo jogador. */
+  var SURPRESAS = ['avanca', 'mais_uma'];
+  function surpresaDaEstrela(estrelas, casa) {
+    var i = (estrelas || []).indexOf(casa);
+    return i < 0 ? null : SURPRESAS[i % SURPRESAS.length];
+  }
+  /* "Última volta": alguém entrou nas 5 últimas casas. */
+  function naUltimaVolta(e) {
+    if (!e || !e.jogadores) return false;
+    return e.jogadores.some(function (j) { return e.posicoes[j.id] > 0 && e.posicoes[j.id] >= e.casas - 5; });
+  }
+
+  /* A partida nova. opcoes: { jogadores: [{ id, nome }], monte: [cartaId...]
+   * (a ordem do montarMonte), premios: { cartaId: 1..3 }, casas: 15 | 30 | 45
+   * (o padrão é 30), inicio: hora ISO, estrelas: true (J2: as casas de estrela
+   * com as cartas surpresa fixas; sem a opção, o tabuleiro não tem estrela) }. */
+  function novaPartida(opcoes) {
+    opcoes = opcoes || {};
+    var jogadores = (opcoes.jogadores || []).map(function (j) { return { id: String(j.id), nome: String(j.nome || '') }; });
+    if (!jogadores.length) throw erroDeJogada('SEM_JOGADOR', 'a partida precisa de ao menos um jogador');
+    var pos = {};
+    jogadores.forEach(function (j) { pos[j.id] = 0; });
+    var casas = [15, 30, 45].indexOf(opcoes.casas) >= 0 ? opcoes.casas : 30;
+    return {
+      versao: 1, jogadores: jogadores, posicoes: pos, vez: 0, rodada: 1,
+      casas: casas,
+      monte: (opcoes.monte || []).slice(), premios: Object.assign({}, opcoes.premios || {}),
+      voltam: [], aberta: null, registros: [], fim: null, inicio: opcoes.inicio || null,
+      estrelas: opcoes.estrelas === true ? casasDeEstrela(casas) : [], surpresa: null, ultimaVolta: null
+    };
+  }
+  /* A carta que volta: a primeira da fila cuja rodada chegou. Com o monte
+   * vazio, a próxima da fila vem antes da hora (senão a partida pararia). */
+  function proximaCarta(e) {
+    var i;
+    for (i = 0; i < e.voltam.length; i++) if (e.voltam[i].naRodada <= e.rodada) return { de: 'volta', i: i };
+    if (e.monte.length) return { de: 'monte' };
+    if (e.voltam.length) return { de: 'volta', i: 0 };
+    return null;
+  }
+  function passarAVez(e) {
+    e.vez = (e.vez + 1) % e.jogadores.length;
+    if (e.vez === 0) e.rodada++;
+  }
+  /* Uma jogada, sem mexer no estado que recebeu. Ações:
+   *   { tipo: 'virar' }                       o jogador da vez abre a carta;
+   *   { tipo: 'responder', resultado, dica, resposta, em }
+   *       certo anda o prêmio da carta (com a dica, 1 a menos, nunca menos de 0);
+   *       em_parte anda 1; errado não anda, e a carta volta 3 rodadas depois;
+   *   { tipo: 'tempo' }                       o tempo combinado acabou;
+   *   { tipo: 'encerrar' }                    ela encerrou.
+   * Fim por chegada (alguém chega à última casa), pelo fim do monte (sem carta
+   * no monte nem na fila de volta) ou pelo tempo. Jogada fora de hora lança
+   * erro com o `codigo`. */
+  function jogar(estado, acao) {
+    if (!estado || !acao) throw erroDeJogada('SEM_ACAO', 'falta o estado ou a ação');
+    if (estado.fim) throw erroDeJogada('ACABOU', 'a partida já acabou');
+    var e = copiar(estado);
+    var jog = e.jogadores[e.vez];
+    // a surpresa é da jogada que acabou de acontecer: a próxima ação a apaga
+    e.surpresa = null;
+    if (acao.tipo === 'tempo' || acao.tipo === 'encerrar') {
+      e.aberta = null;
+      e.fim = { motivo: acao.tipo === 'tempo' ? 'tempo' : 'encerrada', vencedor: lider(e) };
+      return e;
+    }
+    if (acao.tipo === 'virar') {
+      if (e.aberta) throw erroDeJogada('CARTA_ABERTA', 'já há uma carta aberta');
+      var p = proximaCarta(e);
+      if (!p) { e.fim = { motivo: 'monte', vencedor: lider(e) }; return e; }
+      var cartaId = p.de === 'monte' ? e.monte.shift() : e.voltam.splice(p.i, 1)[0].cartaId;
+      e.aberta = { cartaId: cartaId, jogadorId: jog.id, voltou: p.de === 'volta' };
+      return e;
+    }
+    if (acao.tipo === 'responder') {
+      if (!e.aberta) throw erroDeJogada('SEM_CARTA', 'nenhuma carta aberta');
+      if (RESULTADOS.indexOf(acao.resultado) < 0) throw erroDeJogada('RESULTADO', 'resultado inválido');
+      var premio = [1, 2, 3].indexOf(e.premios[e.aberta.cartaId]) >= 0 ? e.premios[e.aberta.cartaId] : 2;
+      var anda = acao.resultado === 'certo' ? Math.max(0, premio - (acao.dica ? 1 : 0)) : acao.resultado === 'em_parte' ? 1 : 0;
+      e.posicoes[jog.id] = Math.min(e.casas, e.posicoes[jog.id] + anda);
+      var reg = { cartaId: e.aberta.cartaId, jogadorId: jog.id, resultado: acao.resultado, dica: !!acao.dica, andou: anda, rodada: e.rodada };
+      if (acao.resposta !== undefined) reg.resposta = acao.resposta;
+      if (acao.em) reg.em = acao.em;
+      e.registros.push(reg);
+      if (acao.resultado === 'errado') e.voltam.push({ cartaId: e.aberta.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
+      e.aberta = null;
+      /* J2: parou numa estrela andando (nunca parado, nem na chegada): a
+       * carta surpresa fixa. Avançar 1 anda mais uma casa; mais uma carta
+       * deixa a vez com o mesmo jogador. */
+      var maisUma = false;
+      var tipoSurpresa = anda > 0 && e.posicoes[jog.id] < e.casas ? surpresaDaEstrela(e.estrelas, e.posicoes[jog.id]) : null;
+      if (tipoSurpresa) {
+        e.surpresa = { tipo: tipoSurpresa, casa: e.posicoes[jog.id], jogadorId: jog.id };
+        reg.surpresa = tipoSurpresa;
+        if (tipoSurpresa === 'avanca') { e.posicoes[jog.id] = Math.min(e.casas, e.posicoes[jog.id] + 1); reg.andou = anda + 1; }
+        else maisUma = true;
+      }
+      if (!e.ultimaVolta && naUltimaVolta(e)) e.ultimaVolta = { jogadorId: jog.id, rodada: e.rodada };
+      if (e.posicoes[jog.id] >= e.casas) { e.fim = { motivo: 'chegada', vencedor: jog.id }; return e; }
+      if (!maisUma) passarAVez(e);
+      if (!proximaCarta(e)) e.fim = { motivo: 'monte', vencedor: lider(e) };
+      return e;
+    }
+    throw erroDeJogada('ACAO', 'ação desconhecida: ' + acao.tipo);
+  }
+  /* Quem está mais à frente; empate é null. */
+  function lider(e) {
+    var melhor = null, empate = false;
+    e.jogadores.forEach(function (j) {
+      var p = e.posicoes[j.id];
+      if (melhor === null || p > e.posicoes[melhor]) { melhor = j.id; empate = false; } else if (p === e.posicoes[melhor]) empate = true;
+    });
+    return empate ? null : melhor;
+  }
+
+  // ------------------------------------------------------------------ o resumo da partida
+
+  function minusculaInicial(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+  function juntarComE(l) { return l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
+  /* O resumo das respostas de uma partida, para a tela de resultado e o
+   * relato. `registros` é a lista do estado da partida (ou outra no mesmo
+   * formato); `baralho` dá o assunto e o enunciado de cada carta. opcoes:
+   * { jogo: 'Trilha', nome: 'Ana', jogadorId }. A aberta que ela marcou conta
+   * como as outras. O texto é por modelo, sem IA: "Jogamos a Trilha de X: a
+   * Ana acertou 10 de 12. Já domina A. Ainda erra em B." */
+  function resumoDaPartida(registros, baralho, opcoes) {
+    opcoes = opcoes || {};
+    var porId = {};
+    ((baralho && baralho.cartas) || []).forEach(function (c) { porId[c.id] = c; });
+    var lista = (registros || []).filter(function (r) { return r && (!opcoes.jogadorId || r.jogadorId === opcoes.jogadorId); });
+    var assuntos = [], porAssunto = {}, certas = 0, emParte = 0, dicas = 0, erradas = [];
+    lista.forEach(function (r) {
+      var c = porId[r.cartaId] || {};
+      var a = c.assunto || 'Outros';
+      if (!porAssunto[a]) { porAssunto[a] = { assunto: a, total: 0, certas: 0, emParte: 0, erradas: 0 }; assuntos.push(a); }
+      var s = porAssunto[a];
+      s.total++;
+      if (r.dica) dicas++;
+      if (r.resultado === 'certo') { s.certas++; certas++; }
+      else if (r.resultado === 'em_parte') { s.emParte++; emParte++; }
+      else { s.erradas++; erradas.push({ cartaId: r.cartaId, assunto: a, comando: c.comando || '', enunciado: c.enunciado || '', resposta: r.resposta === undefined ? null : r.resposta }); }
+    });
+    var total = lista.length;
+    var domina = assuntos.filter(function (a) { var s = porAssunto[a]; return s.total && s.certas === s.total; });
+    var aindaErra = assuntos.filter(function (a) { var s = porAssunto[a]; return s.erradas || s.emParte; });
+    var jogo = opcoes.jogo || 'Trilha';
+    var tema = baralho && baralho.baralho ? (baralho.baralho.assuntos && baralho.baralho.assuntos.length === 1 ? baralho.baralho.assuntos[0] : baralho.baralho.titulo || '') : '';
+    var quem = opcoes.nome ? 'a ' + opcoes.nome + ' acertou' : 'acertou';
+    if (opcoes.nome && opcoes.artigo === 'o') quem = 'o ' + opcoes.nome + ' acertou';
+    // J2: o app não sabe se é aluno ou aluna; com artigo '' o nome vai sem artigo
+    if (opcoes.nome && opcoes.artigo === '') quem = opcoes.nome + ' acertou';
+    var partes = [];
+    partes.push('Jogamos a ' + jogo + (tema ? ' de ' + minusculaInicial(tema) : '') + ': ' + quem + ' ' + certas + ' de ' + total +
+      (emParte ? ' (e ' + emParte + ' em parte)' : '') + '.');
+    if (domina.length) partes.push('Já domina ' + juntarComE(domina.map(minusculaInicial)) + '.');
+    if (aindaErra.length) partes.push('Ainda erra em ' + juntarComE(aindaErra.map(minusculaInicial)) + '.');
+    if (!total) partes = ['Jogamos a ' + jogo + (tema ? ' de ' + minusculaInicial(tema) : '') + ', sem respostas marcadas.'];
+    return { total: total, certas: certas, emParte: emParte, dicas: dicas, porAssunto: assuntos.map(function (a) { return porAssunto[a]; }),
+      erradas: erradas, domina: domina, aindaErra: aindaErra, texto: partes.join(' ') };
+  }
+
+  // ------------------------------------------------------------------ a ligação com o aluno
+
+  function semAcento(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  }
+  /* O aluno do baralho: o que ela escolheu (aprovacao.alunoId, se o aluno
+   * existe); senão o aluno de mesmo nome que o `para` do baralho, pelo nome
+   * inteiro ou pelo primeiro nome, SE houver um só. Senão null ("sem aluno"). */
+  function alunoDoBaralho(baralho, alunos, aprovacao) {
+    var lista = Array.isArray(alunos) ? alunos : [];
+    var escolhido = ehObjeto(aprovacao) && aprovacao.alunoId ? aprovacao.alunoId : null;
+    if (escolhido && lista.some(function (a) { return a && a.id === escolhido; })) return { alunoId: escolhido, como: 'escolhido' };
+    var para = semAcento(baralho && baralho.baralho ? baralho.baralho.para : '');
+    if (!para) return { alunoId: null, como: 'sem_para' };
+    var casam = lista.filter(function (a) {
+      if (!a || a.ativo === false) return false;
+      var n = semAcento(a.nome);
+      return n === para || (para.indexOf(' ') < 0 && n.split(' ')[0] === para);
+    });
+    if (casam.length === 1) return { alunoId: casam[0].id, como: 'pelo_nome' };
+    return { alunoId: null, como: casam.length ? 'mais_de_um' : 'nenhum' };
+  }
+
+  /* As chaves de ajustes que pertencem a um aluno (a exclusão em cascata as
+   * tira): o histórico e o boneco (J3). A aprovação NÃO é do aluno: ela é do
+   * baralho, e só perde o vínculo (alunoId). */
+  function chavesDoAluno(alunoId) {
+    return [PREFIXO_HISTORICO + alunoId, PREFIXO_AVATAR + alunoId];
+  }
+
+  return {
+    FORMATO: FORMATO, TIPOS: TIPOS, OPCOES: OPCOES, OPCAO_PADRAO: OPCAO_PADRAO, RESULTADOS: RESULTADOS, VOLTA_EM_RODADAS: VOLTA_EM_RODADAS,
+    PREFIXO_BARALHO: PREFIXO_BARALHO, PREFIXO_APROVACAO: PREFIXO_APROVACAO, PREFIXO_HISTORICO: PREFIXO_HISTORICO, PREFIXO_AVATAR: PREFIXO_AVATAR,
+    ID_DE_BARALHO: ID_DE_BARALHO, TETO_DO_BARALHO: TETO_DO_BARALHO,
+    valor: function (t) { var v = valor(t); return v ? textoDaFracao(v) : null; },
+    calcula: function (e) { return textoDaFracao(calcula(e)); },
+    conferirBaralho: conferirBaralho, conferirParaGravar: conferirParaGravar, lerArquivoDeBaralhos: lerArquivoDeBaralhos,
+    corrigir: corrigir, canonico: canonico, hashDaCarta: hashDaCarta, estadoDasCartas: estadoDasCartas, contarEstados: contarEstados,
+    mudarAprovacao: mudarAprovacao, montarMonte: montarMonte, indiceOriginal: indiceOriginal, fraseDoQueFalta: fraseDoQueFalta,
+    chaveDoHistorico: chaveDoHistorico, registrarResposta: registrarResposta, registrarPartida: registrarPartida, CHAVE_PARTIDAS: CHAVE_PARTIDAS, dataBr: dataBr,
+    novaPartida: novaPartida, jogar: jogar, resumoDaPartida: resumoDaPartida,
+    casasDeEstrela: casasDeEstrela, surpresaDaEstrela: surpresaDaEstrela, naUltimaVolta: naUltimaVolta,
+    alunoDoBaralho: alunoDoBaralho, chavesDoAluno: chavesDoAluno
+  };
+});

@@ -13,8 +13,9 @@
  * com o aviso de versão nova à vista; Alunos e a ficha do aluno; Fechamento e
  * o "Marcar como pago" aberto; Enviar; a folha da aula com as ações, o
  * Cancelar, o Remarcar, o "Escrever como foi", o "Marcar aula" e o "Cadastrar
- * aluno"; e, no observador, Hoje, a folha só leitura, Fechamento, o painel de
- * Diagnóstico e os Ajustes dele.
+ * aluno"; os Jogos (J1), a lista dos baralhos e a conferência de um baralho,
+ * abertos pela Biblioteca do celular; e, no observador, Hoje, a folha só
+ * leitura, Fechamento, o painel de Diagnóstico e os Ajustes dele.
  *
  * Em cada uma, todo elemento visível:
  *   1. não rola de lado por dentro: scrollWidth <= clientWidth + 1 (os campos
@@ -42,7 +43,13 @@
  *                                "Depois da aula") e ao estilo antigo;
  *   --envenenado-elemento-largo  um elemento de 500 px de largura na tela Alunos;
  *   --envenenado-aba-estreita    as cinco abas do observador voltam à regra que
- *                                deixava o "Hoje" com 47 px em 360 e 130%.
+ *                                deixava o "Hoje" com 47 px em 360 e 130%;
+ *   --envenenado-observador-ve-botao  a carta do baralho mostra Aprovar e Tirar
+ *                                do jogo a quem não pode gravar (o observador).
+ *
+ * Os jogos (J1), no celular: a dona aprova uma carta e sobe SÓ o registro
+ * ajuste:jogo:aprovacao:<id>; sem Importar baralho nem troca de aluno (são do
+ * tablet); no observador, a janela aberta direto não tem botão de ação.
  *
  *   --prints <pasta>   o aviso de versão em 360 x 740, letra normal e 130%.
  *
@@ -55,10 +62,11 @@ const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const H = require('./_bib_navegador.js');
+const S = require('./_jogos_sinteticos.js');
 const { conf, secao, pausa, esperar } = H;
 
-const MODOS = ['--envenenado-aviso-largo', '--envenenado-elemento-largo', '--envenenado-aba-estreita'];
-const [V_AVISO, V_LARGO, V_ABA] = MODOS;
+const MODOS = ['--envenenado-aviso-largo', '--envenenado-elemento-largo', '--envenenado-aba-estreita', '--envenenado-observador-ve-botao'];
+const [V_AVISO, V_LARGO, V_ABA, V_OBS_BOTAO] = MODOS;
 const PRINTS = (() => { const i = process.argv.indexOf('--prints'); return i >= 0 ? process.argv[i + 1] : ''; })();
 const MODO = MODOS.filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && MODOS.indexOf(a) < 0);
@@ -135,6 +143,9 @@ if (MODO === V_AVISO) {
 }
 if (MODO === V_ABA) trocas['/styles.css'] = CSS.replace(ABA_NOVA, ABA_VELHA).replace('.cel-abas.muitas { padding-left: 2px; padding-right: 2px; }', '') +
   '\nbody.modo-celular #cel-abas.muitas .cel-aba { width: 47px !important; max-width: 47px !important; min-width: 47px !important; }';
+const ANCORA_PODE_MUDAR = '    var podeMudar = podeGravarJogos();\n';
+conf('a âncora do veneno do observador (podeMudar) está no app.js uma vez só', APP.split(ANCORA_PODE_MUDAR).length - 1, 1);
+if (MODO === V_OBS_BOTAO) trocas['/app.js'] = APP.replace(ANCORA_PODE_MUDAR, '    var podeMudar = true;\n');
 if (MODO === V_LARGO) {
   trocas['/app.js'] = APP.replace(ANCORA_LARGO, ANCORA_LARGO +
     "    caixa.appendChild(el('div', { id: 'veneno-largo', style: 'width:500px;height:8px;background:#C00' }));\n");
@@ -314,7 +325,9 @@ async function abrirFolha(pag, aula) {
   return existe(pag, '#cel-folha[data-aula="' + aula + '"]');
 }
 async function fecharTudo(pag) {
-  for (const s of ['#cel-form-voltar', '#cel-folha-voltar', '#cel-folha-fechar', '#cel-alunos-voltar', '.btn-cancelar-pagamento']) {
+  for (const s of ['#cel-form-voltar', '#cel-folha-voltar', '#cel-folha-fechar', '#cel-alunos-voltar', '.btn-cancelar-pagamento',
+    // os jogos (J1): do baralho à lista, e da lista fecha
+    '#modal-jogos.aberto #jogos-voltar:not([hidden])', '#modal-jogos.aberto #jogos-fechar']) {
     if (await existe(pag, s)) { await clicar(pag, s); await pausa(120); }
   }
 }
@@ -453,7 +466,7 @@ async function percorrer(pag, telas) {
   const pagA = await amb.pagina();
   await prepararPagina(pagA, false);
   await H.abrirApp(pagA, amb.ORIGEM);
-  await pagA.evaluate(async () => {
+  await pagA.evaluate(async (baralho) => {
     const d = Store.bancoVazio();
     const preco = (v) => [{ id: 'p-' + v, inicio: '2026-01-01', fim: null, valorHora: v }];
     const aluno = (id, nome, cor, extra) => Object.assign({ id, nome, ativo: true, cor, responsavel: 'Responsável ' + nome, precos: preco(100), mapeamentos: [] }, extra || {});
@@ -478,8 +491,10 @@ async function percorrer(pag, telas) {
     d.pagamentos = [{ id: 'pg-alfa-07', alunoId: 'alfa', mes: '2026-07', pagoEm: '2026-08-03', valor: 50 }];
     d.ajustes = d.ajustes || {};
     d.ajustes.pagamentosDesde = '2026-06';
+    // os jogos (J1): um baralho sintético com todos os tipos de carta e as duas figuras
+    d.ajustes['jogo:baralho:' + baralho.baralho.id] = baralho;
     await Store.salvar(d);
-  });
+  }, S.baralhoAna());
   await H.abrirApp(pagA, amb.ORIGEM);
   conf('o tablet entrou', await entrarPelaTela(pagA, DONA.email, DONA.senha), true);
   await clicar(pagA, '#nuvem-enviar');
@@ -609,7 +624,18 @@ async function percorrer(pag, telas) {
     ['o Remarcar', folhaDe('alfa-1006', { botao: '#cel-folha-remarcar', chegou: '#cel-remarcar-salvar' })],
     ['o "Escrever como foi"', folhaDe('alfa-1005', { botao: '#cel-folha-registrar', chegou: '#cel-relato-salvar' }, '2026-10-05')],
     ['o "Marcar aula"', async () => { await hojeCom(); return (await clicar(pagC, '#cel-marcar-aula')) && (await pausa(200), existe(pagC, '#cel-aula-salvar')); }],
-    ['o "Cadastrar aluno"', async () => { await hojeCom(); return (await clicar(pagC, '#cel-novo-aluno')) && (await pausa(200), existe(pagC, '#cel-aluno-salvar')); }]
+    ['o "Cadastrar aluno"', async () => { await hojeCom(); return (await clicar(pagC, '#cel-novo-aluno')) && (await pausa(200), existe(pagC, '#cel-aluno-salvar')); }],
+    // os jogos (J1): a mesma lista e a conferência do tablet, empilhadas
+    ['Jogos: a lista dos baralhos', async () => {
+      await aba(pagC, 'biblioteca');
+      return (await clicar(pagC, '#cel-bib-jogos')) && (await pausa(200), existe(pagC, '#modal-jogos.aberto .jg-baralho[data-baralho="ana-fracoes"]'));
+    }],
+    ['Jogos: a conferência de um baralho', async () => {
+      await aba(pagC, 'biblioteca');
+      if (!(await clicar(pagC, '#cel-bib-jogos'))) return false;
+      await pausa(200);
+      return (await clicar(pagC, '#modal-jogos.aberto .jg-baralho[data-baralho="ana-fracoes"]')) && (await pausa(200), existe(pagC, '#modal-jogos.aberto .jg-carta[data-carta="fr-10"] .jg-carta-acoes button'));
+    }]
   ];
   // o momento de Hoje de 06/10 tem de valer antes da Alunos (o dia que a ficha usa)
   await momento(pagC, '2026-10-06', '14:50');
@@ -636,6 +662,31 @@ async function percorrer(pag, telas) {
   await aplicarLetra(pagC, 1);
   conf('rolada a agenda até o fim, o "+" não cobre bloco nem botão (' + fab.join('; ') + ')', fab.every(x => /livre$/.test(x)), true);
 
+  secao('3b. Os jogos no celular da dona: só a conferência');
+  await janela(pagC, 390, 844);
+  await aplicarLetra(pagC, 1);
+  await aba(pagC, 'biblioteca');
+  await clicar(pagC, '#cel-bib-jogos');
+  await esperar('a janela dos jogos abriu no celular', () => existe(pagC, '#modal-jogos.aberto .jg-baralho[data-baralho="ana-fracoes"]'), v => v === true, 8000);
+  conf('no celular, a lista não oferece Importar baralho (é do tablet)', await existe(pagC, '#jogos-importar'), false);
+  await clicar(pagC, '#modal-jogos.aberto .jg-baralho[data-baralho="ana-fracoes"]');
+  await esperar('o baralho abriu no celular', () => existe(pagC, '.jg-carta[data-carta="fr-01"] [data-acao="aprovar"]'), v => v === true, 8000);
+  conf('no celular, sem a troca de aluno (é do tablet), e os botões que gravam vêm marcados como ação do celular',
+    await pagC.evaluate(() => [!!document.querySelector('#jogos-aluno'), document.querySelector('.jg-carta[data-carta="fr-01"] [data-acao="aprovar"]').getAttribute('data-acao-celular')]),
+    [false, 'jogos-aprovar']);
+  const filaAntes = await pagC.evaluate(() => Store.lerFila().then(l => l.map(e => e.id)));
+  await clicar(pagC, '.jg-carta[data-carta="fr-01"] [data-acao="aprovar"]');
+  await esperar('a carta foi aprovada no celular', () => pagC.evaluate(() => (document.querySelector('.jg-carta[data-carta="fr-01"]') || {}).dataset.estado), v => v === 'aprovada', 8000);
+  const filaDepois = await pagC.evaluate(() => Store.lerFila().then(l => l.map(e => e.id)));
+  const novasNaFila = filaDepois.filter(id => filaAntes.indexOf(id) < 0);
+  conf('aprovar no celular põe na fila SÓ o registro da aprovação do baralho', novasNaFila, ['ajuste:jogo:aprovacao:ana-fracoes']);
+  const subiu = await pagC.evaluate(() => Nuvem.sincronizar({ versaoApp: 'prova' }).then(r => ({ erro: r.enviados.erro ? r.enviados.erro.codigo : null })));
+  const docCel = await fetch(FS + '/v1/projects/' + PROJETO + '/databases/(default)/documents/usuarios/' + dona.localId + '/registros/' +
+    encodeURIComponent('ajuste:jogo:aprovacao:ana-fracoes'), { headers: { Authorization: 'Bearer owner' } }).then(r => r.status === 200 ? r.json() : null);
+  conf('e ele sobe do celular para a nuvem, com a carta aprovada', [subiu.erro, !!docCel && docCel.fields.dados.mapValue.fields.cartas.mapValue.fields['fr-01'].stringValue],
+    [null, 'aprovada']);
+  await fecharTudo(pagC);
+
   secao('4. O observador de outra conta');
   const ctxD = await pagA.browser().createBrowserContext();
   const pagD = await ctxD.newPage();
@@ -658,6 +709,20 @@ async function percorrer(pag, telas) {
     ['observador: Ajustes', async () => { await aba(pagD, 'ajustes'); return existe(pagD, '#cel-ajustes.ativa #cel-obs-conta'); }]
   ];
   await percorrer(pagD, TELAS_OBS);
+  /* Os jogos no observador: ele não tem a Biblioteca, e a janela aberta direto
+   * (a prova chama a abertura) mostra as cartas sem nenhum botão de ação. */
+  await janela(pagD, 390, 844);
+  await aplicarLetra(pagD, 1);
+  conf('o observador não tem a entrada dos jogos', await existe(pagD, '#cel-bib-jogos'), false);
+  await pagD.evaluate(() => JogosTela.abrir());
+  await esperar('a janela dos jogos abriu no observador', () => existe(pagD, '#modal-jogos.aberto .jg-baralho[data-baralho="ana-fracoes"]'), v => v === true, 8000);
+  await clicar(pagD, '#modal-jogos.aberto .jg-baralho[data-baralho="ana-fracoes"]');
+  await esperar('o baralho abriu no observador', () => pagD.evaluate(() => document.querySelectorAll('.jg-carta').length), v => v > 0, 8000);
+  const noObs = await pagD.evaluate(() => ({ botoes: document.querySelectorAll('#modal-jogos .jg-carta-acoes button').length,
+    aprovarTodas: !!document.querySelector('#jogos-aprovar-todas'), aluno: !!document.querySelector('#jogos-aluno') }));
+  prop('no observador, nenhuma carta tem botão de ação (' + noObs.botoes + '), nem Aprovar todas nem a troca de aluno',
+    noObs.botoes === 0 && !noObs.aprovarTodas && !noObs.aluno, V_OBS_BOTAO);
+  await pagD.evaluate(() => { const b = document.querySelector('#modal-jogos [data-fechar]'); if (b) b.click(); });
 
   secao('5. O aviso de versão nova no celular da dona');
   /* Uma versão nova de verdade: o servidor passa a entregar um sw.js com
@@ -761,7 +826,7 @@ async function percorrer(pag, telas) {
   const telas = Array.from(new Set(registro.map(r => r.tela)));
   console.log('   ' + registro.length + ' varreduras, ' + telas.length + ' telas, ' + registro.reduce((s, r) => s + r.olhados, 0) + ' elementos olhados; ' +
     comFalha.length + ' com transbordo');
-  conf('a varredura olhou as 25 telas, cada uma nas 3 larguras e nas 2 letras (' + registro.length + ' varreduras)', registro.length, 25 * 6);
+  conf('a varredura olhou as 27 telas, cada uma nas 3 larguras e nas 2 letras (' + registro.length + ' varreduras)', registro.length, 27 * 6);
   conf('toda varredura olhou ao menos 20 elementos visíveis (a menor: ' + Math.min(...registro.map(r => r.olhados)) + ')', registro.every(r => r.olhados >= 20), true);
   conf('e ao menos 5 textos visíveis (o menor: ' + Math.min(...registro.map(r => r.textos)) + ')', registro.every(r => r.textos >= 5), true);
   const resumo = comFalha.map(r => r.tela + ' ' + r.janela + ' ' + Math.round(r.letra * 100) + '%: ' + r.falhas.map(f => f.sel + ' ' + f.px + ' px').join('; '));

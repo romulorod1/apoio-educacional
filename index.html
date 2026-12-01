@@ -124,6 +124,9 @@
       <div class="bibl-topo">
         <h2 class="titulo">Biblioteca</h2>
         <span class="bibl-contagem" id="bib-livros-contagem" hidden></span>
+        <!-- Os jogos (J1), quando a lista de assuntos (onde o atalho fica ao lado
+             da Estante) não está à vista: sem livro no tablet ou na Estante. -->
+        <span class="jg-topo-lugar" id="bib-jogos-topo-lugar"></span>
         <div class="bibl-busca" id="bib-busca-cartao" role="search" style="display:none">
           <span class="bibl-lupa" data-icone="search" aria-hidden="true"></span>
           <input type="text" id="busca-biblioteca" aria-label="Buscar nos exercícios" placeholder="Buscar nos exercícios (bhaskara, pitágoras...)" autocomplete="off">
@@ -639,6 +642,48 @@
     </div>
   </div>
 
+  <!-- Os jogos (J1): a lista dos baralhos, por aluno, e a conferência carta
+       por carta. O corpo e o rodapé são do app.js (desenharJogos). -->
+  <div class="fundo-modal" id="modal-jogos">
+    <div class="modal jg-modal">
+      <div class="modal-cabecalho">
+        <button class="btn pequeno jg-voltar" id="jogos-voltar" type="button" data-icone="chl" hidden>Jogos</button>
+        <h3 id="titulo-modal-jogos">Jogos</h3>
+        <button class="fechar" data-fechar type="button" aria-label="Fechar" data-icone="x"></button>
+      </div>
+      <div class="modal-corpo" id="corpo-modal-jogos"></div>
+      <div class="modal-rodape" id="rodape-modal-jogos"></div>
+    </div>
+  </div>
+
+  <!-- Os jogos (J2): começar uma partida (baralho, quem joga, tamanho, cartas
+       já usadas), a Trilha em tela cheia e o resultado com as três saídas.
+       O conteúdo das três é do app.js (desenharComecarJogo, desenharJogoTrilha e
+       desenharFimDoJogo). -->
+  <div class="fundo-modal" id="modal-jogo-comecar">
+    <div class="modal jc-modal">
+      <div class="modal-cabecalho">
+        <h3 id="titulo-modal-jogo-comecar">Jogar</h3>
+        <button class="fechar" data-fechar type="button" aria-label="Fechar" data-icone="x"></button>
+      </div>
+      <div class="modal-corpo" id="corpo-modal-jogo-comecar"></div>
+      <div class="modal-rodape" id="rodape-modal-jogo-comecar"></div>
+    </div>
+  </div>
+  <div class="fundo-modal jt-fundo" id="modal-jogo-trilha">
+    <div class="jt" id="jogo-trilha" role="dialog" aria-label="Trilha de Cartas"></div>
+  </div>
+  <div class="fundo-modal" id="modal-jogo-fim">
+    <div class="modal jf-modal">
+      <div class="modal-cabecalho">
+        <div class="jf-quem" id="jogo-fim-quem"></div>
+        <button class="fechar" data-fechar type="button" aria-label="Fechar" data-icone="x"></button>
+      </div>
+      <div class="modal-corpo" id="corpo-modal-jogo-fim"></div>
+      <div class="modal-rodape" id="rodape-modal-jogo-fim"></div>
+    </div>
+  </div>
+
   <!-- IA, fase 3: o assistente só de leitura. A conversa no corpo; o campo,
        o Ditar e o Perguntar no rodapé, sempre à mão. -->
   <div class="fundo-modal" id="modal-assistente">
@@ -945,6 +990,8 @@
   <input type="file" id="entrada-anexo"
     accept="application/pdf,.pdf,application/msword,.doc,.docx,.txt,.md,.ppt,.pptx,.xls,.xlsx" hidden>
   <input type="file" id="entrada-anexo-foto" accept="image/*" hidden>
+  <!-- Os jogos (J1): o baralho no formato 1, um ou uma lista, num .json. -->
+  <input type="file" id="entrada-baralho" accept="application/json,.json" hidden>
 
   <script src="core.js"></script>
   <script src="busca.js"></script>
@@ -969,6 +1016,9 @@
        Puro, antes do app.js, e na lista ARQUIVOS do sw.js. -->
   <script src="planejamento.js"></script>
   <script src="assistente.js"></script>
+  <!-- Os jogos (J1): o motor puro (conferidor, correção, monte, partida).
+       Antes do app.js, e na lista ARQUIVOS do sw.js. -->
+  <script src="jogos.js"></script>
   <script src="app.js"></script>
 </body>
 

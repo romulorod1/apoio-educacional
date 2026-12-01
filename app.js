@@ -1623,6 +1623,18 @@
       fecharLadoALado();
       return;
     }
+    if (topo.id === 'modal-jogo-trilha' && jogoTrilha && !jogoTrilha.pausa) {
+      // os jogos (J2): o Voltar na Trilha abre a pausa; o segundo Voltar fecha (a partida fica guardada)
+      history.pushState({ apoioModal: topo.token }, '');
+      try { pausarTrilha(); } catch (e) { /* a pausa falhou: a Trilha continua aberta */ }
+      return;
+    }
+    if (topo.id === 'modal-jogos' && jogosNav.baralhoId) {
+      // os jogos (J1): o Voltar no baralho aberto volta à lista dos baralhos, e a janela fica
+      history.pushState({ apoioModal: topo.token }, '');
+      voltarALista();
+      return;
+    }
     if (topo.id === 'modal-planejamento' && $('#modal-leitor-pdf').classList.contains('aberto')) {
       // o leitor ampliado por cima do planejamento: o Voltar fecha o leitor
       history.pushState({ apoioModal: topo.token }, '');
@@ -2050,6 +2062,12 @@
      * deixava a janela aberta e trocava a tela da Biblioteca por baixo dela. */
     'modal-bib-compartilhar': true,
     'modal-assistente': true,
+    // os jogos (J1): o Voltar sai do baralho para a lista e, da lista, fecha a janela
+    'modal-jogos': true,
+    // os jogos (J2): começar, a Trilha (o Voltar pausa; com a pausa aberta, fecha e guarda) e o resultado
+    'modal-jogo-comecar': true,
+    'modal-jogo-trilha': true,
+    'modal-jogo-fim': true,
     // F5: o Voltar do aparelho fecha só o painel de assunto, e a aula atrás continua aberta
     'modal-tema': true
   };
@@ -2136,6 +2154,9 @@
     if (id === 'modal-sair-planejamento') devolverFocoDaPergunta();
     // o assistente fechado no meio de uma pergunta cancela o pedido
     if (id === 'modal-assistente') pararAssistente();
+    // os jogos (J2): a Trilha fechada por qualquer caminho guarda a partida no aparelho
+    if (id === 'modal-jogo-trilha' && $('#' + id).classList.contains('aberto')) { try { trilhaFechou(); } catch (e) { jogoTrilha = null; } }
+    if (id === 'modal-jogo-comecar') jogoComecar = null;
     var e = $('#' + id);
     var estavaAberto = e.classList.contains('aberto');
     if (estavaAberto && !fechandoPorVoltar && MODAIS_HISTORICO[id]) {
@@ -2390,7 +2411,7 @@
     /* O celular só lê (D6): nada chega ao banco por aqui. A recusa é dita uma
      * vez, sem a faixa de falha de gravação, que mandaria tentar de novo.
      * O celular da DONA (D6, parte 2) grava daqui só dentro de uma das cinco
-     * ações dele (comoAcaoDoCelular): qualquer outro caminho que chegue aqui
+     * ações dele ou da conferência dos jogos (comoAcaoDoCelular): qualquer outro caminho que chegue aqui
      * no celular continua recusado. */
     if (aparelhoSoLe() && !(gravacaoDoCelular > 0 && celularEdita())) {
       var recusa = Object.assign(new Error('Este celular só lê. Para mudar alguma coisa, use o tablet.'), { soLeitura: true });
@@ -2659,6 +2680,8 @@
     // outra cópia ou apagar os dados deste aparelho.
     copiaPronta = null;
     limparTodosRascunhosRelato();
+    // os jogos (J2): as partidas guardadas no aparelho eram de aulas do banco de antes
+    try { apagarTodasAsPartidas(); } catch (e) { /* sem armazenamento */ }
     valoresOcultos = !!(db.ajustes && db.ajustes.valoresOcultos);
     atualizarBotaoOlho();
     // Minhas listas (C2a): a memória delas também era o banco de antes
@@ -3320,6 +3343,8 @@
     desenharAjustes();
     if (modoCelular) desenharCelular();
     atualizarBotaoAssistente();
+    // os jogos (J1): a janela aberta e o botão da Biblioteca seguem o que chegou ou mudou
+    try { redesenharJogosSeAbertos(); } catch (e) { /* um erro dos jogos não derruba as outras telas */ }
   }
 
   // ================= navegação =================
@@ -3576,6 +3601,8 @@
     window.addEventListener('resize', function () {
       if (editorAtual) editorAtual.ajustarTamanho();
     });
+    // os jogos (J1), por último: um erro deles não deixa de ligar os outros eventos
+    try { ligarImportacaoDeBaralhos(); } catch (e) { /* a importação fica sem o botão ligado */ }
   }
 
   function irParaMes(mes, diaParaZoom) {
@@ -4761,6 +4788,13 @@
     grupoPreparar.appendChild(el('h3', { class: 'subtitulo', texto: 'Conteúdo da aula' }));
 
     desenharAssuntos(grupoPreparar, aulaEmEdicao, alunoDaAula);
+
+    // os jogos (J2): o bloco Jogar, só com baralho aprovado do aluno (senão o lugar fica vazio)
+    var lugarJogar = el('div', { class: 'ja-lugar', id: 'aula-jogar-lugar' });
+    var blocoJogar = null;
+    try { blocoJogar = temJogos() ? blocoJogarDaAula(aulaEmEdicao, alunoDaAula) : null; } catch (e) { blocoJogar = null; }
+    if (blocoJogar) lugarJogar.appendChild(blocoJogar);
+    grupoPreparar.appendChild(lugarJogar);
 
     var linhaFolha = el('div', { id: 'linha-folha', class: 'barra u-margem-baixo-6' });
     linhaFolha.appendChild(el('button', {
@@ -21744,7 +21778,9 @@
           if (cont) cont.scrollTop = 0;
         } }, [icone('book'), el('span', { class: 'bibl-estante-abrir-texto' }, [
         el('span', { class: 'bibl-forte', texto: 'Estante' }),
-        el('span', { class: 'bibl-pequena', texto: 'livros, Continuar lendo e Minhas listas' })])])
+        el('span', { class: 'bibl-pequena', texto: 'livros, Continuar lendo e Minhas listas' })])]),
+      // os jogos (J1): os baralhos e a conferência das cartas, ao lado da Estante
+      botaoDosJogosSeguro('bib-abrir-jogos', 'btn bibl-estante-abrir jg-abrir')
     ]));
     painel.appendChild(pilulasDoAno(caixa, anos, ano, function (a) { bibLivrosNav.anoAssunto = a; redesenhar(); }));
     painel.appendChild(el('p', { class: 'bibl-apoio bibl-assuntos-ajuda', texto:
@@ -22711,6 +22747,7 @@
   function desenharBiblioteca() {
     var corpo = $('#bib-corpo');
     if (!corpo) return;
+    try { acertarBotaoDosJogosNoTopo(); } catch (e) { /* um erro dos jogos não derruba a Biblioteca */ }
     carregarBiblioteca().then(function (arv) {
       var cartaoBusca = $('#bib-busca-cartao');
       if (!arv.pacotes.length) {
@@ -30156,7 +30193,8 @@
    * "pago em". Cada uma grava pelo salvar() de sempre, dentro de
    * comoAcaoDoCelular, e a mudança entra na fila de registros na mesma
    * transação e sobe pelo sincronizar. O resto continua do tablet, com as
-   * travas de sempre: nada grava no banco fora dessas cinco ações e do que vem
+   * travas de sempre: nada grava no banco fora dessas cinco ações, da conferência
+   * dos jogos (J1: aprovar e tirar do jogo, também em comoAcaoDoCelular) e do que vem
    * da nuvem (Store.somenteLeitura e as três portas do celular, na porta das
    * transações, e o salvar() daqui); a CÓPIA COMPLETA nunca sobe deste
    * aparelho, nem ao fechar, nem uma vez por dia, nem pelo toque (o commit do
@@ -30199,7 +30237,8 @@
   function celularEdita() {
     return modoCelular && temNuvem() && Nuvem.celularDaDona() && !leOutraConta();
   }
-  /* As cinco ações do celular gravam por aqui, e só elas: o salvar() aceita
+  /* As cinco ações do celular, e a conferência dos jogos (J1: aprovar e tirar
+   * do jogo), gravam por aqui, e só elas: o salvar() aceita
    * no celular enquanto a ação corre (o comDesfazer guarda a permissão para a
    * gravação dele, que vem depois, e para o Desfazer). */
   var gravacaoDoCelular = 0;
@@ -32776,6 +32815,9 @@
     });
     caixa.appendChild(el('div', { class: 'cel-bib-busca' }, [icone('search'), campo, limpar]));
     caixa.appendChild(linhaDosExerciciosCelular());
+    // os jogos (J1): a mesma lista e a conferência do tablet, empilhadas; jogar é só no tablet
+    var jogosCel = botaoDosJogosSeguro('cel-bib-jogos', 'btn bibl-estante-abrir jg-abrir jg-abrir-celular');
+    if (jogosCel) caixa.appendChild(jogosCel);
     caixa.appendChild(miolo);
     caixa.appendChild(el('p', { class: 'ajuda cel-bib-livros', id: 'cel-bib-livros', texto: 'Os livros ficam no tablet.' }));
     carregarBibliotecaCelular().then(function () {
@@ -35650,6 +35692,1577 @@
 
   window.addEventListener('online', atualizarConexaoDoAssistente);
   window.addEventListener('offline', atualizarConexaoDoAssistente);
+
+  // ================= jogos (J1): os baralhos e a conferência dela =================
+  /* O motor puro é o jogos.js (Jogos). Aqui: a janela "Jogos" (a lista dos
+   * baralhos, por aluno, e a conferência carta por carta), a importação por
+   * arquivo e a gravação, no padrão do planejamento: tudo em db.ajustes, que
+   * sobe como registro de ajuste.
+   *   'jogo:baralho:<id>'     o baralho inteiro (quem escreve é o publicador,
+   *                           jogos/publicar_baralhos.py, ou a importação; ela não edita);
+   *   'jogo:aprovacao:<id>'   { cartas: { id: 'aprovada' | 'fora' }, hashes,
+   *                           alunoId, atualizadoEm }: o que ela decidiu, com o
+   *                           hash do conteúdo de cada carta decidida. A carta
+   *                           que muda numa republicação volta a "para conferir";
+   *   'jogo:historico:<aluno>' o histórico das cartas (o J2 grava).
+   * Jogar é do J2: aqui não há botão de jogar nem "Ver como a criança vê". */
+  var jogosNav = { baralhoId: null, filtro: 'todas', recusas: [] };
+  function temJogos() { return typeof Jogos !== 'undefined'; }
+  function podeGravarJogos() { return !leOutraConta() && (!aparelhoSoLe() || celularEdita()); }
+  /* No celular da dona, só a conferência: aprovar e tirar do jogo. Importar
+   * baralho e trocar o aluno do baralho são do tablet (decisão da lente B). */
+  function jogosNoTablet() { return podeGravarJogos() && !modoCelular; }
+  /* O botão que grava no celular vem marcado como ação do celular, como os
+   * das outras ações dele (data-acao-celular). */
+  function marcaDoCelular(atributos, acao) {
+    if (modoCelular) atributos['data-acao-celular'] = 'jogos-' + acao;
+    return atributos;
+  }
+  /* Os baralhos guardados que o aplicativo aceita, e quantos ficaram de fora
+   * por defeito (o registro que chegou malformado da nuvem não quebra nada:
+   * fica no banco como veio e não aparece aqui). */
+  function baralhosDeJogo() {
+    var aj = (db && db.ajustes) || {}, validos = [], defeituosos = 0;
+    if (!temJogos()) return { validos: validos, defeituosos: 0 };
+    Object.keys(aj).forEach(function (k) {
+      if (k.indexOf(Jogos.PREFIXO_BARALHO) !== 0) return;
+      var dado = aj[k], r;
+      try { r = Jogos.conferirParaGravar(dado); } catch (e) { r = { erros: ['ilegível'] }; }
+      if (r.erros.length || r.id !== k.slice(Jogos.PREFIXO_BARALHO.length)) { defeituosos++; return; }
+      var aprovacao = aj[Jogos.PREFIXO_APROVACAO + r.id] || null;
+      var lig = Jogos.alunoDoBaralho(dado, db.alunos || [], aprovacao);
+      validos.push({ id: r.id, dado: dado, aprovacao: aprovacao, alunoId: lig.alunoId, como: lig.como, contas: Jogos.contarEstados(dado, aprovacao) });
+    });
+    validos.sort(function (a, b) { return String(a.dado.baralho.titulo).localeCompare(String(b.dado.baralho.titulo), 'pt-BR'); });
+    return { validos: validos, defeituosos: defeituosos };
+  }
+  function cartasParaConferirNoTotal() {
+    return baralhosDeJogo().validos.reduce(function (s, b) { return s + b.contas.para_conferir; }, 0);
+  }
+  function baralhoDeJogoPorId(id) {
+    return baralhosDeJogo().validos.filter(function (b) { return b.id === id; })[0] || null;
+  }
+  /* Toda gravação dos jogos: no celular da dona, como ação do celular. */
+  function gravarJogos(fazer, depois) {
+    var g = function () { fazer(); return salvarEDepois(depois || function () {}); };
+    return modoCelular ? comoAcaoDoCelular(g) : g();
+  }
+
+  /* O botão que abre a janela: na Biblioteca do tablet (ao lado da Estante e,
+   * sem a lista de assuntos à vista, no alto) e na do celular. O selo diz
+   * quantas cartas esperam a conferência dela, e só aparece quando há. */
+  function botaoDosJogos(id, classe) {
+    var n = temJogos() ? cartasParaConferirNoTotal() : 0;
+    return el('button', { type: 'button', class: classe, id: id,
+      'aria-label': 'Abrir os jogos: os baralhos e a conferência das cartas' + (n ? ' (' + plural(n, 'carta', 'cartas') + ' para conferir)' : ''),
+      aoClick: function () { abrirJogos(); } }, [icone('copiar'), el('span', { class: 'bibl-estante-abrir-texto' }, [
+      el('span', { class: 'bibl-forte', texto: 'Jogos' }),
+      el('span', { class: 'bibl-pequena', texto: 'baralhos e cartas' })]),
+    n ? el('span', { class: 'jg-selo', 'aria-hidden': 'true', texto: String(n) }) : null]);
+  }
+  /* O botão dentro de uma tela antiga (a Biblioteca): se o módulo novo falhar,
+   * a tela se desenha sem ele. */
+  function botaoDosJogosSeguro(id, classe) {
+    if (!temJogos()) return null;
+    try { return botaoDosJogos(id, classe); } catch (e) { return null; }
+  }
+  function acertarBotaoDosJogosNoTopo() {
+    var lugar = $('#bib-jogos-topo-lugar');
+    if (!lugar) return;
+    lugar.innerHTML = '';
+    if (temJogos()) lugar.appendChild(botaoDosJogos('bib-jogos-topo', 'btn bibl-estante-abrir jg-abrir'));
+  }
+
+  function abrirJogos() {
+    if (!temJogos()) return;
+    jogosNav.baralhoId = null;
+    jogosNav.filtro = 'todas';
+    jogosNav.recusas = [];
+    desenharJogos();
+    abrirModal('modal-jogos');
+  }
+  self.JogosTela = { abrir: function () { abrirJogos(); } };
+  function jogosAbertos() { var m = $('#modal-jogos'); return !!(m && m.classList.contains('aberto')); }
+  function voltarALista() {
+    jogosNav.baralhoId = null;
+    jogosNav.filtro = 'todas';
+    desenharJogos();
+    var c = $('#corpo-modal-jogos');
+    if (c) c.scrollTop = 0;
+  }
+  function redesenharJogosSeAbertos() {
+    acertarBotaoDosJogosNoTopo();
+    try { if (typeof atualizarBlocoJogar === 'function') atualizarBlocoJogar(); } catch (e) { /* o jogo nunca derruba a tela de baixo */ }
+    if (jogosAbertos()) desenharJogos(true);
+  }
+
+  function desenharJogos(manterRolagem) {
+    var corpo = $('#corpo-modal-jogos'), rodape = $('#rodape-modal-jogos'), titulo = $('#titulo-modal-jogos'), voltar = $('#jogos-voltar');
+    if (!corpo) return;
+    var rolagem = manterRolagem ? corpo.scrollTop : 0;
+    corpo.innerHTML = '';
+    rodape.innerHTML = '';
+    var item = jogosNav.baralhoId ? baralhoDeJogoPorId(jogosNav.baralhoId) : null;
+    if (jogosNav.baralhoId && !item) jogosNav.baralhoId = null;
+    $('#modal-jogos .modal').classList.toggle('jg-no-baralho', !!item);
+    voltar.hidden = !item;
+    if (item) {
+      titulo.textContent = item.dado.baralho.titulo;
+      desenharBaralhoDeJogo(corpo, item);
+    } else {
+      titulo.textContent = 'Jogos';
+      desenharListaDeJogos(corpo);
+    }
+    if (item) {
+      /* No baralho, a ação principal fica fixa e à mão (padrão 3): Aprovar todas
+       * as que esperam. O Voltar é o "Jogos" do alto (e o do aparelho); o
+       * rodapé sem ação some. */
+      if (podeGravarJogos() && item.contas.para_conferir) {
+        rodape.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn principal jg-aprovar-todas', id: 'jogos-aprovar-todas', icone: 'check',
+          texto: 'Aprovar todas (' + item.contas.para_conferir + ')', aoClick: function () { aprovarTodasDoBaralho(item); } }, 'aprovar-todas')));
+      }
+    } else {
+      if (jogosNoTablet()) {
+        rodape.appendChild(el('button', { type: 'button', class: 'btn esquerda', id: 'jogos-importar', icone: 'download', texto: 'Importar baralho',
+          aoClick: function () { $('#entrada-baralho').click(); } }));
+      }
+      rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'jogos-fechar', texto: 'Fechar',
+        aoClick: function () { fecharModal('modal-jogos'); } }));
+    }
+    rodape.hidden = !rodape.children.length;
+    corpo.scrollTop = rolagem;
+  }
+
+  var NOMES_DO_TIPO = { alternativas: 'alternativas', numero: 'número', vf: 'verdadeiro ou falso', pares: 'pares', aberta: 'resposta aberta' };
+  var NOMES_DA_ORIGEM = { lista: 'da lista', livro: 'do livro', mao: 'escrita por você', ia: 'feita pela IA', modelo: 'modelo pronto' };
+
+  function desenharListaDeJogos(corpo) {
+    var b = baralhosDeJogo();
+    corpo.appendChild(el('p', { class: 'ajuda jg-ajuda', texto: 'Os baralhos chegam pela nuvem ou por "Importar baralho". Nenhuma carta entra no jogo antes do seu ok.' }));
+    if (jogosNav.recusas.length) {
+      var caixa = el('div', { class: 'faixa-aviso jg-recusas', id: 'jogos-recusas', role: 'status' }, [
+        el('p', { class: 'u-margem-0', texto: jogosNav.recusas.length === 1 ? 'Um baralho não entrou:' : jogosNav.recusas.length + ' baralhos não entraram:' })]);
+      var ul = el('ul', { class: 'jg-recusas-lista' });
+      jogosNav.recusas.forEach(function (r) {
+        ul.appendChild(el('li', {}, [el('span', { class: 'jg-forte', texto: (r.titulo || 'sem título') + ': ' }),
+          r.erros.slice(0, 3).join('; ') + (r.erros.length > 3 ? '; e mais ' + plural(r.erros.length - 3, 'motivo', 'motivos') : '') + '.']));
+      });
+      caixa.appendChild(ul);
+      corpo.appendChild(caixa);
+    }
+    if (!b.validos.length) {
+      corpo.appendChild(el('div', { class: 'vazio', id: 'jogos-vazio' }, [
+        el('p', { class: 'u-margem-0', texto: 'Nenhum baralho neste aparelho ainda.' }),
+        el('p', { class: 'ajuda u-margem-0', texto: jogosNoTablet() ? 'Quando um baralho chegar, ele aparece aqui para você conferir.' : 'Os baralhos aparecem aqui quando chegam do tablet.' })]));
+    }
+    // por aluno ligado, na ordem do nome; os sem aluno no fim
+    var grupos = {}, ordem = [];
+    b.validos.forEach(function (x) {
+      var k = x.alunoId || '';
+      if (!grupos[k]) { grupos[k] = []; ordem.push(k); }
+      grupos[k].push(x);
+    });
+    ordem.sort(function (a, c) {
+      if (!a) return 1;
+      if (!c) return -1;
+      return String((alunoPorId(a) || {}).nome || '').localeCompare(String((alunoPorId(c) || {}).nome || ''), 'pt-BR');
+    });
+    ordem.forEach(function (k) {
+      var aluno = k ? alunoPorId(k) : null;
+      var secao = el('section', { class: 'jg-grupo', 'data-aluno': k || 'sem-aluno' }, [
+        el('h4', { class: 'jg-grupo-titulo', texto: aluno ? aluno.nome : 'Sem aluno' })]);
+      grupos[k].forEach(function (x) { secao.appendChild(linhaDoBaralho(x)); });
+      corpo.appendChild(secao);
+    });
+    if (b.defeituosos) {
+      corpo.appendChild(el('p', { class: 'ajuda', id: 'jogos-defeituosos', texto: b.defeituosos === 1 ? 'Um baralho que chegou com defeito ficou de fora desta lista.' :
+        b.defeituosos + ' baralhos que chegaram com defeito ficaram de fora desta lista.' }));
+    }
+  }
+  function linhaDoBaralho(x) {
+    var bb = x.dado.baralho, n = x.contas;
+    return el('button', { type: 'button', class: 'jg-baralho', 'data-baralho': x.id,
+      aoClick: function () { jogosNav.baralhoId = x.id; jogosNav.filtro = 'todas'; desenharJogos(); } }, [
+      el('span', { class: 'jg-baralho-texto' }, [
+        el('span', { class: 'jg-baralho-titulo', texto: bb.titulo }),
+        el('span', { class: 'jg-baralho-sub', texto: [bb.materia, bb.ano, plural(n.total, 'carta', 'cartas')].filter(Boolean).join(' · ') }),
+        el('span', { class: 'jg-baralho-sub', texto: (n.aprovada === n.total ? 'todas aprovadas' : n.aprovada + ' de ' + n.total + ' aprovadas') +
+          (n.fora ? ' · ' + n.fora + ' fora do jogo' : '') })
+      ]),
+      n.para_conferir ? el('span', { class: 'jg-pendentes', texto: n.para_conferir + ' para conferir' }) : el('span', { class: 'jg-ok' }, [icone('check', 'tudo conferido')]),
+      icone('chr')
+    ]);
+  }
+
+  /* As frações escritas "3/4" viram fração empilhada; o resto fica texto. */
+  function textoComFracoes(texto) {
+    var s = String(texto === undefined || texto === null ? '' : texto), partes = [], re = /(^|[^\d/])(\d{1,3})\/(\d{1,3})(?![\d/])/g, ultimo = 0, m;
+    while ((m = re.exec(s))) {
+      var ini = m.index + m[1].length;
+      if (ini > ultimo) partes.push(document.createTextNode(s.slice(ultimo, ini)));
+      partes.push(el('span', { class: 'jg-fracao', 'aria-label': m[2] + ' sobre ' + m[3] }, [el('span', { class: 'jg-fracao-n', texto: m[2] }), el('span', { class: 'jg-fracao-d', texto: m[3] })]));
+      ultimo = ini + m[2].length + 1 + m[3].length;
+    }
+    if (ultimo < s.length) partes.push(document.createTextNode(s.slice(ultimo)));
+    return partes;
+  }
+  /* A figura da carta: o relógio de ponteiros ou o termômetro, pequenos. */
+  function figuraDaCarta(f) {
+    if (!f || typeof f !== 'object') return null;
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+    s.setAttribute('class', 'jg-figura');
+    s.setAttribute('viewBox', '0 0 64 64');
+    s.setAttribute('role', 'img');
+    if (f.tipo === 'relogio') {
+      var h = Number(f.h) % 12, mi = Number(f.m);
+      s.setAttribute('aria-label', 'Relógio marcando ' + f.h + ' h ' + (mi < 10 ? '0' : '') + mi);
+      var ah = (h + mi / 60) * 30 * Math.PI / 180, am = mi * 6 * Math.PI / 180;
+      s.innerHTML = '<circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { var a = i * 30 * Math.PI / 180; return '<line x1="' + (32 + 24 * Math.sin(a)).toFixed(1) + '" y1="' + (32 - 24 * Math.cos(a)).toFixed(1) + '" x2="' + (32 + 27 * Math.sin(a)).toFixed(1) + '" y2="' + (32 - 27 * Math.cos(a)).toFixed(1) + '" stroke="currentColor" stroke-width="2"/>'; }).join('') +
+        '<line x1="32" y1="32" x2="' + (32 + 14 * Math.sin(ah)).toFixed(1) + '" y2="' + (32 - 14 * Math.cos(ah)).toFixed(1) + '" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' +
+        '<line x1="32" y1="32" x2="' + (32 + 21 * Math.sin(am)).toFixed(1) + '" y2="' + (32 - 21 * Math.cos(am)).toFixed(1) + '" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="32" r="2.5" fill="currentColor"/>';
+      return s;
+    }
+    if (f.tipo === 'termometro') {
+      var g = Math.max(-10, Math.min(50, Number(f.graus))), y = 46 - (g + 10) * 38 / 60;
+      s.setAttribute('aria-label', 'Termômetro marcando ' + f.graus + ' °C');
+      s.innerHTML = '<rect x="27" y="6" width="10" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
+        '<circle cx="32" cy="52" r="8" fill="currentColor"/><rect x="30" y="' + y.toFixed(1) + '" width="4" height="' + (52 - y).toFixed(1) + '" fill="currentColor"/>' +
+        '<text x="44" y="' + (y + 4).toFixed(1) + '" font-size="10" fill="currentColor">' + String(f.graus).replace(/[<&]/g, '') + '°</text>';
+      return s;
+    }
+    return null;
+  }
+  function respostaDaCarta(c) {
+    if (c.tipo === 'alternativas') {
+      var ul = el('ol', { class: 'jg-alternativas' });
+      (c.alternativas || []).forEach(function (a, i) {
+        var certa = i === c.certa;
+        ul.appendChild(el('li', { class: 'jg-alternativa' + (certa ? ' certa' : '') }, [certa ? icone('check', 'a certa') : el('span', { class: 'jg-marca-vazia', 'aria-hidden': 'true' })].concat(textoComFracoes(a))));
+      });
+      return ul;
+    }
+    if (c.tipo === 'numero') {
+      var linha = el('p', { class: 'jg-resposta' }, [el('span', { class: 'jg-forte', texto: 'Resposta: ' })].concat(textoComFracoes(String(c.resposta)),
+        c.unidade ? [' ' + c.unidade] : [], c.simplificar ? [' (só a fração simplificada vale)'] : []));
+      var extra = [];
+      if (c.conta) extra.push('o aplicativo conferiu a conta ' + c.conta);
+      if (Array.isArray(c.aceita) && c.aceita.length) extra.push('também vale ' + c.aceita.join(', '));
+      return el('div', {}, [linha, extra.length ? el('p', { class: 'jg-apoio', texto: extra.join('; ') + '.' }) : null]);
+    }
+    if (c.tipo === 'vf') return el('p', { class: 'jg-resposta' }, [el('span', { class: 'jg-forte', texto: 'Resposta: ' }), c.resposta ? 'verdadeiro' : 'falso']);
+    if (c.tipo === 'pares') {
+      var lista = el('ul', { class: 'jg-pares' });
+      (c.pares || []).forEach(function (p) {
+        lista.appendChild(el('li', { class: 'jg-par' }, [el('span', { class: 'jg-par-lado' }, textoComFracoes(p[0])), icone('swap'), el('span', { class: 'jg-par-lado' }, textoComFracoes(p[1]))]));
+      });
+      return lista;
+    }
+    if (c.tipo === 'aberta') return el('p', { class: 'jg-resposta' }, [el('span', { class: 'jg-forte', texto: 'Resposta esperada: ' })].concat(textoComFracoes(c.resposta_esperada)));
+    return null;
+  }
+
+  var ROTULO_DO_ESTADO = { aprovada: 'aprovada', fora: 'fora do jogo', para_conferir: 'para conferir' };
+  function cartaDoBaralho(item, c, n, estado) {
+    var podeMudar = podeGravarJogos();
+    var acoes = el('div', { class: 'jg-carta-acoes' });
+    if (podeMudar) {
+      if (estado === 'aprovada') {
+        acoes.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn jg-aprovada', 'data-acao': 'desaprovar', 'aria-pressed': 'true',
+          'aria-label': 'Aprovada. Toque para voltar a conferir', icone: 'check', texto: 'Aprovada',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'para_conferir'), null); } }, 'desaprovar')));
+      } else {
+        acoes.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn jg-aprovar', 'data-acao': 'aprovar', icone: 'check', texto: 'Aprovar',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'aprovada'), null); } }, 'aprovar')));
+      }
+      if (estado !== 'fora') {
+        acoes.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn jg-tirar', 'data-acao': 'tirar', texto: 'Tirar do jogo',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'fora'), 'Carta ' + n + ' fora do jogo.'); } }, 'tirar')));
+      }
+    }
+    var origem = [NOMES_DA_ORIGEM[c.origem] || c.origem, c.de_onde].filter(Boolean).join(', ');
+    return el('article', { class: 'jg-carta est-' + estado, 'data-carta': c.id, 'data-estado': estado }, [
+      el('div', { class: 'jg-carta-cabeca' }, [
+        el('span', { class: 'jg-carta-n', texto: String(n) }),
+        el('span', { class: 'jg-carta-comando', texto: c.comando }),
+        el('span', { class: 'jg-tag', texto: NOMES_DO_TIPO[c.tipo] || c.tipo }),
+        el('span', { class: 'jg-estado est-' + estado }, [estado === 'aprovada' ? icone('check') : null, ROTULO_DO_ESTADO[estado]])
+      ]),
+      c.enunciado ? el('p', { class: 'jg-enunciado' }, textoComFracoes(c.enunciado)) : null,
+      figuraDaCarta(c.figura),
+      respostaDaCarta(c),
+      c.dica ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Dica: ' })].concat(textoComFracoes(c.dica))) : null,
+      c.explicacao ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Por quê: ' })].concat(textoComFracoes(c.explicacao))) : null,
+      el('p', { class: 'jg-apoio jg-de-onde', texto: [c.assunto, 'vale ' + plural(c.premio, 'casa', 'casas'), origem].filter(Boolean).join(' · ') }),
+      c.confirmar ? el('p', { class: 'jg-confirmar' }, [icone('alerta'), 'Confirmar: ' + c.confirmar]) : null,
+      acoes
+    ]);
+  }
+  function mapa(k, v) { var o = {}; o[k] = v; return o; }
+  /* Aprovar todas as que esperam a conferência (com Desfazer). */
+  function aprovarTodasDoBaralho(item) {
+    var est = Jogos.estadoDasCartas(item.dado, db.ajustes && db.ajustes[Jogos.PREFIXO_APROVACAO + item.id]), mud = {};
+    (item.dado.cartas || []).forEach(function (c) { if (est[c.id] === 'para_conferir') mud[c.id] = 'aprovada'; });
+    if (!Object.keys(mud).length) return;
+    mudarCartasDoBaralho(item, mud, plural(Object.keys(mud).length, 'carta aprovada', 'cartas aprovadas') + '.');
+  }
+
+  function desenharBaralhoDeJogo(corpo, item) {
+    var bb = item.dado.baralho, est = Jogos.estadoDasCartas(item.dado, item.aprovacao), n = item.contas;
+    var grade = el('div', { class: 'jg-grade' });
+    var lista = el('div', { class: 'jg-lista' });
+    lista.appendChild(el('p', { class: 'jg-sub', texto: [bb.materia, bb.ano, bb.nivel, plural(n.total, 'carta', 'cartas')].filter(Boolean).join(' · ') }));
+    var filtros = el('div', { class: 'jg-filtros', role: 'group', 'aria-label': 'Mostrar' });
+    [['todas', 'Todas', n.total], ['para_conferir', 'Para conferir', n.para_conferir], ['fora', 'Fora', n.fora]].forEach(function (f) {
+      var on = jogosNav.filtro === f[0];
+      filtros.appendChild(el('button', { type: 'button', class: 'chip-filtro jg-filtro' + (on ? ' ativo' : ''), 'data-filtro': f[0], 'aria-pressed': on ? 'true' : 'false',
+        texto: f[1] + ' · ' + f[2], aoClick: function () { jogosNav.filtro = f[0]; desenharJogos(); } }));
+    });
+    lista.appendChild(filtros);
+    var mostradas = 0;
+    (item.dado.cartas || []).forEach(function (c, i) {
+      var e = est[c.id];
+      if (jogosNav.filtro !== 'todas' && e !== jogosNav.filtro) return;
+      mostradas++;
+      lista.appendChild(cartaDoBaralho(item, c, i + 1, e));
+    });
+    if (!mostradas) lista.appendChild(el('p', { class: 'ajuda', id: 'jogos-filtro-vazio', texto: jogosNav.filtro === 'fora' ? 'Nenhuma carta fora do jogo.' : 'Nenhuma carta esperando a sua conferência.' }));
+
+    // o apoio: a conta da conferência, o Aprovar todas, o aluno e o que confirmar
+    var lado = el('aside', { class: 'jg-lado', 'aria-label': 'Conferência do baralho' });
+    lado.appendChild(el('div', { class: 'jg-conta' }, [
+      el('p', { class: 'jg-conta-n', id: 'jogos-conta', texto: n.aprovada + ' de ' + n.total + ' aprovadas' }),
+      el('p', { class: 'jg-apoio', texto: [n.para_conferir ? n.para_conferir + ' para conferir' : 'nenhuma para conferir', n.fora ? n.fora + ' fora do jogo' : ''].filter(Boolean).join(' · ') })
+    ]));
+    lado.appendChild(linhaDoAlunoDoBaralho(item));
+    var notas = [];
+    if (bb.motivo) notas.push(el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Para quê: ' }), bb.motivo]));
+    (Array.isArray(bb.confirmar) ? bb.confirmar : []).forEach(function (t) { notas.push(el('p', { class: 'jg-confirmar' }, [icone('alerta'), 'Confirmar: ' + t])); });
+    if (notas.length) lado.appendChild(el('div', { class: 'jg-notas' }, notas));
+    if (!podeGravarJogos()) lado.appendChild(el('p', { class: 'ajuda', texto: 'Para aprovar as cartas, use o tablet.' }));
+    grade.appendChild(lista);
+    grade.appendChild(lado);
+    corpo.appendChild(grade);
+  }
+
+  /* O aluno do baralho: o ligado pelo nome do `para` (se houver um só aluno com
+   * esse nome) ou o que ela escolheu; ela troca aqui. */
+  function linhaDoAlunoDoBaralho(item) {
+    var aluno = item.alunoId ? alunoPorId(item.alunoId) : null;
+    var caixa = el('div', { class: 'jg-aluno' }, [el('label', { class: 'jg-forte', for: 'jogos-aluno', texto: 'Aluno' })]);
+    if (!jogosNoTablet()) { caixa.appendChild(el('p', { class: 'u-margem-0', texto: aluno ? aluno.nome : 'Sem aluno' })); return caixa; }
+    var sel = el('select', { id: 'jogos-aluno', class: 'campo jg-aluno-campo' });
+    sel.appendChild(el('option', { value: '', texto: aluno ? aluno.nome : 'Escolha o aluno' }));
+    (db.alunos || []).filter(function (a) { return a.ativo !== false && (!aluno || a.id !== aluno.id); })
+      .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); })
+      .forEach(function (a) { sel.appendChild(el('option', { value: a.id, texto: a.nome })); });
+    sel.addEventListener('change', function () {
+      var v = sel.value;
+      if (!v) return;
+      var chave = Jogos.PREFIXO_APROVACAO + item.id;
+      gravarJogos(function () {
+        db.ajustes = db.ajustes || {};
+        db.ajustes[chave] = Object.assign({}, db.ajustes[chave] || { cartas: {}, hashes: {} }, { alunoId: v, atualizadoEm: new Date().toISOString() });
+      }, function () { redesenharJogosSeAbertos(); });
+    });
+    caixa.appendChild(sel);
+    if (aluno && item.como === 'pelo_nome') caixa.appendChild(el('p', { class: 'jg-apoio', texto: 'Ligado pelo nome do baralho.' }));
+    if (!aluno && item.como === 'mais_de_um') caixa.appendChild(el('p', { class: 'jg-apoio', texto: 'Há mais de um aluno com esse nome: escolha qual.' }));
+    return caixa;
+  }
+
+  /* Muda o estado de cartas de um baralho e grava. Com `texto`, o aviso traz o
+   * Desfazer, que volta SÓ essas cartas ao que eram (as que ela mudou de novo
+   * depois ficam como ela deixou). */
+  function mudarCartasDoBaralho(item, mudancas, texto) {
+    if (!podeGravarJogos()) return;
+    var chave = Jogos.PREFIXO_APROVACAO + item.id;
+    var antes = Jogos.estadoDasCartas(item.dado, db.ajustes && db.ajustes[chave]);
+    var doCelular = modoCelular;
+    gravarJogos(function () {
+      db.ajustes = db.ajustes || {};
+      db.ajustes[chave] = Jogos.mudarAprovacao(item.dado, db.ajustes[chave], mudancas, new Date().toISOString());
+    }, function (gravou) {
+      redesenharJogosSeAbertos();
+      if (!texto || !gravou) return;
+      avisar(texto, 'Desfazer', function () {
+        var agora = Jogos.estadoDasCartas(item.dado, db.ajustes && db.ajustes[chave]), volta = {};
+        Object.keys(mudancas).forEach(function (id) { if (agora[id] === mudancas[id]) volta[id] = antes[id]; });
+        if (!Object.keys(volta).length) { avisar('Essas cartas já mudaram de novo: nada a desfazer.'); return; }
+        var desfazer = function () {
+          db.ajustes[chave] = Jogos.mudarAprovacao(item.dado, db.ajustes[chave], volta, new Date().toISOString());
+          return salvarEDepois(function (ok) { redesenharJogosSeAbertos(); if (ok) avisar('Alteração desfeita.'); });
+        };
+        if (doCelular) comoAcaoDoCelular(desfazer); else desfazer();
+      });
+    });
+  }
+
+  /* Importar baralho: um .json com um baralho ou uma lista. Cada um passa
+   * pelo conferidor; o recusado não entra, e o motivo fica à vista. O baralho
+   * que já existe é trocado pelo novo (as aprovações dela ficam: a carta que
+   * mudou volta a conferir). */
+  function importarBaralhos(texto) {
+    if (!jogosNoTablet()) return;
+    var r = Jogos.lerArquivoDeBaralhos(texto);
+    jogosNav.recusas = r.recusas;
+    var novos = 0, trocados = 0, iguais = 0;
+    /* Tudo é preparado ANTES de tocar no banco: a chave de cada um (o id já
+     * conferido, só texto do padrão) e a cópia. Se algo falhar aqui, o banco
+     * fica como estava; só então as chaves entram, de uma vez. */
+    var plano = [];
+    try {
+      var aj0 = (db && db.ajustes) || {};
+      r.baralhos.forEach(function (d) {
+        var id = d.baralho.id;
+        if (typeof id !== 'string' || !Jogos.ID_DE_BARALHO.test(id)) throw new Error('id inválido');
+        var chave = Jogos.PREFIXO_BARALHO + id, antes = aj0[chave];
+        if (antes && Jogos.canonico(antes) === Jogos.canonico(d)) { iguais++; return; }
+        plano.push({ chave: chave, dado: JSON.parse(JSON.stringify(d)), novo: !antes });
+      });
+    } catch (e) {
+      jogosNav.recusas = r.recusas.concat([{ titulo: 'o arquivo', erros: ['não consegui preparar a importação; nada foi gravado'] }]);
+      desenharJogos();
+      return;
+    }
+    plano.forEach(function (p) { if (p.novo) novos++; else trocados++; });
+    var aplicar = function () {
+      db.ajustes = db.ajustes || {};
+      plano.forEach(function (p) { db.ajustes[p.chave] = p.dado; });
+    };
+    var frase = function () {
+      var partes = [];
+      if (novos) partes.push(novos === 1 ? '1 baralho novo' : novos + ' baralhos novos');
+      if (trocados) partes.push(trocados === 1 ? '1 baralho atualizado' : trocados + ' baralhos atualizados');
+      if (iguais) partes.push(iguais === 1 ? '1 já estava igual' : iguais + ' já estavam iguais');
+      if (r.recusas.length) partes.push(r.recusas.length === 1 ? '1 recusado' : r.recusas.length + ' recusados');
+      return partes.length ? partes.join(', ') + '.' : 'Nada para importar.';
+    };
+    if (!plano.length) { desenharJogos(); avisar(frase()); return; }
+    gravarJogos(aplicar, function (gravou) {
+      redesenharJogosSeAbertos();
+      if (gravou) avisar(frase());
+    });
+  }
+  function ligarImportacaoDeBaralhos() {
+    var entrada = $('#entrada-baralho');
+    if (!entrada || entrada._ligada) return;
+    entrada._ligada = true;
+    entrada.addEventListener('change', function () {
+      var arq = entrada.files && entrada.files[0];
+      entrada.value = '';
+      if (!arq) return;
+      if (arq.size > 4 * 1024 * 1024) { jogosNav.recusas = [{ titulo: arq.name, erros: ['o arquivo passa de 4 MB'] }]; desenharJogos(); return; }
+      arq.text().then(importarBaralhos, function () { avisar('Não consegui ler o arquivo.'); });
+    });
+    var voltar = $('#jogos-voltar');
+    if (voltar) voltar.addEventListener('click', voltarALista);
+  }
+
+  // ================= jogos (J2): a Trilha jogável no tablet =================
+  /* Do "Jogar" da janela da aula ao relato. O motor é o jogos.js (montarMonte,
+   * novaPartida, jogar, corrigir, resumoDaPartida); aqui ficam as três janelas:
+   *   modal-jogo-comecar  a escolha: baralho, quem joga, tamanho e cartas já usadas;
+   *   modal-jogo-trilha   a Trilha em tela cheia: o tabuleiro em SVG, o painel e
+   *                       a carta por cima;
+   *   modal-jogo-fim      o resultado, o texto do relato e as três saídas.
+   * A partida em andamento fica SÓ neste aparelho, fora da sincronia: no
+   * localStorage, com o prefixo 'jogo-partida:' e o id da aula. Fechar o app no
+   * meio não perde nada, e nada da partida sobe para a nuvem. No fim, qualquer
+   * que seja a saída, o histórico do aluno vai para 'jogo:historico:<alunoId>'
+   * (ajustes, que sobem como registro de ajuste); o texto, se ela quiser, vai
+   * para o relato ou para a nota só dela pelo mesmo caminho do salvar sozinho
+   * da aula (gravarRelatoDaAula). Jogar é só no tablet.
+   * Movimento (PLANO, seção 6): só transform e opacidade; o peão anda 190 ms por
+   * casa; a comemoração dura até 1,2 s e um toque a pula; com "reduzir
+   * movimento" (do aparelho ou do jogo) nada se desloca e não há confete. */
+  var PREFIXO_PARTIDA = 'jogo-partida:';
+  var CORES_DOS_PAPEIS = { aluno: '#FF7A59', convidado: '#4DA8FF', professora: '#8B6CF0' };
+  var CORES_DAS_CASAS = ['#FF7A59', '#FFC533', '#2DBE8F', '#4DA8FF', '#8B6CF0'];
+  var TAMANHOS_DA_TRILHA = [[15, 'Curta'], [30, 'Média'], [45, 'Longa']];
+  var OPCOES_DO_MONTE = [['novas', 'Só as novas'], ['novas_e_erradas', 'Novas e as que errou'], ['repetir', 'Pode repetir']];
+  var PASSO_DO_PEAO_MS = 190, COMEMORACAO_MS = 1200;
+  var jogoComecar = null;   // a janela de começar
+  var jogoTrilha = null;        // a partida aberta na Trilha
+  var jogoFim = null;       // a janela do resultado
+
+  /* Os desenhos só do jogo, no traço do maquete aprovado (não são do sistema). */
+  var ICONES_DO_JOGO = {
+    estrela: '<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor"/>',
+    cartas: '<rect x="4" y="6" width="11" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 3h9a3 3 0 013 3v11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    pausa: '<rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/>',
+    sair: '<path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    lampada: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9V16h7v-2.1A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+    certo: '<path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
+    nao: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    volta: '<path d="M6 8h9a5 5 0 010 10H8M6 8l4-4M6 8l4 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    apagar: '<path d="M8 6h12v12H8l-5-6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 9.5l5 5M16 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'
+  };
+  function iconeDoJogo(nome, rotulo) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'jt-ic');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('focusable', 'false');
+    if (rotulo) { s.setAttribute('role', 'img'); s.setAttribute('aria-label', rotulo); } else s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONES_DO_JOGO[nome] || '';
+    return s;
+  }
+  /* O desenho da Trilha (a do bloco Jogar e a da janela de começar): casas
+   * coloridas num caminho, como no maquete. */
+  function desenhoDaTrilha(classe) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', classe || 'ja-desenho');
+    s.setAttribute('viewBox', '0 0 48 48');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<rect width="48" height="48" rx="12" fill="#FFF4DC"/>' +
+      '<rect x="7" y="31" width="10" height="10" rx="3" fill="#FF7A59"/><rect x="19" y="31" width="10" height="10" rx="3" fill="#FFC533"/>' +
+      '<rect x="19" y="19" width="10" height="10" rx="3" fill="#2DBE8F"/><rect x="31" y="19" width="10" height="10" rx="3" fill="#4DA8FF"/>' +
+      '<rect x="31" y="7" width="10" height="10" rx="3" fill="#8B6CF0"/><circle cx="12" cy="12" r="5" fill="none" stroke="#FF7A59" stroke-width="3"/>';
+    return s;
+  }
+  /* A Pipa (PLANO, seção 6): desenho original, duas expressões. */
+  function pipaDoJogo(feliz) {
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160" class="jt-pipa" aria-hidden="true">';
+    s += '<path d="M60 118 C52 128 70 134 60 144 C54 150 62 154 58 160" stroke="#8B6CF0" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    [[58, 128, '#FF7A59'], [65, 139, '#FFC533'], [58, 150, '#3CCFA0']].forEach(function (b) {
+      s += '<path d="M' + b[0] + ' ' + b[1] + ' l-9 -5 l0 10 Z M' + b[0] + ' ' + b[1] + ' l9 -5 l0 10 Z" fill="' + b[2] + '"/>';
+    });
+    s += '<path d="M60 6 L108 62 L60 118 L12 62 Z" fill="#FF7A59"/><path d="M60 6 L60 118 L12 62 Z" fill="#FF9B7D"/>';
+    s += '<path d="M60 6 L108 62 L60 118 L12 62 Z" fill="none" stroke="#E2573A" stroke-width="3" stroke-linejoin="round"/>';
+    s += '<path d="M60 10 L60 114 M18 62 L102 62" stroke="#E2573A" stroke-width="1.6" opacity=".45"/>';
+    if (feliz) {
+      s += '<path d="M40 58 q6 -8 12 0 M68 58 q6 -8 12 0" stroke="#3A1E16" stroke-width="3.2" fill="none" stroke-linecap="round"/>';
+      s += '<path d="M47 70 Q60 90 73 70 Z" fill="#3A1E16"/>';
+    } else {
+      s += '<circle cx="46" cy="56" r="4.6" fill="#3A1E16"/><circle cx="74" cy="56" r="4.6" fill="#3A1E16"/><circle cx="47.5" cy="54.5" r="1.5" fill="#fff"/><circle cx="75.5" cy="54.5" r="1.5" fill="#fff"/>';
+      s += '<path d="M50 70 Q60 79 70 70" stroke="#3A1E16" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    }
+    s += '<circle cx="36" cy="68" r="5" fill="#fff" opacity=".35"/><circle cx="84" cy="68" r="5" fill="#fff" opacity=".35"/>';
+    var caixa = el('span', { class: 'jt-pipa-caixa' });
+    caixa.innerHTML = s + '</svg>';
+    return caixa;
+  }
+
+  function podeJogarAqui() { return temJogos() && !modoCelular && podeGravarJogos(); }
+  function primeiroNome(nome) { return String(nome || '').trim().split(/\s+/)[0] || 'Aluno'; }
+  function inicialDe(nome) { return (String(nome || '?').trim().charAt(0) || '?').toUpperCase(); }
+  function baralhosProntosDoAluno(alunoId) {
+    if (!temJogos() || !alunoId) return [];
+    return baralhosDeJogo().validos.filter(function (b) { return b.alunoId === alunoId && b.contas.aprovada > 0; })
+      .sort(function (a, b) { return b.contas.aprovada - a.contas.aprovada; });
+  }
+  function historicoDoAluno(alunoId) { return (db.ajustes && db.ajustes[Jogos.PREFIXO_HISTORICO + alunoId]) || {}; }
+
+  // ---------- a partida guardada no aparelho ----------
+  function lerPartidaGuardada(aulaId) {
+    try {
+      var p = JSON.parse(localStorage.getItem(PREFIXO_PARTIDA + aulaId) || 'null');
+      if (!p || p.versao !== 1 || !p.estado || !p.baralhoId || !p.alunoId || !Array.isArray(p.estado.jogadores)) return null;
+      // a identidade da partida (as antigas, sem id, ganham uma estável)
+      if (typeof p.id !== 'string' || !p.id) p.id = 'p:' + p.aulaId + ':' + (p.estado.inicio || '');
+      // o baralho saiu do aparelho: a partida não segue, mas não some calada (o bloco oferece guardar o histórico)
+      p.semBaralho = !baralhoDeJogoPorId(p.baralhoId);
+      return p;
+    } catch (e) { return null; }
+  }
+  function guardarPartida(p) {
+    try { localStorage.setItem(PREFIXO_PARTIDA + p.aulaId, JSON.stringify(p)); return true; } catch (e) { return false; }
+  }
+  function apagarPartidaGuardada(aulaId) {
+    try { localStorage.removeItem(PREFIXO_PARTIDA + aulaId); } catch (e) { /* sem armazenamento */ }
+  }
+  /* A memória trocada inteira (restauração, outra conta): as partidas guardadas
+   * eram de aulas do banco de antes. */
+  function apagarTodasAsPartidas() {
+    try {
+      var chaves = [];
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PREFIXO_PARTIDA) === 0) chaves.push(k); }
+      chaves.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) { /* sem armazenamento */ }
+  }
+
+  // ---------- 1. o bloco "Jogar" na janela da aula ----------
+  /* Aparece só quando há baralho com carta aprovada ligado ao aluno da aula (ou
+   * uma partida desta aula guardada no aparelho). Sem isso, o lugar fica vazio
+   * e não ocupa nada. */
+  function blocoJogarDaAula(aula, aluno) {
+    if (!aula || !aluno || !podeJogarAqui()) return null;
+    var guardada = lerPartidaGuardada(aula.id);
+    var prontos = baralhosProntosDoAluno(aluno.id);
+    if (!guardada && !prontos.length) return null;
+    var cartas = prontos.reduce(function (s, b) { return s + b.contas.aprovada; }, 0);
+    var sub, rotulo, acao;
+    if (guardada && guardada.semBaralho) {
+      sub = 'O baralho desta partida saiu do aparelho: a partida não continua.';
+      rotulo = 'Guardar o histórico';
+      acao = function () { encerrarPartidaSemBaralho(lerPartidaGuardada(aula.id)); };
+    } else if (guardada && guardada.estado.fim) {
+      sub = 'A partida acabou: falta escolher para onde vai o resultado.';
+      rotulo = 'Ver o resultado';
+      acao = function () { abrirFimDoJogo(lerPartidaGuardada(aula.id)); };
+    } else if (guardada) {
+      var e = guardada.estado, j0 = e.jogadores[0];
+      sub = 'Partida pela metade: ' + j0.nome + ' na casa ' + e.posicoes[j0.id] + ' de ' + e.casas + '.';
+      rotulo = 'Continuar';
+      acao = function () { abrirTrilha(lerPartidaGuardada(aula.id)); };
+    } else {
+      sub = 'Com as cartas aprovadas, no tablet';
+      rotulo = 'Jogar';
+      acao = function () { abrirComecarJogo(aula, aluno); };
+    }
+    return el('div', { class: 'ja-bloco', id: 'aula-jogar' }, [
+      el('div', { class: 'ja-topo' }, [
+        el('span', { class: 'ja-rotulo', texto: 'Jogar' }),
+        prontos.length ? el('span', { class: 'ja-conta', id: 'aula-jogar-conta' }, [icone('copiar'),
+          plural(cartas, 'carta pronta', 'cartas prontas') + (prontos.length > 1 ? ' em ' + prontos.length + ' baralhos' : '')]) : null
+      ]),
+      el('div', { class: 'ja-cartao' }, [
+        desenhoDaTrilha('ja-desenho'),
+        el('div', { class: 'ja-texto' }, [el('span', { class: 'ja-titulo', texto: 'Trilha de Cartas' }), el('span', { class: 'ja-sub', texto: sub })]),
+        el('button', { type: 'button', class: 'btn principal ja-jogar', id: 'aula-jogar-botao', texto: rotulo, aoClick: acao })
+      ])
+    ]);
+  }
+  function atualizarBlocoJogar() {
+    var lugar = $('#aula-jogar-lugar');
+    if (!lugar) return;
+    lugar.innerHTML = '';
+    if (!janelaDaAulaAberta() || !aulaEmEdicao) return;
+    var bloco = null;
+    try { bloco = blocoJogarDaAula(aulaEmEdicao, alunoPorId(aulaEmEdicao.alunoId)); } catch (e) { bloco = null; }
+    if (bloco) lugar.appendChild(bloco);
+  }
+
+  // ---------- 2. a janela de começar ----------
+  function abrirComecarJogo(aula, aluno) {
+    var prontos = baralhosProntosDoAluno(aluno.id);
+    if (!prontos.length) { avisar('Nenhum baralho com cartas aprovadas para ' + primeiroNome(aluno.nome) + '.'); atualizarBlocoJogar(); return; }
+    jogoComecar = { aulaId: aula.id, alunoId: aluno.id, baralhoId: prontos[0].id, convidado: false, professora: false,
+      casas: 30, opcao: Jogos.OPCAO_PADRAO, trocando: false };
+    desenharComecarJogo();
+    abrirModal('modal-jogo-comecar');
+  }
+  function monteDaEscolha(c) {
+    var b = baralhoDeJogoPorId(c.baralhoId);
+    return b ? Jogos.montarMonte(b.dado, b.aprovacao, historicoDoAluno(c.alunoId), c.opcao, 'previa') : null;
+  }
+  function fraseDoMonte(nome, m, opcao) {
+    if (!m || !m.aprovadas) return 'Nenhuma carta aprovada neste baralho.';
+    var f = m.naoVistas ? nome + ' ainda não viu ' + m.naoVistas + ' das ' + m.aprovadas + ' cartas.' : nome + ' já viu todas as ' + m.aprovadas + ' cartas.';
+    if (m.erradasDaUltima) f += ' Errou ' + m.erradasDaUltima + ' da última vez.';
+    if (!m.cartas.length) f += opcao === 'novas' ? ' Não sobrou carta nova: escolha outra opção.' : ' Não sobrou carta nova nem errada: escolha Pode repetir.';
+    return f;
+  }
+  function blocoDaEscolha(titulo, filhos) {
+    return el('section', { class: 'jc-secao' }, [el('h4', { class: 'jc-titulo', texto: titulo })].concat(filhos));
+  }
+  function desenharComecarJogo() {
+    var c = jogoComecar, corpo = $('#corpo-modal-jogo-comecar'), rodape = $('#rodape-modal-jogo-comecar');
+    if (!c || !corpo) return;
+    var aluno = alunoPorId(c.alunoId), nome = primeiroNome(aluno && aluno.nome);
+    var prontos = baralhosProntosDoAluno(c.alunoId);
+    var item = prontos.filter(function (b) { return b.id === c.baralhoId; })[0] || prontos[0];
+    if (!item) { fecharModal('modal-jogo-comecar'); return; }
+    c.baralhoId = item.id;
+    $('#titulo-modal-jogo-comecar').textContent = 'Jogar com ' + nome;
+    corpo.innerHTML = '';
+    rodape.innerHTML = '';
+    var m = monteDaEscolha(c);
+    var esq = el('div', { class: 'jc-col' }), dir = el('div', { class: 'jc-col' });
+    // Jogo: só a Trilha nesta fase (as outras não aparecem)
+    esq.appendChild(blocoDaEscolha('Jogo', [el('div', { class: 'jc-jogo', id: 'jogo-escolhido' }, [desenhoDaTrilha('jc-desenho'),
+      el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', texto: 'Trilha de Cartas' }),
+        el('span', { class: 'jc-apoio', texto: 'Peões, casas e estrelas. Cada acerto anda as casas da carta; errar não volta casa.' })])])]));
+    // Baralho, com Trocar
+    var bb = item.dado.baralho;
+    var linhaBaralho = el('div', { class: 'jc-baralho' }, [
+      el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', id: 'jogo-baralho-titulo', texto: bb.titulo }),
+        el('span', { class: 'jc-apoio', texto: [plural(item.contas.aprovada, 'carta pronta', 'cartas prontas'), bb.ano, bb.materia].filter(Boolean).join(' · ') })]),
+      prontos.length > 1 ? el('button', { type: 'button', class: 'btn jc-trocar', id: 'jogo-trocar-baralho', 'aria-expanded': c.trocando ? 'true' : 'false',
+        texto: c.trocando ? 'Fechar' : 'Trocar', aoClick: function () { c.trocando = !c.trocando; desenharComecarJogo(); } }) : null
+    ]);
+    var filhosBaralho = [linhaBaralho];
+    if (c.trocando) {
+      var lista = el('div', { class: 'jc-lista-baralhos', role: 'group', 'aria-label': 'Baralhos' });
+      prontos.forEach(function (b) {
+        lista.appendChild(el('button', { type: 'button', class: 'opcao-seg jc-baralho-op' + (b.id === c.baralhoId ? ' ativa' : ''), 'data-baralho': b.id,
+          'aria-pressed': b.id === c.baralhoId ? 'true' : 'false', texto: b.dado.baralho.titulo + ' (' + plural(b.contas.aprovada, 'carta', 'cartas') + ')',
+          aoClick: function () { c.baralhoId = b.id; c.trocando = false; desenharComecarJogo(); } }));
+      });
+      filhosBaralho.push(lista);
+    }
+    dir.appendChild(blocoDaEscolha('Baralho', filhosBaralho));
+    // Quem joga: o aluno sempre; o convidado e a professora, se ela quiser (até 2 jogadores mais ela)
+    var quem = el('div', { class: 'jc-quem', role: 'group', 'aria-label': 'Quem joga' }, [
+      el('span', { class: 'chip-filtro ativo jc-chip jc-chip-fixo', 'data-quem': 'aluno' }, [el('span', { class: 'jc-bolinha', style: 'background:' + CORES_DOS_PAPEIS.aluno, 'aria-hidden': 'true' }), nome])
+    ]);
+    [['convidado', 'Convidado'], ['professora', 'Você']].forEach(function (q) {
+      var on = !!c[q[0]];
+      quem.appendChild(el('button', { type: 'button', class: 'chip-filtro jc-chip' + (on ? ' ativo' : ''), 'data-quem': q[0], 'aria-pressed': on ? 'true' : 'false',
+        aoClick: function () { c[q[0]] = !c[q[0]]; desenharComecarJogo(); } },
+        [on ? el('span', { class: 'jc-bolinha', style: 'background:' + CORES_DOS_PAPEIS[q[0]], 'aria-hidden': 'true' }) : icone('plus'), q[1]]));
+    });
+    dir.appendChild(blocoDaEscolha('Quem joga', [quem]));
+    // Tamanho
+    var tam = el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Tamanho' });
+    TAMANHOS_DA_TRILHA.forEach(function (t) {
+      tam.appendChild(el('button', { type: 'button', class: 'opcao-seg' + (c.casas === t[0] ? ' ativa' : ''), 'data-casas': t[0], 'aria-pressed': c.casas === t[0] ? 'true' : 'false',
+        texto: t[1] + ' · ' + t[0] + ' casas', aoClick: function () { c.casas = t[0]; desenharComecarJogo(); } }));
+    });
+    dir.appendChild(blocoDaEscolha('Tamanho', [tam]));
+    // Cartas já usadas
+    var usadas = el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Cartas já usadas' });
+    OPCOES_DO_MONTE.forEach(function (o) {
+      usadas.appendChild(el('button', { type: 'button', class: 'opcao-seg' + (c.opcao === o[0] ? ' ativa' : ''), 'data-opcao': o[0], 'aria-pressed': c.opcao === o[0] ? 'true' : 'false',
+        texto: o[1], aoClick: function () { c.opcao = o[0]; desenharComecarJogo(); } }));
+    });
+    dir.appendChild(blocoDaEscolha('Cartas já usadas', [usadas, el('p', { class: 'jc-frase', id: 'jogo-frase-monte', texto: fraseDoMonte(nome, m, c.opcao) })]));
+    corpo.appendChild(el('div', { class: 'jc-grade' }, [esq, dir]));
+    rodape.appendChild(el('span', { class: 'jc-nota esquerda' }, [icone('olho'), 'A resposta das cartas fica escondida até a criança responder.']));
+    rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'jogo-comecar', texto: 'Começar', disabled: !(m && m.cartas.length),
+      aoClick: comecarPartida }));
+  }
+  function comecarPartida() {
+    var c = jogoComecar;
+    if (!c) return;
+    var item = baralhoDeJogoPorId(c.baralhoId), aluno = alunoPorId(c.alunoId);
+    if (!item || !aluno) return;
+    var m = Jogos.montarMonte(item.dado, item.aprovacao, historicoDoAluno(c.alunoId), c.opcao, c.aulaId + '|' + Date.now());
+    if (!m.cartas.length) { desenharComecarJogo(); return; }
+    var jogadores = [{ id: c.alunoId, nome: primeiroNome(aluno.nome) }], papeis = {};
+    papeis[c.alunoId] = 'aluno';
+    if (c.convidado) { jogadores.push({ id: 'convidado', nome: 'Convidado' }); papeis.convidado = 'convidado'; }
+    if (c.professora) { jogadores.push({ id: 'professora', nome: 'Professora' }); papeis.professora = 'professora'; }
+    var premios = {}, itens = {};
+    m.cartas.forEach(function (it) {
+      premios[it.cartaId] = it.carta.premio;
+      itens[it.cartaId] = { ordem: it.ordem || null, versos: it.versos || null };
+    });
+    var partida = {
+      versao: 1, id: 'p:' + c.aulaId + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      aulaId: c.aulaId, alunoId: c.alunoId, baralhoId: item.id, opcao: c.opcao, papeis: papeis, itens: itens,
+      estado: Jogos.novaPartida({ jogadores: jogadores, monte: m.cartas.map(function (it) { return it.cartaId; }), premios: premios,
+        casas: c.casas, inicio: new Date().toISOString(), estrelas: true }),
+      dica: false, menosMovimento: false
+    };
+    guardarPartida(partida);
+    jogoComecar = null;
+    fecharModal('modal-jogo-comecar', function () { atualizarBlocoJogar(); abrirTrilha(partida); });
+  }
+
+  // ---------- 3. a Trilha ----------
+  function corDoJogador(id) {
+    var papel = jogoTrilha && jogoTrilha.partida.papeis ? jogoTrilha.partida.papeis[id] : null;
+    return CORES_DOS_PAPEIS[papel] || (jogoTrilha && id === jogoTrilha.partida.alunoId ? CORES_DOS_PAPEIS.aluno : '#3B2A4A');
+  }
+  function jogadorDaTrilha(id) {
+    return (jogoTrilha.partida.estado.jogadores.filter(function (j) { return j.id === id; })[0]) || { id: id, nome: '?' };
+  }
+  function menosMovimento() {
+    if (jogoTrilha && jogoTrilha.partida.menosMovimento) return true;
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function abrirTrilha(partida) {
+    if (!partida) { avisar('Não achei a partida neste aparelho.'); atualizarBlocoJogar(); return; }
+    var item = baralhoDeJogoPorId(partida.baralhoId);
+    if (!item) { avisar('O baralho desta partida não está mais neste aparelho.'); return; }
+    var porId = {};
+    (item.dado.cartas || []).forEach(function (c) { porId[c.id] = c; });
+    /* O baralho republicado enquanto a partida esperava: a carta que saiu, a que
+     * mudou de conteúdo (voltou a "para conferir") e a que ela tirou do jogo
+     * saem do monte, da fila de volta e da mão. */
+    var e = partida.estado;
+    var estados = Jogos.estadoDasCartas(item.dado, item.aprovacao);
+    var vale = function (id) { return !!porId[id] && estados[id] === 'aprovada'; };
+    e.monte = e.monte.filter(function (id) { return vale(id); });
+    e.voltam = e.voltam.filter(function (v) { return vale(v.cartaId); });
+    if (e.aberta && !vale(e.aberta.cartaId)) e.aberta = null;
+    guardarPartida(partida);
+    if (e.fim) { abrirFimDoJogo(partida); return; }
+    jogoTrilha = { partida: partida, baralho: item.dado, porId: porId, resposta: null, retorno: null, ultimoRetorno: null, anim: null, pausa: false, engolir: false };
+    if (e.aberta) jogoTrilha.resposta = respostaVazia(porId[e.aberta.cartaId]);
+    desenharJogoTrilha();
+    abrirModal('modal-jogo-trilha');
+  }
+  /* Fechada por qualquer caminho (Continuar depois, o Voltar do aparelho): a
+   * partida já está guardada a cada jogada; a animação termina e o bloco Jogar
+   * da aula passa a dizer Continuar. */
+  function trilhaFechou() {
+    if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.anim.timers.forEach(clearTimeout); jogoTrilha.anim = null; }
+    if (jogoTrilha) guardarPartida(jogoTrilha.partida);
+    jogoTrilha = null;
+    tirarConfete();
+    setTimeout(atualizarBlocoJogar, 0);
+  }
+  function ligarTrilha() {
+    var raiz = $('#jogo-trilha');
+    if (!raiz || raiz._ligada) return;
+    raiz._ligada = true;
+    /* A comemoração e o peão andando: um toque em qualquer lugar pula, e esse
+     * toque não vale como clique (não pega carta sem querer). */
+    raiz.addEventListener('pointerdown', function () {
+      if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.engolir = Date.now(); jogoTrilha.anim.fim(); }
+    }, true);
+    raiz.addEventListener('click', function (ev) {
+      // só o clique do mesmo toque (logo depois); o toque seguinte da criança vale
+      if (jogoTrilha && jogoTrilha.engolir && Date.now() - jogoTrilha.engolir < 700) { ev.stopPropagation(); ev.preventDefault(); }
+      if (jogoTrilha) jogoTrilha.engolir = false;
+    }, true);
+    /* O tablet girou: o tabuleiro escolhe de novo quantas casas por linha (só o
+     * desenho; a partida não muda). */
+    var espera = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(espera);
+      espera = setTimeout(function () {
+        if (!jogoTrilha || !$('#modal-jogo-trilha').classList.contains('aberto')) return;
+        var cols = colunasDaTrilha(jogoTrilha.partida.estado.casas), mesa = $('#jt-mesa');
+        if (cols === jogoTrilha.colunas || !mesa) return;
+        if (jogoTrilha.anim) jogoTrilha.anim.fim();
+        if (!jogoTrilha) return;
+        jogoTrilha.colunas = cols;
+        mesa.innerHTML = '';
+        mesa.appendChild(tabuleiroDaTrilha(jogoTrilha.partida.estado));
+        posicionarPeoes();
+      }, 150);
+    });
+  }
+
+  /* O tabuleiro: as casas em zigue-zague de baixo para cima, como no maquete.
+   * Quantas casas por linha (de 4 a 8) é a conta que deixa a casa MAIOR no
+   * espaço da mesa: o tamanho da partida e o tablet deitado ou em pé mudam a
+   * melhor forma (15 casas deitado: 6 por linha; 30 em pé: 6 por linha). */
+  function geometriaDaTrilha(casas, colunas) {
+    var cols = colunas || 8, linhas = Math.ceil((casas + 1) / cols);
+    var alt = 70 + linhas * 170;
+    return { cols: cols, linhas: linhas, larg: 160 + (cols - 1) * 106, alt: alt, x0: 80, dx: 106, y0: alt - 70, dy: 170 };
+  }
+  function colunasDaTrilha(casas) {
+    var W = window.innerWidth || 1280, H = window.innerHeight || 800, deitado = W >= H;
+    var largura = deitado ? W - 392 : W - 12, altura = deitado ? H - 74 : H - 64 - 300;
+    var melhor = 8, escala = 0;
+    for (var c = 4; c <= 8; c++) {
+      var g = geometriaDaTrilha(casas, c), s = Math.min(largura / g.larg, altura / g.alt);
+      if (s > escala + 0.001) { escala = s; melhor = c; }
+    }
+    return melhor;
+  }
+  function geometriaDaPartida() { return geometriaDaTrilha(jogoTrilha.partida.estado.casas, jogoTrilha.colunas); }
+  function pontoDaCasa(i, g) {
+    var linha = Math.floor(i / g.cols), col = i % g.cols;
+    if (linha % 2 === 1) col = g.cols - 1 - col;
+    return { x: g.x0 + col * g.dx, y: g.y0 - linha * g.dy + Math.round(12 * Math.sin(col * 0.9 + linha)) };
+  }
+  function tabuleiroDaTrilha(e) {
+    var g = geometriaDaPartida(), i, p, s = '', L = g.larg;
+    var estrelas = e.estrelas || [];
+    // cenário: morros, nuvens e árvores, formas simples
+    s += '<path d="M0 ' + g.alt + ' L0 ' + (g.alt - 190) + ' C' + (L * 0.17) + ' ' + (g.alt - 250) + ' ' + (L * 0.33) + ' ' + (g.alt - 150) + ' ' + (L * 0.5) + ' ' + (g.alt - 190) +
+      ' C' + (L * 0.69) + ' ' + (g.alt - 240) + ' ' + (L * 0.84) + ' ' + (g.alt - 160) + ' ' + L + ' ' + (g.alt - 210) + ' L' + L + ' ' + g.alt + ' Z" fill="#DDF2C4"/>';
+    [[L * 0.18, 52, 0.9], [L * 0.72, 48, 1]].forEach(function (n) {
+      s += '<g transform="translate(' + n[0] + ' ' + n[1] + ') scale(' + n[2] + ')" fill="#fff"><ellipse rx="54" ry="20"/><circle cx="-22" cy="-13" r="19"/><circle cx="12" cy="-20" r="25"/></g>';
+    });
+    for (var l = 0; l < g.linhas - 1; l++) {
+      var yv = g.y0 - l * g.dy - 92;
+      [l % 2 ? L * 0.33 : L * 0.5, l % 2 ? L * 0.69 : L * 0.27].forEach(function (x) {
+        x = Math.round(x);
+        s += '<rect x="' + (x - 4) + '" y="' + (yv + 4) + '" width="8" height="16" rx="3" fill="#B98A5A"/><circle cx="' + x + '" cy="' + (yv - 4) + '" r="17" fill="#7FCB8B"/>';
+      });
+    }
+    var d = '';
+    for (i = 0; i <= e.casas; i++) { p = pontoDaCasa(i, g); d += (i ? ' L' : 'M') + p.x + ' ' + p.y; }
+    s += '<path d="' + d + '" fill="none" stroke="#F2DDA9" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>';
+    s += '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 16" stroke-linecap="round" opacity=".9"/>';
+    for (i = 0; i <= e.casas; i++) {
+      p = pontoDaCasa(i, g);
+      if (i === 0 || i === e.casas) {
+        var fim = i === e.casas;
+        s += '<g class="jt-casa" data-casa="' + i + '"><rect x="' + (p.x - 46) + '" y="' + (p.y - 40) + '" width="92" height="80" rx="24" fill="' + (fim ? '#3B2A4A' : '#fff') +
+          '" stroke="' + (fim ? '#FFC533' : '#3B2A4A') + '" stroke-width="5"/>';
+        s += '<text x="' + p.x + '" y="' + (p.y + 7) + '" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="' + (fim ? 16 : 19) +
+          '" fill="' + (fim ? '#FFC533' : '#3B2A4A') + '">' + (fim ? 'CHEGADA' : 'INÍCIO') + '</text></g>';
+        continue;
+      }
+      var estrela = estrelas.indexOf(i) >= 0;
+      s += '<g class="jt-casa' + (estrela ? ' jt-casa-estrela' : '') + '" data-casa="' + i + '">';
+      s += '<rect x="' + (p.x - 35) + '" y="' + (p.y - 29) + '" width="70" height="66" rx="20" fill="rgba(59,42,74,.16)"/>';
+      s += '<rect x="' + (p.x - 35) + '" y="' + (p.y - 35) + '" width="70" height="66" rx="20" fill="' + (estrela ? '#fff' : CORES_DAS_CASAS[i % 5]) +
+        '" stroke="' + (estrela ? '#FFC533' : '#fff') + '" stroke-width="4"/>';
+      if (estrela) s += '<g transform="translate(' + (p.x - 19) + ' ' + (p.y - 21) + ') scale(1.6)" color="#FFB300">' + ICONES_DO_JOGO.estrela + '</g>';
+      else s += '<text x="' + p.x + '" y="' + (p.y + 10) + '" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="28" fill="#fff">' + i + '</text>';
+      s += '</g>';
+    }
+    // os peões: até o J3, um círculo com a inicial, na cor do jogador
+    e.jogadores.forEach(function (j, k) {
+      var cor = corDoJogador(j.id);
+      s += '<g class="jt-peao" id="jt-peao-' + k + '" data-jogador="' + String(j.id).replace(/[^A-Za-z0-9_:-]/g, '') + '">' +
+        '<circle class="jt-peao-halo" r="38" fill="' + cor + '" opacity=".22"/>' +
+        '<path d="M-9 24 L0 40 L9 24 Z" fill="' + cor + '"/><circle r="28" fill="#fff" stroke="' + cor + '" stroke-width="6"/>' +
+        '<text y="10" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="30" fill="' + cor + '">' +
+        inicialDe(j.nome).replace(/[<>&"]/g, '') + '</text></g>';
+    });
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'jt-tabuleiro');
+    svg.setAttribute('viewBox', '0 0 ' + g.larg + ' ' + g.alt);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Tabuleiro da Trilha, ' + e.casas + ' casas');
+    svg.innerHTML = s;
+    return svg;
+  }
+  function lugarDoPeao(casa, deslocamento, g) {
+    var p = pontoDaCasa(casa, g);
+    return 'translate(' + (p.x + deslocamento) + 'px, ' + (p.y - 76) + 'px)';
+  }
+  /* Os peões na casa de cada um; dois na mesma casa ficam lado a lado. O que
+   * está andando (o da animação) não é mexido aqui. */
+  function posicionarPeoes(menos) {
+    if (!jogoTrilha) return;
+    var e = jogoTrilha.partida.estado, g = geometriaDaPartida(), porCasa = {};
+    e.jogadores.forEach(function (j) { (porCasa[e.posicoes[j.id]] = porCasa[e.posicoes[j.id]] || []).push(j.id); });
+    e.jogadores.forEach(function (j, k) {
+      if (menos && menos === j.id) return;
+      var no = $('#jt-peao-' + k);
+      if (!no) return;
+      var grupo = porCasa[e.posicoes[j.id]], n = grupo.length, idx = grupo.indexOf(j.id);
+      no.style.transform = lugarDoPeao(e.posicoes[j.id], n > 1 ? (idx - (n - 1) / 2) * 38 : 0, g);
+      var daVez = !e.fim && e.jogadores[e.vez].id === j.id;
+      no.classList.toggle('jt-da-vez', daVez);
+      // o da vez fica por cima dos outros na mesma casa
+      if (daVez && no.parentNode && no.parentNode.lastChild !== no) no.parentNode.appendChild(no);
+    });
+  }
+  function moverPeaoPara(jogadorId, casa) {
+    var e = jogoTrilha.partida.estado, g = geometriaDaPartida();
+    e.jogadores.forEach(function (j, k) {
+      if (j.id !== jogadorId) return;
+      var no = $('#jt-peao-' + k);
+      if (no) no.style.transform = lugarDoPeao(casa, 0, g);
+    });
+  }
+
+  function desenharJogoTrilha() {
+    var raiz = $('#jogo-trilha');
+    if (!raiz || !jogoTrilha) return;
+    ligarTrilha();
+    var e = jogoTrilha.partida.estado;
+    jogoTrilha.colunas = colunasDaTrilha(e.casas);
+    raiz.innerHTML = '';
+    raiz.classList.toggle('jt-menos-movimento', !!jogoTrilha.partida.menosMovimento);
+    raiz.appendChild(el('div', { class: 'jt-barra' }, [
+      el('button', { type: 'button', class: 'jt-redondo', id: 'jt-sair', 'aria-label': 'Sair', aoClick: pausarTrilha }, [iconeDoJogo('sair')]),
+      el('h2', { class: 'jt-titulo', texto: 'Trilha de Cartas' }),
+      el('span', { class: 'jt-ultima', id: 'jt-ultima-volta', role: 'status', hidden: !Jogos.naUltimaVolta(e) }, [iconeDoJogo('estrela'), 'Última volta']),
+      el('button', { type: 'button', class: 'jt-redondo', id: 'jt-pausar', 'aria-label': 'Pausar', aoClick: pausarTrilha }, [iconeDoJogo('pausa')])
+    ]));
+    raiz.appendChild(el('div', { class: 'jt-jogo' }, [
+      el('div', { class: 'jt-mesa', id: 'jt-mesa' }, [tabuleiroDaTrilha(e)]),
+      el('div', { class: 'jt-lado', id: 'jt-lado' })
+    ]));
+    raiz.appendChild(el('div', { class: 'jt-camada', id: 'jt-camada' }));
+    desenharLadoDaTrilha();
+    posicionarPeoes();
+    desenharCamadaDaTrilha();
+  }
+  function peaoPequeno(j, classe) {
+    var cor = corDoJogador(j.id);
+    return el('span', { class: 'jt-peao-mini ' + (classe || ''), style: 'border-color:' + cor + ';color:' + cor, 'aria-hidden': 'true', texto: inicialDe(j.nome) });
+  }
+  function fraseDaPipa() {
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, ult = jogoTrilha.ultimoRetorno;
+    var vez = e.jogadores[e.vez];
+    if (ret && ret.resultado === 'certo') return 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
+    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda 1 casa.';
+    if (ret && ret.resultado === 'errado') return 'Essa carta volta daqui a 3 rodadas.';
+    var partes = [];
+    if (ult && ult.surpresa) {
+      var quem = jogadorDaTrilha(ult.surpresa.jogadorId).nome;
+      partes.push(ult.surpresa.tipo === 'avanca' ? 'Estrela! Carta surpresa: ' + quem + ' avança mais 1 casa.' : 'Estrela! Carta surpresa: ' + quem + ' pega mais uma carta.');
+    }
+    if (ult && ult.ultimaVoltaAgora) partes.push('Última volta! ' + jogadorDaTrilha(e.ultimaVolta.jogadorId).nome + ' entrou nas 5 últimas casas.');
+    if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
+    else partes.push(partes.length ? 'Agora é a vez de ' + vez.nome + '.' : 'Sua vez, ' + vez.nome + '! Toque em Pegar carta.');
+    return partes.join(' ');
+  }
+  function desenharLadoDaTrilha() {
+    var lado = $('#jt-lado');
+    if (!lado || !jogoTrilha) return;
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, anim = jogoTrilha.anim;
+    lado.innerHTML = '';
+    var vez = e.jogadores[e.vez];
+    var festa = anim && ret && ret.resultado === 'certo';
+    if (festa) {
+      var jr = jogadorDaTrilha(ret.jogadorId);
+      lado.appendChild(el('div', { class: 'jt-cartao jt-festa', id: 'jt-festa', role: 'status' }, [
+        peaoPequeno(jr, 'jt-peao-grande'),
+        el('div', { class: 'jt-festa-tit', texto: 'Mandou bem, ' + jr.nome + '!' }),
+        el('span', { class: 'jt-mais' }, [iconeDoJogo('estrela'), '+ ' + plural(ret.andou, 'casa', 'casas')])
+      ]));
+    } else {
+      lado.appendChild(el('div', { class: 'jt-cartao jt-vez', id: 'jt-vez' }, [
+        peaoPequeno(vez, 'jt-peao-grande'),
+        el('div', { class: 'jt-vez-texto' }, [el('small', { texto: 'Agora é a vez de' }), el('div', { class: 'jt-vez-nome', id: 'jt-vez-nome', texto: vez.nome })])
+      ]));
+    }
+    var restam = e.monte.length + e.voltam.length;
+    var podePegar = !e.aberta && !anim && !ret && !e.fim;
+    lado.appendChild(el('div', { class: 'jt-cartao jt-monte' }, [
+      el('div', { class: 'jt-pilha', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i', { texto: '?' })]),
+      el('div', { class: 'jt-monte-acao' }, [
+        el('button', { type: 'button', class: 'jt-principal', id: 'jt-pegar', disabled: !podePegar, aoClick: pegarCarta }, [iconeDoJogo('cartas'), 'Pegar carta']),
+        el('span', { class: 'jt-monte-conta', id: 'jt-monte-conta', texto: plural(restam, 'carta no monte', 'cartas no monte') })
+      ])
+    ]));
+    var placar = el('div', { class: 'jt-cartao jt-placar', id: 'jt-placar' });
+    e.jogadores.forEach(function (j) {
+      var ultimo = null;
+      e.registros.forEach(function (r) { if (r.jogadorId === j.id) ultimo = r; });
+      var assunto = ultimo && jogoTrilha.porId[ultimo.cartaId] ? jogoTrilha.porId[ultimo.cartaId].assunto : '';
+      var pos = e.posicoes[j.id];
+      placar.appendChild(el('div', { class: 'jt-jog', 'data-jogador': j.id }, [
+        peaoPequeno(j),
+        el('div', { class: 'jt-jog-texto' }, [
+          el('div', { class: 'jt-jog-nome', texto: j.nome }),
+          el('div', { class: 'jt-jog-onde', texto: 'Casa ' + pos + ' de ' + e.casas + (assunto ? ' · ' + assunto : '') }),
+          el('div', { class: 'jt-trilho', 'aria-hidden': 'true' }, [el('b', { style: 'width:' + Math.round(pos / e.casas * 100) + '%;background:' + corDoJogador(j.id) })])
+        ])
+      ]));
+    });
+    lado.appendChild(placar);
+    lado.appendChild(el('div', { class: 'jt-fala' }, [pipaDoJogo(festa), el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: fraseDaPipa() })]));
+    var ultima = $('#jt-ultima-volta');
+    if (ultima) ultima.hidden = !Jogos.naUltimaVolta(e);
+    posicionarPeoes(anim ? anim.jogadorId : null);
+  }
+
+  // a carta por cima
+  function respostaVazia(c) {
+    if (!c) return null;
+    if (c.tipo === 'numero') {
+      var fracao = /\//.test(String(c.resposta));
+      return { caixas: fracao ? ['', ''] : [''], ativa: 0, fracao: fracao };
+    }
+    if (c.tipo === 'pares') return { lig: {}, sel: null };
+    if (c.tipo === 'aberta') return { mostrou: false };
+    return {};
+  }
+  function pegarCarta() {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
+    var e = jogoTrilha.partida.estado;
+    if (e.aberta || e.fim) return;
+    var depois;
+    try { depois = Jogos.jogar(e, { tipo: 'virar' }); } catch (x) { return; }
+    jogoTrilha.partida.estado = depois;
+    jogoTrilha.partida.dica = false;
+    jogoTrilha.ultimoRetorno = null;
+    guardarPartida(jogoTrilha.partida);
+    if (depois.fim) { irParaOFim(); return; }
+    jogoTrilha.resposta = respostaVazia(jogoTrilha.porId[depois.aberta.cartaId]);
+    desenharLadoDaTrilha();
+    desenharCamadaDaTrilha();
+  }
+  function desenharCamadaDaTrilha() {
+    var camada = $('#jt-camada');
+    if (!camada || !jogoTrilha) return;
+    camada.innerHTML = '';
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno;
+    /* A entrada (220 ms) é só de quem abre agora: redesenhar a mesma carta (uma
+     * tecla, a dica, o erro) não a repete. */
+    var chave = jogoTrilha.pausa ? 'pausa' : ((ret && ret.resultado === 'errado') || (!ret && e.aberta)) ? 'carta:' + (ret ? ret.cartaId : e.aberta.cartaId) : null;
+    var jaEstava = chave !== null && chave === jogoTrilha.camada;
+    jogoTrilha.camada = chave;
+    if (!chave) return;
+    var miolo = chave === 'pausa' ? pausaDaTrilha() : cartaDaTrilha();
+    if (jaEstava) miolo.classList.add('jt-ja-aberta');
+    camada.appendChild(el('div', { class: 'jt-veu' }));
+    camada.appendChild(miolo);
+  }
+  function cartaDaTrilha() {
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno;
+    var cartaId = ret ? ret.cartaId : e.aberta.cartaId;
+    var c = jogoTrilha.porId[cartaId], it = jogoTrilha.partida.itens[cartaId] || {};
+    var jog = jogadorDaTrilha(ret ? ret.jogadorId : e.aberta.jogadorId);
+    var bb = jogoTrilha.baralho.baralho;
+    var vale = Math.max(0, (c.premio || 2) - (jogoTrilha.partida.dica ? 1 : 0));
+    var caixa = el('div', { class: 'jt-carta jt-tipo-' + c.tipo + (ret ? ' jt-com-retorno' : ''), id: 'jt-carta', 'data-carta': c.id, role: 'dialog', 'aria-label': 'Carta: ' + c.comando });
+    caixa.appendChild(el('div', { class: 'jt-carta-topo' }, [
+      bb.materia ? el('span', { class: 'jt-tag jt-tag-mat', texto: bb.materia }) : null,
+      c.assunto ? el('span', { class: 'jt-tag', texto: c.assunto }) : null,
+      bb.ano ? el('span', { class: 'jt-tag', texto: bb.ano }) : null,
+      el('span', { class: 'jt-premio', id: 'jt-premio' }, [iconeDoJogo('estrela'), 'Vale ' + plural(vale, 'casa', 'casas')])
+    ]));
+    caixa.appendChild(el('h3', { class: 'jt-comando', texto: c.comando }));
+    if (c.enunciado) caixa.appendChild(el('p', { class: 'jt-enunciado' }, textoComFracoes(c.enunciado)));
+    var fig = figuraDaCarta(c.figura);
+    if (fig) { fig.setAttribute('class', 'jg-figura jt-figura'); caixa.appendChild(fig); }
+    if (ret) { caixa.appendChild(retornoDaCarta(c, it, ret, jog)); return caixa; }
+    caixa.appendChild(respostaNaCarta(c, it));
+    var apoios = el('div', { class: 'jt-apoios' });
+    if (c.dica) {
+      if (jogoTrilha.partida.dica) apoios.appendChild(el('p', { class: 'jt-dica', id: 'jt-dica-texto' }, [iconeDoJogo('lampada')].concat(textoComFracoes(c.dica))));
+      else {
+        apoios.appendChild(el('button', { type: 'button', class: 'jt-leve', id: 'jt-quero-dica', aoClick: function () {
+          jogoTrilha.partida.dica = true; guardarPartida(jogoTrilha.partida); desenharCamadaDaTrilha();
+        } }, [iconeDoJogo('lampada'), 'Quero uma dica']));
+        apoios.appendChild(el('span', { class: 'jt-dica-custo', texto: 'a dica vale 1 casa a menos' }));
+      }
+    }
+    apoios.appendChild(el('span', { class: 'jt-de-quem' }, ['Carta de ' + jog.nome, peaoPequeno(jog)]));
+    caixa.appendChild(apoios);
+    return caixa;
+  }
+  var LETRAS = ['A', 'B', 'C', 'D'];
+  function respostaNaCarta(c, it) {
+    var r = jogoTrilha.resposta || (jogoTrilha.resposta = respostaVazia(c));
+    if (c.tipo === 'alternativas') {
+      var ordem = Array.isArray(it.ordem) ? it.ordem : (c.alternativas || []).map(function (_, i) { return i; });
+      var grade = el('div', { class: 'jt-alts' });
+      ordem.forEach(function (orig, pos) {
+        grade.appendChild(el('button', { type: 'button', class: 'jt-alt', 'data-posicao': pos, 'data-original': orig, aoClick: function () {
+          var original = Jogos.indiceOriginal({ ordem: ordem }, pos);
+          var cr = Jogos.corrigir(c, original);
+          responderCarta(cr.resultado, String(c.alternativas[original]), { marcou: original });
+        } }, [el('span', { class: 'jt-letra', texto: LETRAS[pos] }), el('span', { class: 'jt-val' }, textoComFracoes(c.alternativas[orig]))]));
+      });
+      return el('div', {}, [grade, el('p', { class: 'jt-nota' }, [el('b', { texto: 'Toque na resposta.' }), ' O app confere na hora.'])]);
+    }
+    if (c.tipo === 'vf') {
+      var resp = function (v) { var cr = Jogos.corrigir(c, v); responderCarta(cr.resultado, v ? 'verdadeiro' : 'falso', { marcou: v }); };
+      return el('div', { class: 'jt-vf' }, [
+        el('button', { type: 'button', class: 'jt-alt jt-vf-v', id: 'jt-verdadeiro', aoClick: function () { resp(true); } }, [iconeDoJogo('certo'), 'Verdadeiro']),
+        el('button', { type: 'button', class: 'jt-alt jt-vf-f', id: 'jt-falso', aoClick: function () { resp(false); } }, [iconeDoJogo('nao'), 'Falso'])
+      ]);
+    }
+    if (c.tipo === 'numero') return tecladoDaCarta(c, r);
+    if (c.tipo === 'pares') return paresDaCarta(c, it, r);
+    if (c.tipo === 'aberta') {
+      if (!r.mostrou) {
+        return el('div', { class: 'jt-aberta' }, [
+          el('p', { class: 'jt-nota', texto: 'A criança responde em voz alta ou no papel. Depois, mostre a resposta.' }),
+          el('button', { type: 'button', class: 'jt-principal jt-curto', id: 'jt-mostrar-resposta', aoClick: function () { r.mostrou = true; desenharCamadaDaTrilha(); } },
+            [iconeDoJogo('certo'), 'Mostrar a resposta'])
+        ]);
+      }
+      return el('div', { class: 'jt-aberta' }, [
+        el('div', { class: 'jt-esperada' }, [el('b', { texto: 'Resposta esperada: ' })].concat(textoComFracoes(c.resposta_esperada))),
+        el('p', { class: 'jt-nota', texto: 'Quem marca é você:' }),
+        el('div', { class: 'jt-juiz' }, [
+          el('button', { type: 'button', class: 'jt-b-sim', id: 'jt-acertou', aoClick: function () { responderCarta('certo', null, {}); } }, [iconeDoJogo('certo'), 'Acertou']),
+          el('button', { type: 'button', class: 'jt-b-quase', id: 'jt-em-parte', aoClick: function () { responderCarta('em_parte', null, {}); } }, ['Em parte']),
+          el('button', { type: 'button', class: 'jt-b-nao', id: 'jt-ainda-nao', aoClick: function () { responderCarta('errado', null, {}); } }, ['Ainda não'])
+        ])
+      ]);
+    }
+    return el('p', { texto: 'Carta de um tipo que esta versão não conhece.' });
+  }
+  /* O número: o teclado na tela. A fração tem duas caixas: toque numa caixa e
+   * digite. A vírgula e o sinal de menos só aparecem quando a resposta usa. */
+  function tecladoDaCarta(c, r) {
+    var certo = String(c.resposta);
+    var comVirgula = /[.,]/.test(certo) || (Array.isArray(c.aceita) && c.aceita.some(function (a) { return /[.,]/.test(String(a)); }));
+    var comMenos = /^-/.test(certo);
+    var caixa = function (i) {
+      return el('button', { type: 'button', class: 'jt-caixa' + (r.ativa === i ? ' ativa' : ''), id: 'jt-caixa-' + i, 'aria-label': r.fracao ? (i ? 'Denominador' : 'Numerador') : 'Resposta',
+        'aria-pressed': r.ativa === i ? 'true' : 'false', texto: r.caixas[i] || '', aoClick: function () { r.ativa = i; desenharCamadaDaTrilha(); } });
+    };
+    var resposta = r.fracao ? el('span', { class: 'jt-resp-fr' }, [caixa(0), el('span', { class: 'jt-barra-fr', 'aria-hidden': 'true' }), caixa(1)]) : caixa(0);
+    var digitar = function (t) {
+      var v = r.caixas[r.ativa] || '';
+      if (t === 'apagar') v = v.slice(0, -1);
+      else if (t === '-') v = v.charAt(0) === '-' ? v.slice(1) : '-' + v;
+      else if (t === ',') { if (v.indexOf(',') < 0) v = (v === '' || v === '-' ? v + '0' : v) + ','; }
+      else if (v.replace(/[-,]/g, '').length < 7) v += t;
+      r.caixas[r.ativa] = v;
+      desenharCamadaDaTrilha();
+    };
+    var teclas = el('div', { class: 'jt-teclas' });
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (t) {
+      teclas.appendChild(el('button', { type: 'button', class: 'jt-tecla', 'data-tecla': t, texto: t, aoClick: function () { digitar(t); } }));
+    });
+    teclas.appendChild(el('button', { type: 'button', class: 'jt-tecla jt-fraca', 'data-tecla': 'apagar', 'aria-label': 'Apagar', aoClick: function () { digitar('apagar'); } }, [iconeDoJogo('apagar')]));
+    teclas.appendChild(el('button', { type: 'button', class: 'jt-tecla' + (comVirgula || comMenos ? '' : ' jt-larga'), 'data-tecla': '0', texto: '0', aoClick: function () { digitar('0'); } }));
+    if (comVirgula) teclas.appendChild(el('button', { type: 'button', class: 'jt-tecla jt-fraca', 'data-tecla': ',', 'aria-label': 'Vírgula', texto: ',', aoClick: function () { digitar(','); } }));
+    else if (comMenos) teclas.appendChild(el('button', { type: 'button', class: 'jt-tecla jt-fraca', 'data-tecla': '-', 'aria-label': 'Menos', texto: '−', aoClick: function () { digitar('-'); } }));
+    var completo = r.caixas.every(function (v) { return /\d/.test(v || ''); });
+    var conferir = el('button', { type: 'button', class: 'jt-principal jt-conferir', id: 'jt-conferir', disabled: !completo, aoClick: function () {
+      var texto = r.fracao ? r.caixas[0] + '/' + r.caixas[1] : r.caixas[0];
+      var cr = Jogos.corrigir(c, texto);
+      responderCarta(cr.resultado, texto, { digitou: texto });
+    } }, [iconeDoJogo('certo'), 'Conferir']);
+    return el('div', { class: 'jt-tec' }, [
+      el('div', { class: 'jt-tec-esq' }, [
+        el('div', { class: 'jt-resposta-linha' }, [el('span', { class: 'jt-igual', 'aria-hidden': 'true', texto: '=' }), resposta, c.unidade ? el('span', { class: 'jt-unidade', texto: c.unidade }) : null]),
+        el('p', { class: 'jt-equiv' }, [iconeDoJogo('certo'), r.fracao ? 'Toque numa caixa e digite o número. Depois, toque em Conferir.' : 'Digite o número. Depois, toque em Conferir.'])
+      ]),
+      el('div', { class: 'jt-tec-dir' }, [teclas, conferir])
+    ]);
+  }
+  /* Os pares: ligar por toque, um de cada lado. Tocar num ligado desfaz. */
+  function paresDaCarta(c, it, r) {
+    var frentes = (c.pares || []).map(function (p) { return p[0]; });
+    var versos = Array.isArray(it.versos) ? it.versos : (c.pares || []).map(function (p) { return p[1]; });
+    var numDoVerso = {};
+    Object.keys(r.lig).forEach(function (f) { numDoVerso[r.lig[f]] = Number(f); });
+    var CORES_DOS_PARES = ['#FF7A59', '#2DBE8F', '#4DA8FF', '#8B6CF0', '#FFB300', '#E05A9C'];
+    var tocar = function (lado, i) {
+      if (lado === 'f') {
+        if (r.lig[i] !== undefined) { delete r.lig[i]; r.sel = null; }
+        else if (r.sel && r.sel.lado === 'v') { ligar(i, r.sel.i); }
+        else r.sel = { lado: 'f', i: i };
+      } else {
+        if (numDoVerso[i] !== undefined) { delete r.lig[numDoVerso[i]]; r.sel = null; }
+        else if (r.sel && r.sel.lado === 'f') { ligar(r.sel.i, i); }
+        else r.sel = { lado: 'v', i: i };
+      }
+      desenharCamadaDaTrilha();
+    };
+    var ligar = function (f, v) { r.lig[f] = v; r.sel = null; };
+    var botao = function (lado, i, texto) {
+      var ligado = lado === 'f' ? r.lig[i] !== undefined : numDoVerso[i] !== undefined;
+      var n = lado === 'f' ? i : numDoVerso[i];
+      var sel = r.sel && r.sel.lado === lado && r.sel.i === i;
+      return el('button', { type: 'button', class: 'jt-par' + (ligado ? ' ligado' : '') + (sel ? ' escolhido' : ''), 'data-lado': lado, 'data-i': i, 'data-texto': String(texto),
+        'aria-pressed': ligado || sel ? 'true' : 'false', style: ligado ? 'border-color:' + CORES_DOS_PARES[n % 6] : null, aoClick: function () { tocar(lado, i); } },
+        [ligado ? el('span', { class: 'jt-par-n', style: 'background:' + CORES_DOS_PARES[n % 6], texto: String(n + 1) }) : null, el('span', { class: 'jt-par-texto' }, textoComFracoes(texto))]);
+    };
+    var colF = el('div', { class: 'jt-par-col' }), colV = el('div', { class: 'jt-par-col' });
+    frentes.forEach(function (t, i) { colF.appendChild(botao('f', i, t)); });
+    versos.forEach(function (t, i) { colV.appendChild(botao('v', i, t)); });
+    var completo = Object.keys(r.lig).length === frentes.length;
+    return el('div', { class: 'jt-pares' }, [
+      el('p', { class: 'jt-nota', texto: 'Toque num de cada lado para ligar. Tocar num ligado desfaz.' }),
+      el('div', { class: 'jt-par-grade' }, [colF, colV]),
+      el('button', { type: 'button', class: 'jt-principal jt-conferir jt-curto', id: 'jt-conferir', disabled: !completo, aoClick: function () {
+        var lista = frentes.map(function (f, i) { return [f, versos[r.lig[i]]]; });
+        var cr = Jogos.corrigir(c, lista);
+        var erradas = lista.filter(function (p) { return !(c.pares || []).some(function (q) { return String(q[0]) === String(p[0]) && String(q[1]) === String(p[1]); }); });
+        responderCarta(cr.resultado, erradas.map(function (p) { return p[0] + ' com ' + p[1]; }).join('; ') || 'tudo certo', { ligou: lista });
+      } }, [iconeDoJogo('certo'), 'Conferir'])
+    ]);
+  }
+  function respostaCertaEmTexto(c) {
+    if (c.tipo === 'alternativas') return String((c.alternativas || [])[c.certa]);
+    if (c.tipo === 'numero') return String(c.resposta) + (c.unidade ? ' ' + c.unidade : '');
+    if (c.tipo === 'vf') return c.resposta ? 'verdadeiro' : 'falso';
+    if (c.tipo === 'aberta') return String(c.resposta_esperada || '');
+    return '';
+  }
+  /* A carta respondida errado: a resposta certa, a explicação, e a carta volta. */
+  function retornoDaCarta(c, it, ret, jog) {
+    var miolo = el('div', { class: 'jt-retorno' });
+    if (c.tipo === 'alternativas') {
+      var ordem = Array.isArray(it.ordem) ? it.ordem : (c.alternativas || []).map(function (_, i) { return i; });
+      var grade = el('div', { class: 'jt-alts' });
+      ordem.forEach(function (orig, pos) {
+        var certa = orig === c.certa, marcou = ret.detalhe && ret.detalhe.marcou === orig;
+        grade.appendChild(el('div', { class: 'jt-alt' + (certa ? ' certa' : marcou ? ' marcada' : ' apagada'), 'data-original': orig }, [
+          el('span', { class: 'jt-letra', texto: LETRAS[pos] }), el('span', { class: 'jt-val' }, textoComFracoes(c.alternativas[orig])),
+          certa ? el('span', { class: 'jt-selo-ok' }, [iconeDoJogo('certo', 'a certa')]) : marcou ? el('span', { class: 'jt-selo-eu', texto: 'você marcou' }) : null
+        ]));
+      });
+      miolo.appendChild(grade);
+    } else if (c.tipo === 'numero' && ret.resposta) {
+      miolo.appendChild(el('p', { class: 'jt-digitou' }, [el('span', { texto: 'Você digitou ' })].concat(textoComFracoes(ret.resposta))));
+    } else if (c.tipo === 'vf' && ret.resposta) {
+      miolo.appendChild(el('p', { class: 'jt-digitou', texto: 'Você marcou ' + ret.resposta + '.' }));
+    } else if (c.tipo === 'pares') {
+      var lista = el('ul', { class: 'jt-pares-certos' });
+      (c.pares || []).forEach(function (p) { lista.appendChild(el('li', {}, textoComFracoes(p[0]).concat([' com '], textoComFracoes(p[1])))); });
+      miolo.appendChild(lista);
+    }
+    var certoTexto = respostaCertaEmTexto(c);
+    miolo.appendChild(el('div', { class: 'jt-explica', id: 'jt-explica' }, [
+      pipaDoJogo(false),
+      el('div', { class: 'jt-explica-texto' }, [
+        el('div', { class: 'jt-explica-tit' }, ['Não foi dessa vez, ' + jog.nome + '.'].concat(certoTexto && c.tipo !== 'aberta' ? [' A resposta é '].concat(textoComFracoes(certoTexto), ['.']) : [])),
+        c.tipo === 'aberta' ? el('p', {}, [el('b', { texto: 'Resposta esperada: ' })].concat(textoComFracoes(certoTexto))) : null,
+        el('p', { class: 'jt-explicacao' }, textoComFracoes(c.explicacao)),
+        el('p', { class: 'jt-volta' }, [iconeDoJogo('volta'), 'Esta carta volta daqui a 3 rodadas. Você não perde casa.'])
+      ]),
+      el('button', { type: 'button', class: 'jt-principal jt-curto', id: 'jt-continuar', texto: 'Continuar', aoClick: continuarDepoisDoErro })
+    ]));
+    return miolo;
+  }
+
+  function responderCarta(resultado, respostaTexto, detalhe) {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
+    var antes = jogoTrilha.partida.estado;
+    if (!antes.aberta) return;
+    var depois;
+    try {
+      depois = Jogos.jogar(antes, { tipo: 'responder', resultado: resultado, dica: !!jogoTrilha.partida.dica,
+        resposta: respostaTexto === null || respostaTexto === undefined ? undefined : respostaTexto, em: new Date().toISOString() });
+    } catch (x) { return; }
+    var jogId = antes.aberta.jogadorId;
+    var reg = depois.registros[depois.registros.length - 1];
+    jogoTrilha.partida.estado = depois;
+    jogoTrilha.partida.dica = false;
+    guardarPartida(jogoTrilha.partida);
+    jogoTrilha.resposta = null;
+    jogoTrilha.retorno = { cartaId: antes.aberta.cartaId, jogadorId: jogId, resultado: resultado, resposta: respostaTexto, detalhe: detalhe || {},
+      andou: reg.andou, surpresa: depois.surpresa, ultimaVoltaAgora: !antes.ultimaVolta && !!depois.ultimaVolta };
+    if (resultado === 'errado') { desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
+    andarPeao(jogId, antes.posicoes[jogId], depois.posicoes[jogId], resultado === 'certo');
+  }
+  function continuarDepoisDoErro() {
+    if (!jogoTrilha || !jogoTrilha.retorno) return;
+    jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
+    jogoTrilha.retorno = null;
+    desenharCamadaDaTrilha();
+    desenharLadoDaTrilha();
+    if (jogoTrilha.partida.estado.fim) irParaOFim();
+  }
+  /* O peão anda casa a casa (190 ms cada); no acerto inteiro, a comemoração
+   * (até 1,2 s, com confete). Um toque pula tudo. */
+  function andarPeao(jogId, de, ate, festejar) {
+    var reduzir = menosMovimento();
+    var anim = { timers: [], jogadorId: reduzir ? null : jogId, fim: null };
+    jogoTrilha.anim = anim;
+    desenharCamadaDaTrilha();
+    desenharLadoDaTrilha();
+    if (festejar && !reduzir) soltarConfete();
+    var passos = [];
+    for (var p = de + 1; p <= ate; p++) passos.push(p);
+    anim.fim = function () {
+      if (!jogoTrilha || jogoTrilha.anim !== anim) return;
+      anim.timers.forEach(clearTimeout);
+      jogoTrilha.anim = null;
+      tirarConfete();
+      jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
+      jogoTrilha.retorno = null;
+      desenharLadoDaTrilha();
+      if (jogoTrilha.partida.estado.fim) irParaOFim();
+    };
+    if (!reduzir) passos.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); }, i * PASSO_DO_PEAO_MS)); });
+    var dura = Math.max(festejar ? COMEMORACAO_MS : 0, passos.length * PASSO_DO_PEAO_MS + 80);
+    anim.timers.push(setTimeout(anim.fim, dura));
+  }
+  function soltarConfete() {
+    var raiz = $('#jogo-trilha');
+    if (!raiz) return;
+    tirarConfete();
+    var caixa = el('div', { class: 'jt-confete', id: 'jt-confete', 'aria-hidden': 'true' });
+    for (var i = 0; i < 26; i++) {   // até 30 pedaços, removidos ao fim
+      var x = 8 + ((i * 37) % 84), atraso = (i % 6) * 40;
+      caixa.appendChild(el('i', { class: 'jt-confete-' + (i % 3), style: 'left:' + x + '%;background:' + CORES_DAS_CASAS[i % 5] +
+        ';animation-delay:' + atraso + 'ms' }));
+    }
+    raiz.appendChild(caixa);
+  }
+  function tirarConfete() { var c = $('#jt-confete'); if (c) c.remove(); }
+
+  // a pausa: Voltar ao jogo, Continuar depois, Encerrar, e a chave Menos movimento
+  function pausarTrilha() {
+    if (!jogoTrilha) return;
+    if (jogoTrilha.anim) jogoTrilha.anim.fim();
+    if (!jogoTrilha) return;
+    jogoTrilha.pausa = true;
+    desenharCamadaDaTrilha();
+  }
+  function pausaDaTrilha() {
+    var menos = !!jogoTrilha.partida.menosMovimento;
+    return el('div', { class: 'jt-pausa', id: 'jt-pausa', role: 'dialog', 'aria-label': 'Pausado' }, [
+      el('h3', { class: 'jt-pausa-tit', texto: 'Pausado' }),
+      el('p', { class: 'jt-pausa-texto', texto: 'A partida fica guardada neste tablet. Dá para continuar depois, nesta mesma aula.' }),
+      el('button', { type: 'button', class: 'jt-principal', id: 'jt-voltar-ao-jogo', texto: 'Voltar ao jogo', aoClick: function () { jogoTrilha.pausa = false; desenharCamadaDaTrilha(); } }),
+      el('button', { type: 'button', class: 'jt-leve', id: 'jt-continuar-depois', texto: 'Continuar depois', aoClick: function () {
+        fecharModal('modal-jogo-trilha', function () { avisar('A partida ficou guardada neste tablet. Para seguir, toque em Continuar, no Jogar da aula.'); });
+      } }),
+      el('button', { type: 'button', class: 'jt-leve', id: 'jt-encerrar', texto: 'Encerrar e ver o resultado', aoClick: function () {
+        try { jogoTrilha.partida.estado = Jogos.jogar(jogoTrilha.partida.estado, { tipo: 'encerrar' }); } catch (x) { /* já acabou */ }
+        guardarPartida(jogoTrilha.partida);
+        irParaOFim();
+      } }),
+      el('button', { type: 'button', class: 'jt-leve jt-chave', id: 'jt-menos-movimento', 'aria-pressed': menos ? 'true' : 'false',
+        texto: 'Menos movimento: ' + (menos ? 'ligado' : 'desligado'), aoClick: function () {
+          jogoTrilha.partida.menosMovimento = !menos; guardarPartida(jogoTrilha.partida);
+          $('#jogo-trilha').classList.toggle('jt-menos-movimento', !menos);
+          desenharCamadaDaTrilha();
+        } })
+    ]);
+  }
+  function irParaOFim() {
+    if (!jogoTrilha) return;
+    var p = jogoTrilha.partida;
+    guardarPartida(p);
+    jogoTrilha = null;
+    tirarConfete();
+    fecharModal('modal-jogo-trilha', function () { abrirFimDoJogo(p); });
+  }
+
+  // ---------- 4. o fim ----------
+  function abrirFimDoJogo(partida) {
+    if (!partida) { atualizarBlocoJogar(); return; }
+    var item = baralhoDeJogoPorId(partida.baralhoId);
+    if (!item) { encerrarPartidaSemBaralho(partida); return; }
+    jogoFim = { partida: partida, baralho: item.dado, texto: typeof partida.texto === 'string' ? partida.texto : null, gravando: false };
+    desenharFimDoJogo();
+    abrirModal('modal-jogo-fim');
+    setTimeout(atualizarBlocoJogar, 0);
+  }
+  function resumoDoFim(f) {
+    var p = f.partida, aluno = jogadorDoEstado(p.estado, p.alunoId);
+    return Jogos.resumoDaPartida(p.estado.registros, f.baralho, { jogo: 'Trilha', nome: aluno.nome, jogadorId: p.alunoId, artigo: '' });
+  }
+  function jogadorDoEstado(e, id) { return e.jogadores.filter(function (j) { return j.id === id; })[0] || { id: id, nome: '?' }; }
+  function minutosDaPartida(e) {
+    var ini = Date.parse(e.inicio || ''), fim = NaN;
+    e.registros.forEach(function (r) { var t = Date.parse(r.em || ''); if (!isNaN(t)) fim = t; });
+    if (isNaN(ini) || isNaN(fim)) return null;
+    return Math.max(1, Math.round((fim - ini) / 60000));
+  }
+  var VERBO_DA_RESPOSTA = { alternativas: 'marcou', numero: 'digitou', vf: 'marcou', pares: 'ligou', aberta: '' };
+  function desenharFimDoJogo() {
+    var f = jogoFim, corpo = $('#corpo-modal-jogo-fim'), rodape = $('#rodape-modal-jogo-fim'), quem = $('#jogo-fim-quem');
+    if (!f || !corpo) return;
+    var p = f.partida, e = p.estado, aluno = jogadorDoEstado(e, p.alunoId);
+    var res = resumoDoFim(f);
+    var porId = {};
+    (f.baralho.cartas || []).forEach(function (c) { porId[c.id] = c; });
+    var titulo;
+    var motivo = e.fim ? e.fim.motivo : 'encerrada';
+    if (motivo === 'chegada') titulo = e.fim.vencedor === p.alunoId ? aluno.nome + ' chegou ao fim da Trilha' : jogadorDoEstado(e, e.fim.vencedor).nome + ' chegou primeiro ao fim da Trilha';
+    else if (motivo === 'monte') titulo = 'As cartas acabaram';
+    else titulo = 'Partida encerrada';
+    var min = minutosDaPartida(e);
+    quem.innerHTML = '';
+    quem.appendChild(el('span', { class: 'jt-peao-mini jf-peao', style: 'border-color:' + CORES_DOS_PAPEIS.aluno + ';color:' + CORES_DOS_PAPEIS.aluno, 'aria-hidden': 'true', texto: inicialDe(aluno.nome) }));
+    quem.appendChild(el('div', { class: 'jf-quem-texto' }, [el('h3', { id: 'titulo-modal-jogo-fim', texto: titulo }),
+      el('span', { class: 'jf-sub', texto: [f.baralho.baralho.titulo, min ? min + ' min' : '', plural(res.total, 'carta', 'cartas')].filter(Boolean).join(' · ') })]));
+    corpo.innerHTML = '';
+    rodape.innerHTML = '';
+    var esq = el('div', { class: 'jf-col' });
+    esq.appendChild(el('div', { class: 'jf-num' }, [el('b', { id: 'jogo-fim-certas', texto: String(res.certas) }), el('span', { texto: 'de ' + res.total + (res.total === 1 ? ' certa' : ' certas') })]));
+    if (res.emParte) esq.appendChild(el('p', { class: 'jf-apoio', texto: 'e ' + plural(res.emParte, 'em parte', 'em parte') + '.' }));
+    res.porAssunto.forEach(function (s) {
+      var tudo = s.total && s.certas === s.total;
+      esq.appendChild(el('div', { class: 'jf-linha' }, [el('span', { class: 'jf-marca' + (tudo ? ' ok' : ' quase') }, [icone(tudo ? 'check' : 'repeat', tudo ? 'acertou todas' : 'ainda erra')]),
+        el('span', { class: 'jf-assunto', texto: s.assunto }), el('b', { texto: s.certas + ' de ' + s.total })]));
+    });
+    if (res.erradas.length) {
+      esq.appendChild(el('h4', { class: 'jf-titulo', texto: 'Onde errou' }));
+      var ul = el('ul', { class: 'jf-erros', id: 'jogo-fim-erros' });
+      res.erradas.forEach(function (x) {
+        var c = porId[x.cartaId] || {};
+        var verbo = VERBO_DA_RESPOSTA[c.tipo] || 'respondeu';
+        ul.appendChild(el('li', { class: 'jf-erro', 'data-carta': x.cartaId }, [el('span', { class: 'jf-erro-perg' }, textoComFracoes(x.enunciado || x.comando)),
+          x.resposta !== null && x.resposta !== undefined && verbo ? el('span', { class: 'jf-erro-resp' }, [verbo + ' '].concat(textoComFracoes(String(x.resposta)))) :
+            el('span', { class: 'jf-erro-resp', texto: c.tipo === 'aberta' ? 'você marcou Ainda não' : '' })]));
+      });
+      esq.appendChild(ul);
+    }
+    if (res.dicas) esq.appendChild(el('p', { class: 'jf-apoio', texto: 'Usou a dica ' + (res.dicas === 1 ? '1 vez.' : res.dicas + ' vezes.') }));
+    if (e.jogadores.length > 1) {
+      esq.appendChild(el('p', { class: 'jf-apoio', id: 'jogo-fim-placar', texto: 'Placar: ' + e.jogadores.map(function (j) { return j.nome + ' na casa ' + e.posicoes[j.id]; }).join(', ') + '.' }));
+    }
+    var dir = el('div', { class: 'jf-col' });
+    var area = el('textarea', { id: 'jogo-fim-texto', class: 'jf-texto', rows: '6', 'aria-label': 'Texto para o relato da aula' });
+    area.value = f.texto === null ? res.texto : f.texto;
+    area.addEventListener('input', function () { f.texto = area.value; });
+    dir.appendChild(el('div', { class: 'jf-rotulo' }, [el('label', { for: 'jogo-fim-texto', class: 'jf-forte', texto: 'Para o relato da aula' }),
+      el('span', { class: 'jf-destino' }, [icone('family'), 'vai para a família'])]));
+    dir.appendChild(area);
+    dir.appendChild(el('p', { class: 'jf-apoio', texto: 'Texto sugerido pelo app a partir das respostas. Você edita antes de pôr.' }));
+    corpo.appendChild(el('div', { class: 'jf-grade' }, [esq, dir]));
+    var travar = f.gravando;
+    rodape.appendChild(el('button', { type: 'button', class: 'btn jf-descartar', id: 'jogo-fim-descartar', texto: 'Descartar', disabled: travar, aoClick: function () { saidaDoJogo('descartar'); } }));
+    rodape.appendChild(el('button', { type: 'button', class: 'btn', id: 'jogo-fim-nota', icone: 'lock', texto: 'Só na nota minha', disabled: travar, aoClick: function () { saidaDoJogo('nota'); } }));
+    rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'jogo-fim-relato', texto: 'Pôr no relato', disabled: travar, aoClick: function () { saidaDoJogo('relato'); } }));
+  }
+  function juntarAoTexto(antes, novo) {
+    var a = String(antes || '').replace(/\s+$/, '');
+    return a ? a + '\n\n' + novo : novo;
+  }
+  /* O texto vai para a aula SÓ pelo caminho do salvar sozinho: o campo da
+   * janela da aula recebe o texto e o gravarRelatoDaAula grava (com a
+   * conferência de conflito e o rascunho no aparelho). Sem a janela desta aula
+   * aberta, nada é gravado por fora: resolve false, e o texto fica na janela do
+   * resultado. Resolve true quando gravou. */
+  function janelaDaAulaDaPartida(aulaId) {
+    return janelaDaAulaAberta() && !!aulaEmEdicao && aulaEmEdicao.id === aulaId;
+  }
+  function porTextoNaAula(aulaId, campo, texto) {
+    var area = $(campo === 'notaTexto' ? '#campo-nota-texto' : '#campo-nota-privada');
+    if (!janelaDaAulaDaPartida(aulaId) || !area) return Promise.resolve(false);
+    // a aula apagada ou mudada em outro aparelho: nada entra no campo (o texto fica no resultado)
+    if (!valoresDaAulaNoBanco(aulaId) || conflitoAutosaveAula || mudaramForaDaJanela(CAMPOS_RELATO_AULA).length) return Promise.resolve(false);
+    area.value = juntarAoTexto(area.value, texto);
+    area.dispatchEvent(new Event('input', { bubbles: true }));   // o rascunho no aparelho, como na digitação
+    return gravarRelatoDaAula();
+  }
+  /* As três saídas. Em todas, o histórico do aluno grava primeiro. */
+  function saidaDoJogo(destino) {
+    var f = jogoFim;
+    if (!f || f.gravando || !podeGravarJogos()) return;
+    var p = f.partida;
+    var area = $('#jogo-fim-texto');
+    var texto = String(area ? area.value : '').trim();
+    if (destino !== 'descartar' && !texto) { avisar('O texto está vazio: escreva algo ou escolha Descartar.'); return; }
+    /* Pôr no relato ou na nota pede a janela desta aula aberta por baixo (o
+     * caminho do salvar sozinho). Sem ela, nada grava e o texto fica aqui. */
+    if (destino !== 'descartar' && !janelaDaAulaDaPartida(p.aulaId)) {
+      avisar('Para pôr o texto, abra a aula desta partida e toque em Jogar, Ver o resultado. O texto fica aqui até lá.');
+      return;
+    }
+    /* A marca vem ANTES de gravar: a partida (com o id dela e o texto de agora)
+     * fica guardada no aparelho até tudo gravar. O histórico entra pela
+     * identidade da partida (Jogos.registrarPartida): um segundo toque, um
+     * "Ver o resultado" depois de uma saída que não terminou ou o app que morreu
+     * entre gravar o histórico e apagar a partida nunca gravam as mesmas
+     * respostas duas vezes. */
+    f.gravando = true;
+    f.texto = area ? area.value : f.texto;
+    p.texto = f.texto;
+    p.saindo = destino;
+    guardarPartida(p);
+    desenharFimDoJogo();
+    var doAluno = p.estado.registros.filter(function (r) { return r.jogadorId === p.alunoId; });
+    var depoisDoHistorico = function () {
+      p.historicoGravado = true;
+      guardarPartida(p);
+      var terminar = function (frase) {
+        apagarPartidaGuardada(p.aulaId);
+        if (jogoFim === f) jogoFim = null;
+        fecharModal('modal-jogo-fim', function () { atualizarBlocoJogar(); avisar(frase); });
+      };
+      if (destino === 'descartar') { terminar('Resultado descartado. O histórico das cartas ficou guardado.'); return; }
+      porTextoNaAula(p.aulaId, destino === 'relato' ? 'notaTexto' : 'notaPrivada', texto).then(function (ok) {
+        if (ok) { terminar(destino === 'relato' ? 'O resultado foi para o relato da aula.' : 'O resultado ficou na sua nota.'); return; }
+        /* Não gravou (a aula mudou ou foi apagada em outro aparelho): o texto não
+         * se perde. A partida fica guardada, com o histórico já gravado e o
+         * texto, e "Ver o resultado" o oferece de novo sem regravar nada. */
+        var sumiu = !valoresDaAulaNoBanco(p.aulaId);
+        p.saindo = null;
+        guardarPartida(p);
+        f.gravando = false;
+        if (jogoFim === f) desenharFimDoJogo();
+        avisar(sumiu ? 'A aula desta partida não existe mais (foi apagada em outro aparelho). O texto ficou aqui: copie para outra aula ou toque em Descartar.' :
+          'A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogar, Ver o resultado.');
+      });
+    };
+    gravarHistoricoDaPartida(p, doAluno, depoisDoHistorico);
+  }
+  /* O histórico da partida, pela identidade dela (uma vez só). */
+  function gravarHistoricoDaPartida(p, doAluno, depois) {
+    var chave = Jogos.PREFIXO_HISTORICO + p.alunoId;
+    var ja = Jogos.registrarPartida(historicoDoAluno(p.alunoId), p.id, p.baralhoId, doAluno, new Date()).jaEstava;
+    if (ja) { depois(); return; }
+    gravarJogos(function () {
+      db.ajustes = db.ajustes || {};
+      db.ajustes[chave] = Jogos.registrarPartida(db.ajustes[chave] || {}, p.id, p.baralhoId, doAluno, new Date()).historico;
+    }, function () { depois(); });
+  }
+  /* A partida guardada cujo baralho saiu do aparelho: não continua, e o
+   * histórico do que o aluno já respondeu é guardado (pelos registros dela). */
+  function encerrarPartidaSemBaralho(p) {
+    if (!p || !podeGravarJogos()) { atualizarBlocoJogar(); return; }
+    var doAluno = p.estado.registros.filter(function (r) { return r.jogadorId === p.alunoId; });
+    gravarHistoricoDaPartida(p, doAluno, function () {
+      apagarPartidaGuardada(p.aulaId);
+      atualizarBlocoJogar();
+      avisar('O baralho desta partida saiu do aparelho. As respostas que já tinham sido dadas ficaram no histórico.');
+    });
+  }
 
   // ================= partida =================
 
