@@ -2056,10 +2056,10 @@
      * deixava a janela aberta e trocava a tela da Biblioteca por baixo dela. */
     'modal-bib-compartilhar': true,
     'modal-assistente': true,
-    // F5: o Voltar do aparelho fecha só o painel de assunto, e a aula atrás continua aberta
-    'modal-tema': true,
     // os jogos (J1): o Voltar sai do baralho para a lista e, da lista, fecha a janela
-    'modal-jogos': true
+    'modal-jogos': true,
+    // F5: o Voltar do aparelho fecha só o painel de assunto, e a aula atrás continua aberta
+    'modal-tema': true
   };
 
   function abrirModal(id) {
