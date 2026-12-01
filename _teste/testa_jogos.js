@@ -2,7 +2,7 @@
  *
  * O motor puro (jogos.js) com baralhos SINTÉTICOS (_jogos_sinteticos.js):
  *   1. o conferidor é o porte fiel do jogos/confere_baralho.py: os dois rodam
- *      nos mesmos baralhos (os bons, os 32 com um defeito cada e os 6 que não
+ *      nos mesmos baralhos (os bons, os 34 com um defeito cada e os 6 que não
  *      podem ser recusados) e dão as MESMAS mensagens, erro por erro e aviso
  *      por aviso; e o que o aplicativo exige a mais para gravar;
  *   2. a correção de cada tipo, dos dois lados (o que vale e o que não vale);
@@ -75,7 +75,13 @@ const VENENOS = {
   // J4: o dado e o circuito
   '--envenenado-desafio-nao-dobra': ["a.tipo === 'desafio' ? 2 * (dado + 1)", "a.tipo === 'desafio' ? 1 * (dado + 1)"],
   '--envenenado-ponte-para-tras': ['var PONTES = { 4: 11, 18: 25 };', 'var PONTES = { 4: 11, 18: 13 };'],
-  '--envenenado-sorte-tira-casa': ['      if (n) quantas += andarAte(e, id, Math.min(e.meta, e.posicoes[id] + n), caminho, false);',
+  // J4 (lente A): só acertar completa as voltas; o em parte e a surpresa passam da casa antes da chegada
+  '--envenenado-em-parte-vence': ['        larg += andarAte(e, jog.id, Math.min(e.meta - 1, pos + dado), cam, false);', '        larg += andarAte(e, jog.id, Math.min(e.meta, pos + dado), cam, false);'],
+  '--envenenado-surpresa-vence': ['      if (n) quantas += andarAte(e, id, Math.min(e.meta - 1, e.posicoes[id] + n), caminho, false);',
+    '      if (n) quantas += andarAte(e, id, Math.min(e.meta, e.posicoes[id] + n), caminho, false);'],
+  // J4 (lente A): o termômetro com 1e17 não é encostado na borda da faixa
+  '--envenenado-figura-1e17': ['    var g = Math.max(GRAUS_MIN, Math.min(GRAUS_MAX, Number(graus)));', '    var g = Number(graus);'],
+  '--envenenado-sorte-tira-casa': ['      if (n) quantas += andarAte(e, id, Math.min(e.meta - 1, e.posicoes[id] + n), caminho, false);',
     '      if (n) e.posicoes[id] = Math.max(0, e.posicoes[id] - n);'],
   '--envenenado-erro-anda': ["      } else if (res === 'em_parte') {", "      } else if (res === 'em_parte' || res === 'errado') {"],
   '--envenenado-largada-sem-surpresa': ['      if (p % CASAS_DO_CIRCUITO === 0 && p < e.meta) largadas++;', '      if (false) largadas++;'],
@@ -584,11 +590,10 @@ function simular(semente, opc) {
 function contaEsperada(a) {
   const e0 = a.antes, e1 = a.depois, jid = e0.dado.jogadorId, de = e0.posicoes[jid], d = e0.dado.valor, meta = e0.meta;
   const reg = a.tipo === 'responder' ? e1.registros[e1.registros.length - 1] : null;
-  const somaSurpresas = (e1.lance.surpresas || []).reduce((t, x) => t + J.ANDA_DA_SURPRESA[x], 0);
   let base;
   if (a.tipo === 'andar') base = d;
   else if (reg.resultado === 'errado') base = 0;
-  else if (reg.resultado === 'em_parte') base = d;
+  else if (reg.resultado === 'em_parte') base = Math.min(d, meta - 1 - de);   // em parte nunca completa as voltas
   else {
     const dica = reg.dica ? 1 : 0;
     if (reg.casa === 'desafio') base = 2 * (d + 1) - dica;
@@ -598,11 +603,20 @@ function contaEsperada(a) {
     } else base = d + 1 - dica;
     if (reg.ajuda) base += 1;
   }
-  return Math.min(meta - de, base + somaSurpresas);
+  // a jogada da carta (ou do dado), e depois cada surpresa, que nunca passa da casa antes da chegada
+  let p = Math.min(meta, de + base);
+  (e1.lance.surpresas || []).forEach(x => { if (p < meta && J.ANDA_DA_SURPRESA[x] > 0) p = Math.min(meta - 1, p + J.ANDA_DA_SURPRESA[x]); });
+  return p - de;
+}
+/* Quanto a jogada andaria sem as surpresas (só a carta ou o dado). */
+function semSurpresas(a) {
+  const e1 = a.depois, l = { surpresas: [] };
+  return contaEsperada({ tipo: a.tipo, antes: a.antes, depois: Object.assign({}, e1, { lance: l }) });
 }
 function largadasNoCaminho(l, meta) { return (l.caminho || []).filter(p => !p.voa && p.casa % N === 0 && p.casa < meta).length; }
 function conferirPartida(sim, regras) {
-  const f = { destino: 0, conta: 0, recua: 0, faceFora: 0, errouAndou: 0, desafio: 0, desafioVisto: 0, largada: 0, largadaVista: 0, ponteVista: 0, sorteVista: 0, descansoVisto: 0, surpresaRecua: 0 };
+  const f = { destino: 0, conta: 0, recua: 0, faceFora: 0, errouAndou: 0, desafio: 0, desafioVisto: 0, largada: 0, largadaVista: 0, ponteVista: 0, sorteVista: 0, descansoVisto: 0, surpresaRecua: 0,
+    chegadas: 0, chegadaSemAcerto: 0, emParteNaPorta: 0, emParteVence: 0, surpresaNaPorta: 0, surpresaVence: 0 };
   const faces = [];
   sim.acoes.forEach(a => {
     const e0 = a.antes, e1 = a.depois;
@@ -633,11 +647,19 @@ function conferirPartida(sim, regras) {
     const passou = largadasNoCaminho(e1.lance, e1.meta), esperadas = passou + (a.tipo === 'andar' && e0.dado.tipo === 'sorte' ? 1 : 0);
     if (passou) f.largadaVista++;
     if (e1.posicoes[jid] < e1.meta && (e1.lance.surpresas || []).length !== esperadas) f.largada++;
+    /* Só ACERTAR completa as voltas: a chegada vem de um acerto; o em parte que
+     * passaria da meta para antes; a surpresa que passaria da meta também. */
+    if (e1.fim && e1.fim.motivo === 'chegada') { f.chegadas++; if (!(reg && reg.resultado === 'certo')) f.chegadaSemAcerto++; }
+    if (reg && reg.resultado === 'em_parte' && e0.posicoes[jid] + reg.dado >= e1.meta) { f.emParteNaPorta++; if (e1.posicoes[jid] >= e1.meta) f.emParteVence++; }
+    const andaria = (e1.lance.surpresas || []).reduce((t, x) => t + J.ANDA_DA_SURPRESA[x], 0);
+    const semElas = e0.posicoes[jid] + semSurpresas(a);
+    if (andaria > 0 && semElas < e1.meta && semElas + andaria >= e1.meta) { f.surpresaNaPorta++; if (e1.posicoes[jid] >= e1.meta) f.surpresaVence++; }
   });
   return { f, faces };
 }
 // 300 partidas sem a professora (e com o convidado em metade), nos três tamanhos
-const tot = { destino: 0, conta: 0, recua: 0, faceFora: 0, errouAndou: 0, desafio: 0, desafioVisto: 0, largada: 0, largadaVista: 0, ponteVista: 0, sorteVista: 0, descansoVisto: 0, surpresaRecua: 0 };
+const tot = { destino: 0, conta: 0, recua: 0, faceFora: 0, errouAndou: 0, desafio: 0, desafioVisto: 0, largada: 0, largadaVista: 0, ponteVista: 0, sorteVista: 0, descansoVisto: 0, surpresaRecua: 0,
+  chegadas: 0, chegadaSemAcerto: 0, emParteNaPorta: 0, emParteVence: 0, surpresaNaPorta: 0, surpresaVence: 0 };
 const todasFaces = new Set();
 let fins = { chegada: 0, monte: 0 };
 for (let i = 0; i < 300; i++) {
@@ -653,13 +675,40 @@ const facesVistas = Array.from(todasFaces).sort((a, b) => a - b);
 prop('o dado mostra só de 1 a 6, e mostra os seis (vistas: ' + facesVistas.join(', ') + ')', JSON.stringify(facesVistas) === '[1,2,3,4,5,6]' && tot.faceFora === 0, ['--envenenado-dado-fora', '--envenenado-dado-mostra-outro']);
 prop('a casa que acende é a posição mais o dado mostrado (' + tot.destino + ' fora)', tot.destino === 0, '--envenenado-dado-mostra-outro');
 prop('cada jogada anda exatamente a conta do dado mostrado, refeita do zero (' + tot.conta + ' fora)', tot.conta === 0,
-  ['--envenenado-desafio-nao-dobra', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-dado-mostra-outro', '--envenenado-ponte-para-tras']);
+  ['--envenenado-desafio-nao-dobra', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-dado-mostra-outro', '--envenenado-ponte-para-tras', '--envenenado-em-parte-vence', '--envenenado-surpresa-vence']);
 prop('o desafio acertado sem dica anda o dobro de (dado + 1) (' + tot.desafioVisto + ' vistos, ' + tot.desafio + ' fora)', tot.desafioVisto > 20 && tot.desafio === 0,
   '--envenenado-desafio-nao-dobra');
 prop('ninguém volta casa, em jogada nenhuma (' + tot.recua + ' recuos)', tot.recua === 0, '--envenenado-sorte-tira-casa');
 prop('o erro não anda (' + tot.errouAndou + ' erros que andaram)', tot.errouAndou === 0, '--envenenado-erro-anda');
 prop('passar pela largada dá a surpresa (' + tot.largadaVista + ' passagens vistas, ' + tot.largada + ' sem a surpresa)', tot.largadaVista > 50 && tot.largada === 0, '--envenenado-largada-sem-surpresa');
 conf('as partidas passam pela ponte, pela sorte e pelo descanso', [tot.ponteVista > 20, tot.sorteVista > 20, tot.descansoVisto > 20], [true, true, true]);
+prop('só acertar completa as voltas: as ' + tot.chegadas + ' chegadas vieram de um acerto (' + tot.chegadaSemAcerto + ' sem acerto); o em parte que passaria da meta (' + tot.emParteNaPorta +
+  ' vezes) parou antes em todas (' + tot.emParteVence + ' venceram)', tot.chegadas > 200 && tot.chegadaSemAcerto === 0 && tot.emParteNaPorta > 3 && tot.emParteVence === 0, ['--envenenado-em-parte-vence', '--envenenado-surpresa-vence']);
+/* A surpresa na porta da chegada: na Curta, a sorte da casa 26 com "avançar
+ * 2" levaria à meta (28); ela para na 27. Sementes até sair o avançar 2. */
+{
+  const curta = J.novaPartida({ circuito: true, tamanho: 'curta', jogadores: [{ id: 'a' }, { id: 'b' }], monte: ['x1', 'x2', 'x3'], cartas: {}, assuntos: ['A'] });
+  const iS = curta.circuito.map((c, i) => c.tipo === 'sorte' ? i : -1).filter(i => i > 0).pop();
+  const fins = {};
+  for (let s = 0; s < 80; s++) {
+    const x = JSON.parse(JSON.stringify(curta)); x.semente = 'porta' + s; x.posicoes.a = iS - 1;
+    x.dado = { valor: 1, jogadorId: 'a', de: iS - 1, destino: iS, tipo: 'sorte', casa: iS };
+    const y = J.jogar(x, { tipo: 'andar' }), sp = y.lance.surpresas[0];
+    (fins[sp] = fins[sp] || []).push(y.posicoes.a + (y.fim ? ':fim' : ''));
+  }
+  const av = Array.from(new Set((fins.avanca2 || []).concat(fins.avanca1 || [])));
+  prop('a surpresa nunca completa as voltas: na Curta, da sorte da casa ' + iS + ', avançar 1 ou 2 para na casa ' + (curta.meta - 1) + ' (' + JSON.stringify(av) + '; nas partidas, ' +
+    tot.surpresaNaPorta + ' surpresas na porta, ' + tot.surpresaVence + ' venceram)', (fins.avanca2 || []).length > 0 && av.every(v => v === String(curta.meta - 1)) && tot.surpresaVence === 0,
+    ['--envenenado-surpresa-vence', '--envenenado-sorte-tira-casa']);
+  // e o em parte na carta da chegada, montado: 2 casas antes da meta, dado 5, em parte: para na casa antes
+  const m = J.novaPartida({ circuito: true, tamanho: 'media', jogadores: [{ id: 'a' }, { id: 'b' }], monte: ['x1', 'x2', 'x3'], cartas: {}, assuntos: ['A'], semente: 'chegada' });
+  m.posicoes.a = m.meta - 2;
+  m.dado = { valor: 5, jogadorId: 'a', de: m.meta - 2, destino: m.meta, tipo: 'chegada', casa: 0 };
+  const aberta = J.jogar(m, { tipo: 'virar' });
+  const emParte = J.jogar(aberta, { tipo: 'responder', resultado: 'em_parte' }), certo = J.jogar(aberta, { tipo: 'responder', resultado: 'certo' });
+  prop('a carta da chegada: em parte para na casa antes (' + emParte.posicoes.a + ', sem fim); acertar completa as voltas (' + certo.posicoes.a + ', ' + JSON.stringify(certo.fim) + ')',
+    emParte.posicoes.a === m.meta - 1 && !emParte.fim && certo.posicoes.a === m.meta && certo.fim && certo.fim.motivo === 'chegada', '--envenenado-em-parte-vence');
+}
 // a surpresa da sorte nunca tira casa: na sorte, cada surpresa sorteada anda 0, 1 ou 2
 conf('a lista de surpresas só tem as que andam 0, 1 ou 2 (' + JSON.stringify(J.ANDA_DA_SURPRESA) + ')',
   J.SURPRESAS_DO_CIRCUITO.every(x => [0, 1, 2].indexOf(J.ANDA_DA_SURPRESA[x]) >= 0) && tot.surpresaRecua === 0, true);
@@ -729,7 +778,7 @@ prop('com a opção, a professora fica sempre pelo menos 2 casas atrás do aluno
   ['--envenenado-professora-passa', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa']);
 prop('com a opção, a professora nunca completa as voltas (' + profTerminou + ')', profTerminou === 0, '--envenenado-professora-passa');
 prop('o dado que a tela mostra é o que ela anda, refeito do zero (' + contaProf + ' fora)', contaProf === 0,
-  ['--envenenado-dado-mostra-outro', '--envenenado-desafio-nao-dobra', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda']);
+  ['--envenenado-dado-mostra-outro', '--envenenado-desafio-nao-dobra', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-em-parte-vence', '--envenenado-surpresa-vence']);
 conf('e ela joga de verdade: anda em boa parte das jogadas e cochila só às vezes', [profAndou > 1000, cochilos > 100], [true, true]);
 conf('a ajuda (+1 no acerto) só vale para o aluno com a professora atrás dele, a 3 casas ou menos (' + ajudas + ' ajudas, ' + ajudaFora + ' fora)', [ajudas > 50, ajudaFora], [true, 0]);
 // a primeira vez da professora, com o aluno ainda na largada: o cochilo, sem carta
@@ -815,6 +864,18 @@ const rel = J.desenharFigura({ tipo: 'relogio', h: 3, m: 20 });
 conf('o relógio: os 12 números e só eles, 60 tracinhos (12 maiores), o rótulo sem a hora', [textosDe(rel.svg), contar(rel.svg, /class="jg-fig-traco[ "]/g), contar(rel.svg, /jg-fig-traco-maior/g), /\d/.test(rel.rotulo)],
   [['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], 60, 12, false]);
 conf('figura que não existe ou sem valor: nada', [J.desenharFigura(null), J.desenharFigura({ tipo: 'regua' }), J.desenharFigura({ tipo: 'termometro' })], [null, null, null]);
+/* (lente A) Um valor absurdo não trava a tela: o desenho de 1e17 e de -1e17
+ * roda num processo à parte, com prazo, e sai com no máximo 201 tracinhos e
+ * a escala dentro de -50 a 150 (o valor encostado na borda). */
+const absurdo = spawnSync(process.execPath, ['-e', "const J = require(process.argv[1]); const out = [1e17, -1e17].map(g => { const d = J.desenharFigura({ tipo: 'termometro', graus: g });" +
+  " return { tracos: (d.svg.match(/class=\"jg-fig-traco[ \"]/g) || []).length, numeros: (d.svg.match(/<text[^>]*>([^<]*)<\\/text>/g) || []).map(t => t.replace(/<[^>]+>/g, '')).filter(t => t !== '°C').map(Number) }; });" +
+  " console.log(JSON.stringify(out));", CAMINHO], { encoding: 'utf8', timeout: 8000 });
+let lidoAbsurdo = null;
+try { lidoAbsurdo = JSON.parse((absurdo.stdout || '').trim()); } catch (x) { lidoAbsurdo = null; }
+console.log('   1e17 e -1e17: ' + (absurdo.error ? 'erro ' + absurdo.error.code : 'saída ' + absurdo.status) + ', ' + JSON.stringify(lidoAbsurdo));
+prop('o termômetro com 1e17 e -1e17 graus termina, com no máximo 201 tracinhos e a escala entre -70 e 180 (o valor encostado na borda)',
+  !absurdo.error && absurdo.status === 0 && Array.isArray(lidoAbsurdo) && lidoAbsurdo.every(x => x.tracos > 0 && x.tracos <= 201 && x.numeros.every(n => n >= -70 && n <= 180)),
+  '--envenenado-figura-1e17');
 }
 
 // ====================================================================

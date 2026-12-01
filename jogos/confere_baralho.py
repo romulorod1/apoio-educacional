@@ -106,6 +106,8 @@ def conferir_dado(d):
             elif fig.get('tipo') == 'termometro':
                 if not isinstance(fig.get('graus'), (int, float)):
                     erros.append(cid + ': termômetro sem graus')
+                elif not (-50 <= fig.get('graus') <= 150):
+                    erros.append(cid + ': termômetro fora de -50 a 150 °C')
             else:
                 erros.append(cid + ': figura desconhecida ' + str(fig.get('tipo')))
         if tp == 'alternativas':

@@ -428,7 +428,8 @@ roda "jogos --envenenado-visual-nao-segue-ano"  node _teste/testa_jogos.js --env
 # J4: o circuito com dado (a particao das casas, a conta refeita do zero em 800
 # partidas) e a professora sempre atras, com os venenos dos dois lados
 for v in desafio-nao-dobra ponte-para-tras sorte-tira-casa erro-anda largada-sem-surpresa dado-fora \
-         professora-passa dado-mostra-outro desligada-segura figura-entrega-resposta; do
+         professora-passa dado-mostra-outro desligada-segura figura-entrega-resposta \
+         em-parte-vence surpresa-vence figura-1e17; do
   roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
 done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco

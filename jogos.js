@@ -264,6 +264,7 @@
               typeof fig.h === 'boolean' || typeof fig.m === 'boolean' || fig.h === null || fig.m === null) erros.push(cid + ': relógio com hora inválida');
         } else if (fig.tipo === 'termometro') {
           if (typeof fig.graus !== 'number' || !isFinite(fig.graus)) erros.push(cid + ': termômetro sem graus');
+          else if (fig.graus < -50 || fig.graus > 150) erros.push(cid + ': termômetro fora de -50 a 150 °C');
         } else erros.push(cid + ': figura desconhecida ' + (fig.tipo === undefined ? 'None' : txt(fig.tipo)));
       }
       if (tp === 'alternativas') {
@@ -765,7 +766,8 @@
    *   sorte     sem carta: anda o dado e ganha uma surpresa boa;
    *   descanso  sem carta: anda o dado e a vez passa ("um respiro");
    *   largada   sem carta: anda o dado (e passar pela largada dá a surpresa);
-   *   chegada   o dado passa da meta: qualquer carta; acertou, completa as voltas.
+   *   chegada   o dado passa da meta: qualquer carta; só ACERTAR completa as
+   *             voltas (em parte e a surpresa param na casa antes da chegada).
    * Acertou anda o dado + 1 (a dica tira 1); em parte anda o dado; errou fica
    * onde está, sem voltar, e a carta volta 3 rodadas depois. Passar pela
    * largada (sem ser a chegada) dá uma surpresa. A surpresa é só coisa boa:
@@ -927,7 +929,8 @@
       if (!s) continue;
       feitas.push(s);
       var n = ANDA_DA_SURPRESA[s];
-      if (n) quantas += andarAte(e, id, Math.min(e.meta, e.posicoes[id] + n), caminho, false);
+      // a surpresa nunca completa as voltas: para na casa antes da chegada
+      if (n) quantas += andarAte(e, id, Math.min(e.meta - 1, e.posicoes[id] + n), caminho, false);
       if (s === 'mais_uma') maisUma = true;
       if (s === 'escudo') e.escudos[id] = true;
     }
@@ -1038,7 +1041,8 @@
         }
         if (ajuda) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
       } else if (res === 'em_parte') {
-        larg += andarAte(e, jog.id, pos + dado, cam, false);
+        // em parte nunca completa as voltas: para na casa antes da chegada
+        larg += andarAte(e, jog.id, Math.min(e.meta - 1, pos + dado), cam, false);
       }
       var sp = aplicarSurpresas(e, jog.id, larg, cam);
       var reg = { cartaId: a.cartaId, jogadorId: jog.id, resultado: res, dica: dica, andou: e.posicoes[jog.id] - pos, rodada: e.rodada,
@@ -1350,8 +1354,12 @@
    * o que é a figura, sem o valor. Devolve { tipo, viewBox, svg, rotulo } ou
    * null. As cores saem do CSS (classes jg-fig-*). */
   function n1(v) { return Math.round(v * 10) / 10; }
+  /* O termômetro só desenha de -50 a 150 °C (o conferidor recusa o resto): o
+   * valor de fora é encostado na borda antes da faixa, e o laço tem no máximo
+   * 201 passos. Um valor absurdo (1e17) nunca trava a tela. */
+  var GRAUS_MIN = -50, GRAUS_MAX = 150;
   function faixaDoTermometro(graus) {
-    var g = Number(graus);
+    var g = Math.max(GRAUS_MIN, Math.min(GRAUS_MAX, Number(graus)));
     if (g >= 0 && g <= 50) return { de: 0, ate: 50 };
     var de = Math.floor(g / 10) * 10 - 20;
     return { de: de, ate: de + 50 };
@@ -1367,8 +1375,8 @@
       var gv = Math.max(f.de, Math.min(f.ate, g));
       s += '<text class="jg-fig-texto jg-fig-unidade" x="62" y="22" text-anchor="middle" font-size="18" font-weight="700">°C</text>';
       s += '<rect class="jg-fig-vidro" x="50" y="' + (topo - 12) + '" width="24" height="' + (base - topo + 34) + '" rx="12" stroke-width="3"/>';
-      for (var t = f.de; t <= f.ate; t++) {
-        var y = n1(yDe(t)), cinco = t % 5 === 0;
+      for (var i = 0; i <= Math.min(200, f.ate - f.de); i++) {
+        var t = f.de + i, y = n1(yDe(t)), cinco = t % 5 === 0;
         s += '<line class="jg-fig-traco' + (cinco ? ' jg-fig-traco-maior' : '') + '" data-grau="' + t + '" x1="' + (cinco ? 30 : 38) + '" y1="' + y + '" x2="47" y2="' + y + '" stroke-width="' + (cinco ? 2.6 : 1.4) + '"/>';
         if (t % 10 === 0) s += '<text class="jg-fig-texto jg-fig-numero" x="27" y="' + n1(y + 6) + '" text-anchor="end" font-size="17" font-weight="700">' + t + '</text>';
       }

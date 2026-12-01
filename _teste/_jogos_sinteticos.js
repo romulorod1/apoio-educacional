@@ -104,6 +104,9 @@ function comDefeito() {
   caso('figura desconhecida', d => { d.cartas[5].figura = { tipo: 'regua', cm: 3 }; }, 'fr-06: figura desconhecida regua');
   caso('relógio com hora inválida', d => { d.cartas[5].figura = { tipo: 'relogio', h: 13, m: 0 }; }, 'fr-06: relógio com hora inválida');
   caso('termômetro sem graus', d => { d.cartas[6].figura = { tipo: 'termometro' }; }, 'fr-07: termômetro sem graus');
+  // J4 (lente A): o valor absurdo é recusado antes de chegar ao desenho
+  caso('termômetro fora da faixa', d => { d.cartas[6].figura = { tipo: 'termometro', graus: 1e17 }; }, 'fr-07: termômetro fora de -50 a 150 °C');
+  caso('termômetro abaixo da faixa', d => { d.cartas[6].figura = { tipo: 'termometro', graus: -51 }; }, 'fr-07: termômetro fora de -50 a 150 °C');
   caso('aceita ilegível', d => { d.cartas[8].aceita = ['meio']; }, 'fr-09: aceita com valor ilegível meio');
   caso('vf sem booleano', d => { d.cartas[3].resposta = 'true'; }, 'fr-04: vf sem resposta true ou false');
   caso('sem explicação', d => { delete d.cartas[0].explicacao; }, 'fr-01: falta explicacao');

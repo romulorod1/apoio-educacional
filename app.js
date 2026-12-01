@@ -35923,6 +35923,16 @@
     s.innerHTML = d.svg;
     return s;
   }
+  /* J4 (lente B): na conferência (tela da professora), o valor da figura numa
+   * legenda discreta, para ela conferir sem ler a escala. Só ali: na carta da
+   * criança, a figura segue sem o valor. */
+  function legendaDaFigura(f) {
+    if (!f || typeof f !== 'object') return null;
+    var t = null;
+    if (f.tipo === 'termometro' && typeof f.graus === 'number' && isFinite(f.graus)) t = 'Figura: termômetro em ' + String(f.graus).replace('.', ',') + ' °C';
+    else if (f.tipo === 'relogio' && isFinite(Number(f.h)) && isFinite(Number(f.m))) t = 'Figura: relógio às ' + Number(f.h) + 'h' + (Number(f.m) < 10 ? '0' : '') + Number(f.m);
+    return t ? el('p', { class: 'jg-apoio jg-figura-legenda', texto: t }) : null;
+  }
   function respostaDaCarta(c) {
     if (c.tipo === 'alternativas') {
       var ul = el('ol', { class: 'jg-alternativas' });
@@ -35980,6 +35990,7 @@
       ]),
       c.enunciado ? el('p', { class: 'jg-enunciado' }, textoComFracoes(c.enunciado)) : null,
       figuraDaCarta(c.figura),
+      legendaDaFigura(c.figura),
       respostaDaCarta(c),
       c.dica ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Dica: ' })].concat(textoComFracoes(c.dica))) : null,
       c.explicacao ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Por quê: ' })].concat(textoComFracoes(c.explicacao))) : null,
@@ -36398,9 +36409,19 @@
     jogoComecar = { aulaId: aula.id, alunoId: aluno.id, baralhoId: prontos[0].id, convidado: false, professora: false,
       casas: 30, opcao: Jogos.OPCAO_PADRAO, trocando: false, visual: visualDoAlunoNoJogo(aluno), bonecoConvidado: null,
       // J4: o dado e o circuito são o padrão; a professora fica atrás do aluno (ligado)
-      regra: 'dado', tamanho: Jogos.TAMANHO_PADRAO, professoraAtras: true };
+      regra: regraGuardada(aluno.id), tamanho: Jogos.TAMANHO_PADRAO, professoraAtras: true };
     desenharComecarJogo();
     abrirModal('modal-jogo-comecar');
+  }
+  /* J4 (lente B): a última regra escolhida (Com dado ou Só o prêmio da carta),
+   * por aluno, só neste aparelho (localStorage 'jogo-regra:<alunoId>', fora
+   * da sincronia). Sem nada guardado, o dado. */
+  var PREFIXO_REGRA = 'jogo-regra:';
+  function regraGuardada(alunoId) {
+    try { return localStorage.getItem(PREFIXO_REGRA + alunoId) === 'premio' ? 'premio' : 'dado'; } catch (e) { return 'dado'; }
+  }
+  function guardarRegra(alunoId, regra) {
+    try { localStorage.setItem(PREFIXO_REGRA + alunoId, regra === 'premio' ? 'premio' : 'dado'); } catch (e) { /* sem armazenamento: vale só agora */ }
   }
   function monteDaEscolha(c) {
     var b = baralhoDeJogoPorId(c.baralhoId);
@@ -36438,7 +36459,7 @@
       // J4: a regra (o dado é o padrão; só o prêmio é a regra de antes)
       el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Regra' }, REGRAS_DA_TRILHA.map(function (r) {
         return el('button', { type: 'button', class: 'opcao-seg' + (c.regra === r[0] ? ' ativa' : ''), 'data-regra': r[0], 'aria-pressed': c.regra === r[0] ? 'true' : 'false',
-          texto: r[1], aoClick: function () { c.regra = r[0]; desenharComecarJogo(); } });
+          texto: r[1], aoClick: function () { c.regra = r[0]; guardarRegra(c.alunoId, r[0]); desenharComecarJogo(); } });
       }))]));
     // J3: o boneco de cada jogador aluno (e o do convidado, só nesta partida) e o visual
     esq.appendChild(blocoDaEscolha('Boneco', bonecosDoComecar(c, aluno, nome)));
@@ -37925,7 +37946,9 @@
       animarLance(depois.lance, resultado === 'certo');
       return;
     }
-    if (resultado === 'errado') { desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
+    // J4 (lente B): o som também na trilha linear
+    if (resultado === 'errado') { tocarSom('ainda'); desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
+    if (resultado === 'certo') tocarSom('acerto');
     andarPeao(jogId, antes.posicoes[jogId], depois.posicoes[jogId], resultado === 'certo');
   }
   function continuarDepoisDoErro() {
@@ -37954,10 +37977,13 @@
       tirarConfete();
       jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
       jogoTrilha.retorno = null;
+      if (jogoTrilha.ultimoRetorno && jogoTrilha.ultimoRetorno.surpresa) tocarSom('sorte');
       desenharLadoDaTrilha();
-      if (jogoTrilha.partida.estado.fim) irParaOFim();
+      var fimLinear = jogoTrilha.partida.estado.fim;
+      if (fimLinear) { if (fimLinear.motivo === 'chegada') tocarSom('chegada'); irParaOFim(); }
     };
-    if (!reduzir) passos.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); }, i * PASSO_DO_PEAO_MS)); });
+    if (!reduzir) passos.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); tocarSom('passo'); }, i * PASSO_DO_PEAO_MS)); });
+    else if (passos.length) tocarSom('passo');
     var dura = Math.max(festejar ? COMEMORACAO_MS : 0, passos.length * PASSO_DO_PEAO_MS + 80);
     anim.timers.push(setTimeout(anim.fim, dura));
   }

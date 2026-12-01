@@ -357,8 +357,16 @@ const peao = (pag, k) => pag.evaluate(i => {
   await clicar(pag, '#corpo-modal-jogo-comecar [data-regra="premio"]');
   conf('a regra de antes (só o prêmio): o tamanho volta a ser em casas, e a opção da professora some (ela é do dado)',
     [await existe(pag, '[data-casas="30"]'), await existe(pag, '[data-tamanho="media"]'), await existe(pag, '#jogo-professora-atras')], [true, false, false]);
+  // a última regra fica guardada por aluno, só no aparelho, e a janela abre com ela
+  await pag.evaluate(() => { const b = document.querySelector('#modal-jogo-comecar .fechar'); if (b) b.click(); });
+  await esperar('a janela de começar fechou', () => aberto(pag, 'modal-jogo-comecar'), v => !v, 5000);
+  conf('reaberta, a janela de começar volta com a última regra (Só o prêmio), guardada no aparelho e fora do banco', [await abrirComecar(pag),
+    await attr(pag, '[data-regra="premio"]', 'aria-pressed'), await pag.evaluate(a => localStorage.getItem('jogo-regra:' + a), ALUNO),
+    Object.keys((await banco(pag)).ajustes).filter(k => /regra/i.test(k))], [true, 'true', 'premio', []]);
+  await clicar(pag, '#corpo-modal-jogo-comecar [data-quem="professora"]');
   await clicar(pag, '#corpo-modal-jogo-comecar [data-regra="dado"]');
-  conf('de volta ao dado, a opção volta ligada', await attr(pag, '#jogo-professora-atras', 'aria-checked'), 'true');
+  conf('de volta ao dado (guardado), a opção volta ligada', [await attr(pag, '#jogo-professora-atras', 'aria-checked'), await pag.evaluate(a => localStorage.getItem('jogo-regra:' + a), ALUNO)],
+    ['true', 'dado']);
   await print(pag, 'j4-1-comecar');
   await transbordoEm(pag, '#modal-jogo-comecar .modal', 'a janela de começar', [[1280, 800], [800, 1280], [360, 740], [390, 844], [412, 915]]);
 
@@ -587,7 +595,7 @@ const peao = (pag, k) => pag.evaluate(i => {
         conf('a ' + l + ' x ' + a + ', o relógio da carta: ' + m.altura + ' px de altura (220 ou mais), 60 tracinhos, os 12 números, sem a hora escrita',
           [m.altura >= 220, m.tracos, m.textos.join(','), /\d/.test(m.rotulo)], [true, 60, '1,2,3,4,5,6,7,8,9,10,11,12', false]);
       }
-      conf('a ' + l + ' x ' + a + ', a carta com a figura (' + tipo + ') cabe sem rolar', cabe, true);
+      conf('a ' + l + ' x ' + a + ', a carta com a figura (' + tipo + ') cabe sem rolar, e sem a legenda da professora', [cabe, await existe(pag, '#jt-carta .jg-figura-legenda')], [true, false]);
       if (l === 1280) await print(pag, 'j4-7-figura-' + tipo);
     }
   }
@@ -654,11 +662,22 @@ const peao = (pag, k) => pag.evaluate(i => {
   conf('ela abre na trilha linear de antes: Pegar carta, as estrelas, sem dado nem circuito',
     [await existe(pag, '#jt-pegar'), await existe(pag, '#jt-dado'), await pag.evaluate(() => document.querySelectorAll('#jogo-trilha .jt-casa-estrela').length > 0), (await partida(pag, AULA_VELHA)).versao],
     [true, false, true, 1]);
-  await clicar(pag, '#jt-pegar');
-  await pag.waitForSelector('#jt-carta', { visible: true });
-  const idVelha = await attr(pag, '#jt-carta', 'data-carta');
-  await responderCerto(pag, PORID[idVelha]);
-  await esperar('a vez voltou na trilha linear', () => pag.evaluate(() => { const b = document.querySelector('#jt-pegar'); const f = document.getElementById('modal-jogo-fim'); return (b && !b.disabled) || (f && f.classList.contains('aberto')); }), Boolean, 8000);
+  /* O som também na trilha linear (lente B): ligado, uma jogada toca; desligado, nada. */
+  const jogadaLinear = async () => {
+    const antes = await pag.evaluate(() => window.__notas);
+    await clicar(pag, '#jt-pegar');
+    await pag.waitForSelector('#jt-carta', { visible: true });
+    const idVelha = await attr(pag, '#jt-carta', 'data-carta');
+    await responderCerto(pag, PORID[idVelha]);
+    await esperar('a vez voltou na trilha linear', () => pag.evaluate(() => { const b = document.querySelector('#jt-pegar'); const f = document.getElementById('modal-jogo-fim'); return (b && !b.disabled) || (f && f.classList.contains('aberto')); }), Boolean, 8000);
+    return (await pag.evaluate(() => window.__notas)) - antes;
+  };
+  conf('na trilha linear, o botão do som segue ligado', await texto(pag, '#jt-som'), 'Som ligado');
+  const notasLigado = await jogadaLinear();
+  await clicar(pag, '#jt-som');
+  const notasDesligado = await jogadaLinear();
+  conf('na trilha linear, com o som ligado uma jogada toca (' + notasLigado + ' notas: o acerto e os passos); desligado, nada (' + notasDesligado + ')',
+    [notasLigado > 2, notasDesligado, await texto(pag, '#jt-som')], [true, 0, 'Som desligado']);
   const velha = await partida(pag, AULA_VELHA);
   conf('a jogada andou pela regra de antes (o prêmio da carta) e a partida segue na versão 1', [velha.versao, velha.estado.modo, velha.estado.posicoes[ALUNO] >= 4 + 1],
     [1, undefined, true]);
@@ -683,6 +702,9 @@ const peao = (pag, k) => pag.evaluate(i => {
     mt.altura >= 140 && mt.tracos === 51 && JSON.stringify(mt.textos) === JSON.stringify(['°C', '0', '10', '20', '30', '40', '50']) && !/\d/.test(mt.rotulo), '--envenenado-figura-entrega-resposta');
   conf('na conferência, o relógio: 140 px ou mais, 60 tracinhos, os 12 números, sem a hora escrita', [mr.altura >= 140, mr.tracos, mr.textos.join(','), /\d/.test(mr.rotulo)],
     [true, 60, '1,2,3,4,5,6,7,8,9,10,11,12', false]);
+  conf('na conferência (e só nela), a legenda discreta com o valor da figura, para a professora conferir',
+    [await texto(pag, '#corpo-modal-jogos .jg-carta[data-carta="fr-07"] .jg-figura-legenda'), await texto(pag, '#corpo-modal-jogos .jg-carta[data-carta="fr-06"] .jg-figura-legenda')],
+    ['Figura: termômetro em 28 °C', 'Figura: relógio às 3h20']);
   await pag.evaluate(() => { const c = document.querySelector('#corpo-modal-jogos .jg-carta[data-carta="fr-07"]'); if (c) c.scrollIntoView(); });
   await print(pag, 'j4-8-conferencia-figuras');
   conf('nenhum erro de página', pag.errosDePagina, []);
