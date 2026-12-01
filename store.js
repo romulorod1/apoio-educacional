@@ -479,6 +479,12 @@
    * chave de ajuste ele já carrega e regrava sem ler. Prova:
    * _teste/testa_planejamento_registro_navegador.js, com o store.js da main. */
   var PREFIXO_PLANEJAMENTO = 'planejamento:';
+  /* Os jogos (J1) moram em `ajustes` pelo mesmo motivo: 'jogo:baralho:<id>',
+   * 'jogo:aprovacao:<id>' e, do aluno, 'jogo:historico:<alunoId>' e
+   * 'jogo:avatar:<alunoId>' (J3), que a exclusão do aluno leva junto. */
+  var PREFIXO_HISTORICO_JOGO = 'jogo:historico:';
+  var PREFIXO_AVATAR_JOGO = 'jogo:avatar:';
+  var PREFIXO_APROVACAO_JOGO = 'jogo:aprovacao:';
   /* vetor do documento -> tipo do registro, e a volta */
   var VETORES = { alunos: 'aluno', series: 'serie', aulas: 'aula', resumos: 'resumo', pagamentos: 'pagamento' };
   var VETOR_DO_TIPO = {};
@@ -1449,6 +1455,16 @@
     Object.keys(novo.ajustes).forEach(function (k) {
       var v = novo.ajustes[k];
       if (k.indexOf(PREFIXO_PLANEJAMENTO) === 0 && (!v || v.alunoId === alunoId || !ficam[v.alunoId])) delete novo.ajustes[k];
+      /* Os jogos (J1): o histórico das cartas dele e o boneco (J3) saem como o
+       * planejamento, pela chave, que leva o id do aluno; os órfãos também. A
+       * aprovação de um baralho NÃO é dele (é do baralho): só perde o vínculo. */
+      var doJogo = k.indexOf(PREFIXO_HISTORICO_JOGO) === 0 ? PREFIXO_HISTORICO_JOGO : k.indexOf(PREFIXO_AVATAR_JOGO) === 0 ? PREFIXO_AVATAR_JOGO : null;
+      if (doJogo) {
+        var dono = k.slice(doJogo.length);
+        if (dono === alunoId || !ficam[dono]) delete novo.ajustes[k];
+      } else if (k.indexOf(PREFIXO_APROVACAO_JOGO) === 0 && v && typeof v === 'object' && v.alunoId && (v.alunoId === alunoId || !ficam[v.alunoId])) {
+        novo.ajustes[k] = Object.assign({}, v, { alunoId: null });
+      }
     });
     return abrir().then(function (b) {
       return new Promise(function (resolve, reject) {

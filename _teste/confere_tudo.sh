@@ -407,6 +407,17 @@ roda "planejamento com IA (fase 2)" node _teste/testa_planejamento.js
 # o salvar com a gravacao pendente: a mudanca no meio grava de novo, com o mesmo id
 roda "planejamento (salvar pendente)" node _teste/testa_planejamento_salvar.js
 roda "planejamento --envenenado-zera-sem-comparar" node _teste/testa_planejamento_salvar.js --envenenado-zera-sem-comparar
+# Os jogos (J1): o motor puro (jogos.js) com baralhos sinteticos: o conferidor
+# igual ao jogos/confere_baralho.py, mensagem por mensagem, nos bons, nos 32 com
+# um defeito e nos 6 que nao podem ser recusados; a correcao dos cinco tipos dos
+# dois lados; a aprovacao pelo hash; o monte; o historico; a partida da Trilha;
+# o resumo; o aluno do baralho. Os venenos TEM de ser vistos.
+roda "jogos (J1, motor)"                           node _teste/testa_jogos.js
+roda "jogos --envenenado-sem-equivalente"         node _teste/testa_jogos.js --envenenado-sem-equivalente
+roda "jogos --envenenado-volta-na-hora"           node _teste/testa_jogos.js --envenenado-volta-na-hora
+roda "jogos --envenenado-hash-fixo"               node _teste/testa_jogos.js --envenenado-hash-fixo
+roda "jogos --envenenado-pares-subconjunto"       node _teste/testa_jogos.js --envenenado-pares-subconjunto
+roda "jogos --envenenado-sem-embaralhar"          node _teste/testa_jogos.js --envenenado-sem-embaralhar
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
@@ -1026,6 +1037,20 @@ roda "planejamento --envenenado-salva-duplo"       node "_teste/testa_planejamen
 roda "planejamento --envenenado-sem-preparando"    node "_teste/testa_planejamento_navegador.js" --envenenado-sem-preparando
 roda "planejamento (registro e versao antiga)"      node "_teste/testa_planejamento_registro_navegador.js"
 roda "planejamento --envenenado-cascata-deixa-plano" node "_teste/testa_planejamento_registro_navegador.js" --envenenado-cascata-deixa-plano
+# Os jogos (J1), de ponta a ponta no emulador: o publicador (jogos/publicar_baralhos.py)
+# grava o registro de ajuste que o nuvem.js gravaria, recusa o baralho com erro
+# (a publicacao inteira) e o caminho fora de ajuste:jogo:baralho:; o tablet de teste
+# recebe, e o registro malformado nao quebra a sincronia; a tela Jogos (por aluno,
+# aprovar, Aprovar todas e Tirar do jogo com Desfazer, filtros, Voltar), a aprovacao
+# na nuvem, a republicacao com uma carta mudada, Importar baralho, as 64 cartas,
+# o transbordo no tablet e a exclusao do aluno. Portas 9151 a 9156.
+roda "jogos (J1, publicador, nuvem e tela)"       node "_teste/testa_jogos_navegador.js"
+roda "jogos --envenenado-publicador-sem-conferir" node "_teste/testa_jogos_navegador.js" --envenenado-publicador-sem-conferir
+roda "jogos --envenenado-publicador-escreve-fora" node "_teste/testa_jogos_navegador.js" --envenenado-publicador-escreve-fora
+roda "jogos --envenenado-publicador-sem-carimbo"  node "_teste/testa_jogos_navegador.js" --envenenado-publicador-sem-carimbo
+roda "jogos --envenenado-app-aceita-malformado"   node "_teste/testa_jogos_navegador.js" --envenenado-app-aceita-malformado
+roda "jogos --envenenado-aprovacao-sem-hash"      node "_teste/testa_jogos_navegador.js" --envenenado-aprovacao-sem-hash
+roda "jogos --envenenado-cascata-deixa-historico" node "_teste/testa_jogos_navegador.js" --envenenado-cascata-deixa-historico
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.

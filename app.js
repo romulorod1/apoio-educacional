@@ -1623,6 +1623,12 @@
       fecharLadoALado();
       return;
     }
+    if (topo.id === 'modal-jogos' && jogosNav.baralhoId) {
+      // os jogos (J1): o Voltar no baralho aberto volta à lista dos baralhos, e a janela fica
+      history.pushState({ apoioModal: topo.token }, '');
+      voltarALista();
+      return;
+    }
     if (topo.id === 'modal-planejamento' && $('#modal-leitor-pdf').classList.contains('aberto')) {
       // o leitor ampliado por cima do planejamento: o Voltar fecha o leitor
       history.pushState({ apoioModal: topo.token }, '');
@@ -2051,7 +2057,9 @@
     'modal-bib-compartilhar': true,
     'modal-assistente': true,
     // F5: o Voltar do aparelho fecha só o painel de assunto, e a aula atrás continua aberta
-    'modal-tema': true
+    'modal-tema': true,
+    // os jogos (J1): o Voltar sai do baralho para a lista e, da lista, fecha a janela
+    'modal-jogos': true
   };
 
   function abrirModal(id) {
@@ -3320,11 +3328,14 @@
     desenharAjustes();
     if (modoCelular) desenharCelular();
     atualizarBotaoAssistente();
+    // os jogos (J1): a janela aberta e o botão da Biblioteca seguem o que chegou ou mudou
+    redesenharJogosSeAbertos();
   }
 
   // ================= navegação =================
 
   function ligarEventos() {
+    ligarImportacaoDeBaralhos();
     ligarBuscaAoIndice();
     ligarVoltarDasTelas();
     $$('#abas .aba').forEach(function (b) {
@@ -21744,7 +21755,9 @@
           if (cont) cont.scrollTop = 0;
         } }, [icone('book'), el('span', { class: 'bibl-estante-abrir-texto' }, [
         el('span', { class: 'bibl-forte', texto: 'Estante' }),
-        el('span', { class: 'bibl-pequena', texto: 'livros, Continuar lendo e Minhas listas' })])])
+        el('span', { class: 'bibl-pequena', texto: 'livros, Continuar lendo e Minhas listas' })])]),
+      // os jogos (J1): os baralhos e a conferência das cartas, ao lado da Estante
+      temJogos() ? botaoDosJogos('bib-abrir-jogos', 'btn bibl-estante-abrir jg-abrir') : null
     ]));
     painel.appendChild(pilulasDoAno(caixa, anos, ano, function (a) { bibLivrosNav.anoAssunto = a; redesenhar(); }));
     painel.appendChild(el('p', { class: 'bibl-apoio bibl-assuntos-ajuda', texto:
@@ -22711,6 +22724,7 @@
   function desenharBiblioteca() {
     var corpo = $('#bib-corpo');
     if (!corpo) return;
+    acertarBotaoDosJogosNoTopo();
     carregarBiblioteca().then(function (arv) {
       var cartaoBusca = $('#bib-busca-cartao');
       if (!arv.pacotes.length) {
@@ -32776,6 +32790,8 @@
     });
     caixa.appendChild(el('div', { class: 'cel-bib-busca' }, [icone('search'), campo, limpar]));
     caixa.appendChild(linhaDosExerciciosCelular());
+    // os jogos (J1): a mesma lista e a conferência do tablet, empilhadas; jogar é só no tablet
+    if (temJogos()) caixa.appendChild(botaoDosJogos('cel-bib-jogos', 'btn bibl-estante-abrir jg-abrir jg-abrir-celular'));
     caixa.appendChild(miolo);
     caixa.appendChild(el('p', { class: 'ajuda cel-bib-livros', id: 'cel-bib-livros', texto: 'Os livros ficam no tablet.' }));
     carregarBibliotecaCelular().then(function () {
@@ -35650,6 +35666,441 @@
 
   window.addEventListener('online', atualizarConexaoDoAssistente);
   window.addEventListener('offline', atualizarConexaoDoAssistente);
+
+  // ================= jogos (J1): os baralhos e a conferência dela =================
+  /* O motor puro é o jogos.js (Jogos). Aqui: a janela "Jogos" (a lista dos
+   * baralhos, por aluno, e a conferência carta por carta), a importação por
+   * arquivo e a gravação, no padrão do planejamento: tudo em db.ajustes, que
+   * sobe como registro de ajuste.
+   *   'jogo:baralho:<id>'     o baralho inteiro (quem escreve é o publicador,
+   *                           jogos/publicar_baralhos.py, ou a importação; ela não edita);
+   *   'jogo:aprovacao:<id>'   { cartas: { id: 'aprovada' | 'fora' }, hashes,
+   *                           alunoId, atualizadoEm }: o que ela decidiu, com o
+   *                           hash do conteúdo de cada carta decidida. A carta
+   *                           que muda numa republicação volta a "para conferir";
+   *   'jogo:historico:<aluno>' o histórico das cartas (o J2 grava).
+   * Jogar é do J2: aqui não há botão de jogar nem "Ver como a criança vê". */
+  var jogosNav = { baralhoId: null, filtro: 'todas', recusas: [] };
+  function temJogos() { return typeof Jogos !== 'undefined'; }
+  function podeGravarJogos() { return !leOutraConta() && (!aparelhoSoLe() || celularEdita()); }
+  /* Os baralhos guardados que o aplicativo aceita, e quantos ficaram de fora
+   * por defeito (o registro que chegou malformado da nuvem não quebra nada:
+   * fica no banco como veio e não aparece aqui). */
+  function baralhosDeJogo() {
+    var aj = (db && db.ajustes) || {}, validos = [], defeituosos = 0;
+    if (!temJogos()) return { validos: validos, defeituosos: 0 };
+    Object.keys(aj).forEach(function (k) {
+      if (k.indexOf(Jogos.PREFIXO_BARALHO) !== 0) return;
+      var dado = aj[k], r;
+      try { r = Jogos.conferirParaGravar(dado); } catch (e) { r = { erros: ['ilegível'] }; }
+      if (r.erros.length || r.id !== k.slice(Jogos.PREFIXO_BARALHO.length)) { defeituosos++; return; }
+      var aprovacao = aj[Jogos.PREFIXO_APROVACAO + r.id] || null;
+      var lig = Jogos.alunoDoBaralho(dado, db.alunos || [], aprovacao);
+      validos.push({ id: r.id, dado: dado, aprovacao: aprovacao, alunoId: lig.alunoId, como: lig.como, contas: Jogos.contarEstados(dado, aprovacao) });
+    });
+    validos.sort(function (a, b) { return String(a.dado.baralho.titulo).localeCompare(String(b.dado.baralho.titulo), 'pt-BR'); });
+    return { validos: validos, defeituosos: defeituosos };
+  }
+  function cartasParaConferirNoTotal() {
+    return baralhosDeJogo().validos.reduce(function (s, b) { return s + b.contas.para_conferir; }, 0);
+  }
+  function baralhoDeJogoPorId(id) {
+    return baralhosDeJogo().validos.filter(function (b) { return b.id === id; })[0] || null;
+  }
+  /* Toda gravação dos jogos: no celular da dona, como ação do celular. */
+  function gravarJogos(fazer, depois) {
+    var g = function () { fazer(); return salvarEDepois(depois || function () {}); };
+    return modoCelular ? comoAcaoDoCelular(g) : g();
+  }
+
+  /* O botão que abre a janela: na Biblioteca do tablet (ao lado da Estante e,
+   * sem a lista de assuntos à vista, no alto) e na do celular. O selo diz
+   * quantas cartas esperam a conferência dela, e só aparece quando há. */
+  function botaoDosJogos(id, classe) {
+    var n = temJogos() ? cartasParaConferirNoTotal() : 0;
+    return el('button', { type: 'button', class: classe, id: id,
+      'aria-label': 'Abrir os jogos: os baralhos e a conferência das cartas' + (n ? ' (' + plural(n, 'carta', 'cartas') + ' para conferir)' : ''),
+      aoClick: function () { abrirJogos(); } }, [icone('copiar'), el('span', { class: 'bibl-estante-abrir-texto' }, [
+      el('span', { class: 'bibl-forte', texto: 'Jogos' }),
+      el('span', { class: 'bibl-pequena', texto: 'baralhos e cartas' })]),
+    n ? el('span', { class: 'jg-selo', 'aria-hidden': 'true', texto: String(n) }) : null]);
+  }
+  function acertarBotaoDosJogosNoTopo() {
+    var lugar = $('#bib-jogos-topo-lugar');
+    if (!lugar) return;
+    lugar.innerHTML = '';
+    if (temJogos()) lugar.appendChild(botaoDosJogos('bib-jogos-topo', 'btn bibl-estante-abrir jg-abrir'));
+  }
+
+  function abrirJogos() {
+    if (!temJogos()) return;
+    jogosNav.baralhoId = null;
+    jogosNav.filtro = 'todas';
+    jogosNav.recusas = [];
+    desenharJogos();
+    abrirModal('modal-jogos');
+  }
+  function jogosAbertos() { var m = $('#modal-jogos'); return !!(m && m.classList.contains('aberto')); }
+  function voltarALista() {
+    jogosNav.baralhoId = null;
+    jogosNav.filtro = 'todas';
+    desenharJogos();
+    var c = $('#corpo-modal-jogos');
+    if (c) c.scrollTop = 0;
+  }
+  function redesenharJogosSeAbertos() {
+    acertarBotaoDosJogosNoTopo();
+    if (jogosAbertos()) desenharJogos(true);
+  }
+
+  function desenharJogos(manterRolagem) {
+    var corpo = $('#corpo-modal-jogos'), rodape = $('#rodape-modal-jogos'), titulo = $('#titulo-modal-jogos'), voltar = $('#jogos-voltar');
+    if (!corpo) return;
+    var rolagem = manterRolagem ? corpo.scrollTop : 0;
+    corpo.innerHTML = '';
+    rodape.innerHTML = '';
+    var item = jogosNav.baralhoId ? baralhoDeJogoPorId(jogosNav.baralhoId) : null;
+    if (jogosNav.baralhoId && !item) jogosNav.baralhoId = null;
+    $('#modal-jogos .modal').classList.toggle('jg-no-baralho', !!item);
+    voltar.hidden = !item;
+    if (item) {
+      titulo.textContent = item.dado.baralho.titulo;
+      desenharBaralhoDeJogo(corpo, item);
+    } else {
+      titulo.textContent = 'Jogos';
+      desenharListaDeJogos(corpo);
+    }
+    if (item) {
+      /* No baralho, a ação principal fica fixa e à mão (padrão 3): Aprovar todas
+       * as que esperam. O Voltar é o "Jogos" do alto (e o do aparelho); o
+       * rodapé sem ação some. */
+      if (podeGravarJogos() && item.contas.para_conferir) {
+        rodape.appendChild(el('button', { type: 'button', class: 'btn principal jg-aprovar-todas', id: 'jogos-aprovar-todas', icone: 'check',
+          texto: 'Aprovar todas (' + item.contas.para_conferir + ')', aoClick: function () { aprovarTodasDoBaralho(item); } }));
+      }
+    } else {
+      if (podeGravarJogos()) {
+        rodape.appendChild(el('button', { type: 'button', class: 'btn esquerda', id: 'jogos-importar', icone: 'download', texto: 'Importar baralho',
+          aoClick: function () { $('#entrada-baralho').click(); } }));
+      }
+      rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'jogos-fechar', texto: 'Fechar',
+        aoClick: function () { fecharModal('modal-jogos'); } }));
+    }
+    rodape.hidden = !rodape.children.length;
+    corpo.scrollTop = rolagem;
+  }
+
+  var NOMES_DO_TIPO = { alternativas: 'alternativas', numero: 'número', vf: 'verdadeiro ou falso', pares: 'pares', aberta: 'resposta aberta' };
+  var NOMES_DA_ORIGEM = { lista: 'da lista', livro: 'do livro', mao: 'escrita por você', ia: 'feita pela IA', modelo: 'modelo pronto' };
+
+  function desenharListaDeJogos(corpo) {
+    var b = baralhosDeJogo();
+    corpo.appendChild(el('p', { class: 'ajuda jg-ajuda', texto: 'Os baralhos chegam pela nuvem ou por "Importar baralho". Nenhuma carta entra no jogo antes do seu ok.' }));
+    if (jogosNav.recusas.length) {
+      var caixa = el('div', { class: 'faixa-aviso jg-recusas', id: 'jogos-recusas', role: 'status' }, [
+        el('p', { class: 'u-margem-0', texto: jogosNav.recusas.length === 1 ? 'Um baralho não entrou:' : jogosNav.recusas.length + ' baralhos não entraram:' })]);
+      var ul = el('ul', { class: 'jg-recusas-lista' });
+      jogosNav.recusas.forEach(function (r) {
+        ul.appendChild(el('li', {}, [el('span', { class: 'jg-forte', texto: (r.titulo || 'sem título') + ': ' }),
+          r.erros.slice(0, 3).join('; ') + (r.erros.length > 3 ? '; e mais ' + plural(r.erros.length - 3, 'motivo', 'motivos') : '') + '.']));
+      });
+      caixa.appendChild(ul);
+      corpo.appendChild(caixa);
+    }
+    if (!b.validos.length) {
+      corpo.appendChild(el('div', { class: 'vazio', id: 'jogos-vazio' }, [
+        el('p', { class: 'u-margem-0', texto: 'Nenhum baralho neste aparelho ainda.' }),
+        el('p', { class: 'ajuda u-margem-0', texto: podeGravarJogos() ? 'Quando um baralho chegar, ele aparece aqui para você conferir.' : 'Os baralhos aparecem aqui quando chegam do tablet.' })]));
+    }
+    // por aluno ligado, na ordem do nome; os sem aluno no fim
+    var grupos = {}, ordem = [];
+    b.validos.forEach(function (x) {
+      var k = x.alunoId || '';
+      if (!grupos[k]) { grupos[k] = []; ordem.push(k); }
+      grupos[k].push(x);
+    });
+    ordem.sort(function (a, c) {
+      if (!a) return 1;
+      if (!c) return -1;
+      return String((alunoPorId(a) || {}).nome || '').localeCompare(String((alunoPorId(c) || {}).nome || ''), 'pt-BR');
+    });
+    ordem.forEach(function (k) {
+      var aluno = k ? alunoPorId(k) : null;
+      var secao = el('section', { class: 'jg-grupo', 'data-aluno': k || 'sem-aluno' }, [
+        el('h4', { class: 'jg-grupo-titulo', texto: aluno ? aluno.nome : 'Sem aluno' })]);
+      grupos[k].forEach(function (x) { secao.appendChild(linhaDoBaralho(x)); });
+      corpo.appendChild(secao);
+    });
+    if (b.defeituosos) {
+      corpo.appendChild(el('p', { class: 'ajuda', id: 'jogos-defeituosos', texto: b.defeituosos === 1 ? 'Um baralho que chegou com defeito ficou de fora desta lista.' :
+        b.defeituosos + ' baralhos que chegaram com defeito ficaram de fora desta lista.' }));
+    }
+  }
+  function linhaDoBaralho(x) {
+    var bb = x.dado.baralho, n = x.contas;
+    return el('button', { type: 'button', class: 'jg-baralho', 'data-baralho': x.id,
+      aoClick: function () { jogosNav.baralhoId = x.id; jogosNav.filtro = 'todas'; desenharJogos(); } }, [
+      el('span', { class: 'jg-baralho-texto' }, [
+        el('span', { class: 'jg-baralho-titulo', texto: bb.titulo }),
+        el('span', { class: 'jg-baralho-sub', texto: [bb.materia, bb.ano, plural(n.total, 'carta', 'cartas')].filter(Boolean).join(' · ') }),
+        el('span', { class: 'jg-baralho-sub', texto: (n.aprovada === n.total ? 'todas aprovadas' : n.aprovada + ' de ' + n.total + ' aprovadas') +
+          (n.fora ? ' · ' + n.fora + ' fora do jogo' : '') })
+      ]),
+      n.para_conferir ? el('span', { class: 'jg-pendentes', texto: n.para_conferir + ' para conferir' }) : el('span', { class: 'jg-ok' }, [icone('check', 'tudo conferido')]),
+      icone('chr')
+    ]);
+  }
+
+  /* As frações escritas "3/4" viram fração empilhada; o resto fica texto. */
+  function textoComFracoes(texto) {
+    var s = String(texto === undefined || texto === null ? '' : texto), partes = [], re = /(^|[^\d/])(\d{1,3})\/(\d{1,3})(?![\d/])/g, ultimo = 0, m;
+    while ((m = re.exec(s))) {
+      var ini = m.index + m[1].length;
+      if (ini > ultimo) partes.push(document.createTextNode(s.slice(ultimo, ini)));
+      partes.push(el('span', { class: 'jg-fracao', 'aria-label': m[2] + ' sobre ' + m[3] }, [el('span', { class: 'jg-fracao-n', texto: m[2] }), el('span', { class: 'jg-fracao-d', texto: m[3] })]));
+      ultimo = ini + m[2].length + 1 + m[3].length;
+    }
+    if (ultimo < s.length) partes.push(document.createTextNode(s.slice(ultimo)));
+    return partes;
+  }
+  /* A figura da carta: o relógio de ponteiros ou o termômetro, pequenos. */
+  function figuraDaCarta(f) {
+    if (!f || typeof f !== 'object') return null;
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+    s.setAttribute('class', 'jg-figura');
+    s.setAttribute('viewBox', '0 0 64 64');
+    s.setAttribute('role', 'img');
+    if (f.tipo === 'relogio') {
+      var h = Number(f.h) % 12, mi = Number(f.m);
+      s.setAttribute('aria-label', 'Relógio marcando ' + f.h + ' h ' + (mi < 10 ? '0' : '') + mi);
+      var ah = (h + mi / 60) * 30 * Math.PI / 180, am = mi * 6 * Math.PI / 180;
+      s.innerHTML = '<circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { var a = i * 30 * Math.PI / 180; return '<line x1="' + (32 + 24 * Math.sin(a)).toFixed(1) + '" y1="' + (32 - 24 * Math.cos(a)).toFixed(1) + '" x2="' + (32 + 27 * Math.sin(a)).toFixed(1) + '" y2="' + (32 - 27 * Math.cos(a)).toFixed(1) + '" stroke="currentColor" stroke-width="2"/>'; }).join('') +
+        '<line x1="32" y1="32" x2="' + (32 + 14 * Math.sin(ah)).toFixed(1) + '" y2="' + (32 - 14 * Math.cos(ah)).toFixed(1) + '" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' +
+        '<line x1="32" y1="32" x2="' + (32 + 21 * Math.sin(am)).toFixed(1) + '" y2="' + (32 - 21 * Math.cos(am)).toFixed(1) + '" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="32" r="2.5" fill="currentColor"/>';
+      return s;
+    }
+    if (f.tipo === 'termometro') {
+      var g = Math.max(-10, Math.min(50, Number(f.graus))), y = 46 - (g + 10) * 38 / 60;
+      s.setAttribute('aria-label', 'Termômetro marcando ' + f.graus + ' °C');
+      s.innerHTML = '<rect x="27" y="6" width="10" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
+        '<circle cx="32" cy="52" r="8" fill="currentColor"/><rect x="30" y="' + y.toFixed(1) + '" width="4" height="' + (52 - y).toFixed(1) + '" fill="currentColor"/>' +
+        '<text x="44" y="' + (y + 4).toFixed(1) + '" font-size="10" fill="currentColor">' + String(f.graus).replace(/[<&]/g, '') + '°</text>';
+      return s;
+    }
+    return null;
+  }
+  function respostaDaCarta(c) {
+    if (c.tipo === 'alternativas') {
+      var ul = el('ol', { class: 'jg-alternativas' });
+      (c.alternativas || []).forEach(function (a, i) {
+        var certa = i === c.certa;
+        ul.appendChild(el('li', { class: 'jg-alternativa' + (certa ? ' certa' : '') }, [certa ? icone('check', 'a certa') : el('span', { class: 'jg-marca-vazia', 'aria-hidden': 'true' })].concat(textoComFracoes(a))));
+      });
+      return ul;
+    }
+    if (c.tipo === 'numero') {
+      var linha = el('p', { class: 'jg-resposta' }, [el('span', { class: 'jg-forte', texto: 'Resposta: ' })].concat(textoComFracoes(String(c.resposta)),
+        c.unidade ? [' ' + c.unidade] : [], c.simplificar ? [' (só a fração simplificada vale)'] : []));
+      var extra = [];
+      if (c.conta) extra.push('o aplicativo conferiu a conta ' + c.conta);
+      if (Array.isArray(c.aceita) && c.aceita.length) extra.push('também vale ' + c.aceita.join(', '));
+      return el('div', {}, [linha, extra.length ? el('p', { class: 'jg-apoio', texto: extra.join('; ') + '.' }) : null]);
+    }
+    if (c.tipo === 'vf') return el('p', { class: 'jg-resposta' }, [el('span', { class: 'jg-forte', texto: 'Resposta: ' }), c.resposta ? 'verdadeiro' : 'falso']);
+    if (c.tipo === 'pares') {
+      var lista = el('ul', { class: 'jg-pares' });
+      (c.pares || []).forEach(function (p) {
+        lista.appendChild(el('li', { class: 'jg-par' }, [el('span', { class: 'jg-par-lado' }, textoComFracoes(p[0])), icone('swap'), el('span', { class: 'jg-par-lado' }, textoComFracoes(p[1]))]));
+      });
+      return lista;
+    }
+    if (c.tipo === 'aberta') return el('p', { class: 'jg-resposta' }, [el('span', { class: 'jg-forte', texto: 'Resposta esperada: ' })].concat(textoComFracoes(c.resposta_esperada)));
+    return null;
+  }
+
+  var ROTULO_DO_ESTADO = { aprovada: 'aprovada', fora: 'fora do jogo', para_conferir: 'para conferir' };
+  function cartaDoBaralho(item, c, n, estado) {
+    var podeMudar = podeGravarJogos();
+    var acoes = el('div', { class: 'jg-carta-acoes' });
+    if (podeMudar) {
+      if (estado === 'aprovada') {
+        acoes.appendChild(el('button', { type: 'button', class: 'btn jg-aprovada', 'data-acao': 'desaprovar', 'aria-pressed': 'true',
+          'aria-label': 'Aprovada. Toque para voltar a conferir', icone: 'check', texto: 'Aprovada',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'para_conferir'), null); } }));
+      } else {
+        acoes.appendChild(el('button', { type: 'button', class: 'btn jg-aprovar', 'data-acao': 'aprovar', icone: 'check', texto: 'Aprovar',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'aprovada'), null); } }));
+      }
+      if (estado !== 'fora') {
+        acoes.appendChild(el('button', { type: 'button', class: 'btn jg-tirar', 'data-acao': 'tirar', texto: 'Tirar do jogo',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'fora'), 'Carta ' + n + ' fora do jogo.'); } }));
+      }
+    }
+    var origem = [NOMES_DA_ORIGEM[c.origem] || c.origem, c.de_onde].filter(Boolean).join(', ');
+    return el('article', { class: 'jg-carta est-' + estado, 'data-carta': c.id, 'data-estado': estado }, [
+      el('div', { class: 'jg-carta-cabeca' }, [
+        el('span', { class: 'jg-carta-n', texto: String(n) }),
+        el('span', { class: 'jg-carta-comando', texto: c.comando }),
+        el('span', { class: 'jg-tag', texto: NOMES_DO_TIPO[c.tipo] || c.tipo }),
+        el('span', { class: 'jg-estado est-' + estado }, [estado === 'aprovada' ? icone('check') : null, ROTULO_DO_ESTADO[estado]])
+      ]),
+      c.enunciado ? el('p', { class: 'jg-enunciado' }, textoComFracoes(c.enunciado)) : null,
+      figuraDaCarta(c.figura),
+      respostaDaCarta(c),
+      c.dica ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Dica: ' })].concat(textoComFracoes(c.dica))) : null,
+      c.explicacao ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Por quê: ' })].concat(textoComFracoes(c.explicacao))) : null,
+      el('p', { class: 'jg-apoio jg-de-onde', texto: [c.assunto, 'vale ' + plural(c.premio, 'casa', 'casas'), origem].filter(Boolean).join(' · ') }),
+      c.confirmar ? el('p', { class: 'jg-confirmar' }, [icone('alerta'), 'Confirmar: ' + c.confirmar]) : null,
+      acoes
+    ]);
+  }
+  function mapa(k, v) { var o = {}; o[k] = v; return o; }
+  /* Aprovar todas as que esperam a conferência (com Desfazer). */
+  function aprovarTodasDoBaralho(item) {
+    var est = Jogos.estadoDasCartas(item.dado, db.ajustes && db.ajustes[Jogos.PREFIXO_APROVACAO + item.id]), mud = {};
+    (item.dado.cartas || []).forEach(function (c) { if (est[c.id] === 'para_conferir') mud[c.id] = 'aprovada'; });
+    if (!Object.keys(mud).length) return;
+    mudarCartasDoBaralho(item, mud, plural(Object.keys(mud).length, 'carta aprovada', 'cartas aprovadas') + '.');
+  }
+
+  function desenharBaralhoDeJogo(corpo, item) {
+    var bb = item.dado.baralho, est = Jogos.estadoDasCartas(item.dado, item.aprovacao), n = item.contas;
+    var grade = el('div', { class: 'jg-grade' });
+    var lista = el('div', { class: 'jg-lista' });
+    lista.appendChild(el('p', { class: 'jg-sub', texto: [bb.materia, bb.ano, bb.nivel, plural(n.total, 'carta', 'cartas')].filter(Boolean).join(' · ') }));
+    var filtros = el('div', { class: 'jg-filtros', role: 'group', 'aria-label': 'Mostrar' });
+    [['todas', 'Todas', n.total], ['para_conferir', 'Para conferir', n.para_conferir], ['fora', 'Fora', n.fora]].forEach(function (f) {
+      var on = jogosNav.filtro === f[0];
+      filtros.appendChild(el('button', { type: 'button', class: 'chip-filtro jg-filtro' + (on ? ' ativo' : ''), 'data-filtro': f[0], 'aria-pressed': on ? 'true' : 'false',
+        texto: f[1] + ' · ' + f[2], aoClick: function () { jogosNav.filtro = f[0]; desenharJogos(); } }));
+    });
+    lista.appendChild(filtros);
+    var mostradas = 0;
+    (item.dado.cartas || []).forEach(function (c, i) {
+      var e = est[c.id];
+      if (jogosNav.filtro !== 'todas' && e !== jogosNav.filtro) return;
+      mostradas++;
+      lista.appendChild(cartaDoBaralho(item, c, i + 1, e));
+    });
+    if (!mostradas) lista.appendChild(el('p', { class: 'ajuda', id: 'jogos-filtro-vazio', texto: jogosNav.filtro === 'fora' ? 'Nenhuma carta fora do jogo.' : 'Nenhuma carta esperando a sua conferência.' }));
+
+    // o apoio: a conta da conferência, o Aprovar todas, o aluno e o que confirmar
+    var lado = el('aside', { class: 'jg-lado', 'aria-label': 'Conferência do baralho' });
+    lado.appendChild(el('div', { class: 'jg-conta' }, [
+      el('p', { class: 'jg-conta-n', id: 'jogos-conta', texto: n.aprovada + ' de ' + n.total + ' aprovadas' }),
+      el('p', { class: 'jg-apoio', texto: [n.para_conferir ? n.para_conferir + ' para conferir' : 'nenhuma para conferir', n.fora ? n.fora + ' fora do jogo' : ''].filter(Boolean).join(' · ') })
+    ]));
+    lado.appendChild(linhaDoAlunoDoBaralho(item));
+    var notas = [];
+    if (bb.motivo) notas.push(el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Para quê: ' }), bb.motivo]));
+    (Array.isArray(bb.confirmar) ? bb.confirmar : []).forEach(function (t) { notas.push(el('p', { class: 'jg-confirmar' }, [icone('alerta'), 'Confirmar: ' + t])); });
+    if (notas.length) lado.appendChild(el('div', { class: 'jg-notas' }, notas));
+    if (!podeGravarJogos()) lado.appendChild(el('p', { class: 'ajuda', texto: 'Para aprovar as cartas, use o tablet.' }));
+    grade.appendChild(lista);
+    grade.appendChild(lado);
+    corpo.appendChild(grade);
+  }
+
+  /* O aluno do baralho: o ligado pelo nome do `para` (se houver um só aluno com
+   * esse nome) ou o que ela escolheu; ela troca aqui. */
+  function linhaDoAlunoDoBaralho(item) {
+    var aluno = item.alunoId ? alunoPorId(item.alunoId) : null;
+    var caixa = el('div', { class: 'jg-aluno' }, [el('label', { class: 'jg-forte', for: 'jogos-aluno', texto: 'Aluno' })]);
+    if (!podeGravarJogos()) { caixa.appendChild(el('p', { class: 'u-margem-0', texto: aluno ? aluno.nome : 'Sem aluno' })); return caixa; }
+    var sel = el('select', { id: 'jogos-aluno', class: 'campo jg-aluno-campo' });
+    sel.appendChild(el('option', { value: '', texto: aluno ? aluno.nome : 'Escolha o aluno' }));
+    (db.alunos || []).filter(function (a) { return a.ativo !== false && (!aluno || a.id !== aluno.id); })
+      .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); })
+      .forEach(function (a) { sel.appendChild(el('option', { value: a.id, texto: a.nome })); });
+    sel.addEventListener('change', function () {
+      var v = sel.value;
+      if (!v) return;
+      var chave = Jogos.PREFIXO_APROVACAO + item.id;
+      gravarJogos(function () {
+        db.ajustes = db.ajustes || {};
+        db.ajustes[chave] = Object.assign({}, db.ajustes[chave] || { cartas: {}, hashes: {} }, { alunoId: v, atualizadoEm: new Date().toISOString() });
+      }, function () { redesenharJogosSeAbertos(); });
+    });
+    caixa.appendChild(sel);
+    if (aluno && item.como === 'pelo_nome') caixa.appendChild(el('p', { class: 'jg-apoio', texto: 'Ligado pelo nome do baralho.' }));
+    if (!aluno && item.como === 'mais_de_um') caixa.appendChild(el('p', { class: 'jg-apoio', texto: 'Há mais de um aluno com esse nome: escolha qual.' }));
+    return caixa;
+  }
+
+  /* Muda o estado de cartas de um baralho e grava. Com `texto`, o aviso traz o
+   * Desfazer, que volta SÓ essas cartas ao que eram (as que ela mudou de novo
+   * depois ficam como ela deixou). */
+  function mudarCartasDoBaralho(item, mudancas, texto) {
+    if (!podeGravarJogos()) return;
+    var chave = Jogos.PREFIXO_APROVACAO + item.id;
+    var antes = Jogos.estadoDasCartas(item.dado, db.ajustes && db.ajustes[chave]);
+    var doCelular = modoCelular;
+    gravarJogos(function () {
+      db.ajustes = db.ajustes || {};
+      db.ajustes[chave] = Jogos.mudarAprovacao(item.dado, db.ajustes[chave], mudancas, new Date().toISOString());
+    }, function (gravou) {
+      redesenharJogosSeAbertos();
+      if (!texto || !gravou) return;
+      avisar(texto, 'Desfazer', function () {
+        var agora = Jogos.estadoDasCartas(item.dado, db.ajustes && db.ajustes[chave]), volta = {};
+        Object.keys(mudancas).forEach(function (id) { if (agora[id] === mudancas[id]) volta[id] = antes[id]; });
+        if (!Object.keys(volta).length) { avisar('Essas cartas já mudaram de novo: nada a desfazer.'); return; }
+        var desfazer = function () {
+          db.ajustes[chave] = Jogos.mudarAprovacao(item.dado, db.ajustes[chave], volta, new Date().toISOString());
+          return salvarEDepois(function (ok) { redesenharJogosSeAbertos(); if (ok) avisar('Alteração desfeita.'); });
+        };
+        if (doCelular) comoAcaoDoCelular(desfazer); else desfazer();
+      });
+    });
+  }
+
+  /* Importar baralho: um .json com um baralho ou uma lista. Cada um passa
+   * pelo conferidor; o recusado não entra, e o motivo fica à vista. O baralho
+   * que já existe é trocado pelo novo (as aprovações dela ficam: a carta que
+   * mudou volta a conferir). */
+  function importarBaralhos(texto) {
+    var r = Jogos.lerArquivoDeBaralhos(texto);
+    jogosNav.recusas = r.recusas;
+    var novos = 0, trocados = 0, iguais = 0;
+    var aplicar = function () {
+      db.ajustes = db.ajustes || {};
+      r.baralhos.forEach(function (d) {
+        var chave = Jogos.PREFIXO_BARALHO + d.baralho.id, antes = db.ajustes[chave];
+        if (antes && Jogos.canonico(antes) === Jogos.canonico(d)) { iguais++; return; }
+        if (antes) trocados++; else novos++;
+        db.ajustes[chave] = JSON.parse(JSON.stringify(d));
+      });
+    };
+    var frase = function () {
+      var partes = [];
+      if (novos) partes.push(novos === 1 ? '1 baralho novo' : novos + ' baralhos novos');
+      if (trocados) partes.push(trocados === 1 ? '1 baralho atualizado' : trocados + ' baralhos atualizados');
+      if (iguais) partes.push(iguais === 1 ? '1 já estava igual' : iguais + ' já estavam iguais');
+      if (r.recusas.length) partes.push(r.recusas.length === 1 ? '1 recusado' : r.recusas.length + ' recusados');
+      return partes.length ? partes.join(', ') + '.' : 'Nada para importar.';
+    };
+    if (!r.baralhos.length) { desenharJogos(); avisar(frase()); return; }
+    gravarJogos(aplicar, function (gravou) {
+      redesenharJogosSeAbertos();
+      if (gravou) avisar(frase());
+    });
+  }
+  function ligarImportacaoDeBaralhos() {
+    var entrada = $('#entrada-baralho');
+    if (!entrada || entrada._ligada) return;
+    entrada._ligada = true;
+    entrada.addEventListener('change', function () {
+      var arq = entrada.files && entrada.files[0];
+      entrada.value = '';
+      if (!arq) return;
+      if (arq.size > 4 * 1024 * 1024) { jogosNav.recusas = [{ titulo: arq.name, erros: ['o arquivo passa de 4 MB'] }]; desenharJogos(); return; }
+      arq.text().then(importarBaralhos, function () { avisar('Não consegui ler o arquivo.'); });
+    });
+    var voltar = $('#jogos-voltar');
+    if (voltar) voltar.addEventListener('click', voltarALista);
+  }
 
   // ================= partida =================
 

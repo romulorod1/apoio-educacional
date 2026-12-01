@@ -221,6 +221,9 @@ var ARQUIVOS = [
   './planejamento.js',
   /* O assistente só de leitura (fase 3): as ferramentas que leem o banco. */
   './assistente.js',
+  /* Os jogos (J1): o motor puro dos baralhos. Fora da lista, o app.js novo
+   * abriria a Biblioteca sem o Jogos depois de uma atualização sem sinal. */
+  './jogos.js',
   './app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

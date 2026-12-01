@@ -4802,3 +4802,97 @@ body.modo-celular .celular .cel-bib-pe-pdf .btn:disabled { opacity: 1; color: va
 /* o gabarito é dela: o rótulo em cima do nome e a linha calma embaixo */
 .bib-pdf-so-voce { display: block; margin-bottom: 2px; color: var(--navy); font-size: var(--letra-14); }
 .bib-pdf-aviso-gabarito { margin: 4px 0 0; font-size: var(--letra-14); line-height: 1.4; color: var(--novidades-subtitulo); }
+
+/* ==================== jogos (J1): os baralhos e a conferência ==================== */
+/* O atalho na Biblioteca: ao lado da Estante (a lista de assuntos) e, sem ela à
+   vista, no alto; o selo é o número de cartas que esperam a conferência dela
+   (padrão 5.4: selo só para pendência real). */
+.jg-abrir { position: relative; }
+.jg-selo { flex: none; min-width: 24px; padding: 2px 8px; border-radius: 999px; background: var(--aviso-fundo); border: 1px solid var(--aviso-borda);
+  color: var(--aviso-texto); font-size: var(--letra-12); font-weight: var(--peso-forte); text-align: center; }
+.jg-topo-lugar:empty { display: none; }
+#tela-biblioteca.bibl-com-assuntos .jg-topo-lugar { display: none; }
+.jg-abrir-celular { width: 100%; justify-content: flex-start; margin: 4px 0 12px; }
+.jg-abrir-celular .bibl-estante-abrir-texto { flex: 1 1 auto; }
+/* a janela: larga no tablet (lista 70%, apoio 30%: padrão 4); no celular, tela cheia e empilhada */
+.modal.jg-modal { max-width: min(1180px, 96vw); height: 94vh; max-height: 94vh; }
+.jg-modal .modal-cabecalho h3 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.jg-voltar { flex: none; }
+.jg-voltar[hidden] { display: none; }
+.jg-ajuda { margin: 0 0 12px; }
+.jg-recusas-lista { margin: 6px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+.jg-forte { font-weight: var(--peso-forte); color: var(--navy); }
+.jg-grupo { margin: 0 0 16px; }
+.jg-grupo-titulo { margin: 0 0 8px; font-size: var(--letra-14); font-weight: var(--peso-forte); color: var(--muted); }
+.jg-baralho { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--alvo); margin: 0 0 8px; padding: 10px 14px;
+  border: 1px solid var(--fio); border-radius: var(--raio); background: var(--branco); color: var(--texto); font-family: inherit; text-align: left; cursor: pointer; }
+.jg-baralho:hover { background: var(--soft); }
+.jg-baralho > .ico { flex: none; color: var(--muted); }
+.jg-baralho-texto { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.jg-baralho-titulo { font-size: var(--letra-16); font-weight: var(--peso-forte); color: var(--navy); }
+.jg-baralho-sub { font-size: var(--letra-14); color: var(--muted); }
+.jg-pendentes { flex: none; max-width: 40%; padding: 4px 10px; border-radius: 999px; background: var(--aviso-fundo); border: 1px solid var(--aviso-borda);
+  color: var(--aviso-texto); font-size: var(--letra-14); font-weight: var(--peso-forte); text-align: center; overflow-wrap: anywhere; }
+.jg-ok { flex: none; color: var(--teal-texto); display: inline-flex; }
+/* o baralho aberto */
+.jg-grade { display: flex; flex-direction: column; gap: 16px; }
+.jg-sub { margin: 0 0 10px; font-size: var(--letra-14); color: var(--muted); overflow-wrap: anywhere; }
+.jg-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.jg-filtro { min-height: var(--alvo); padding: 8px 14px; }
+.jg-carta { margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--fio); border-radius: var(--raio); background: var(--branco); overflow-wrap: anywhere; }
+.jg-carta.est-para_conferir { border-color: var(--aviso-borda); }
+.jg-carta.est-fora { background: var(--soft); }
+.jg-carta.est-fora .jg-enunciado, .jg-carta.est-fora .jg-resposta { color: var(--muted); }
+.jg-carta-cabeca { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.jg-carta-n { flex: none; min-width: 24px; color: var(--muted); font-size: var(--letra-14); }
+.jg-carta-comando { flex: 1 1 10rem; min-width: 0; font-weight: var(--peso-forte); color: var(--navy); }
+.jg-tag { flex: none; padding: 2px 10px; border: 1px solid var(--fio); border-radius: 999px; font-size: var(--letra-12); color: var(--muted); }
+.jg-estado { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--letra-14); font-weight: var(--peso-forte); }
+.jg-estado .ico { width: 16px; height: 16px; }
+.jg-estado.est-aprovada { color: var(--teal-texto); }
+.jg-estado.est-para_conferir { color: var(--aviso-texto); }
+.jg-estado.est-fora { color: var(--muted); }
+.jg-enunciado { margin: 8px 0 6px; font-size: var(--letra-16); line-height: 1.45; }
+.jg-figura { display: block; width: 72px; height: 72px; margin: 4px 0 6px; color: var(--navy); }
+.jg-alternativas { margin: 6px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.jg-alternativa { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--soft); }
+.jg-alternativa.certa { background: var(--teal-claro); color: var(--info-texto); font-weight: var(--peso-forte); }
+.jg-alternativa .ico, .jg-marca-vazia { flex: none; width: 18px; height: 18px; }
+.jg-resposta { margin: 6px 0; }
+.jg-pares { margin: 6px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.jg-par { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--soft); }
+.jg-par .ico { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.jg-par-lado { flex: 1 1 0; min-width: 0; }
+.jg-apoio { margin: 4px 0; font-size: var(--letra-14); line-height: 1.45; color: var(--texto); }
+.jg-de-onde { color: var(--muted); }
+.jg-confirmar { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: var(--aviso-fundo);
+  color: var(--aviso-texto); font-size: var(--letra-14); }
+.jg-confirmar .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.jg-carta-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.jg-carta-acoes .btn { min-height: var(--alvo); }
+.jg-aprovada { color: var(--teal-texto); border-color: var(--info-borda); background: var(--teal-claro); }
+.jg-fracao { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; margin: 0 .1em; font-weight: var(--peso-forte); }
+.jg-fracao-n { padding: 0 .15em; }
+.jg-fracao-d { padding: 0 .15em; border-top: 1.5px solid currentColor; }
+/* o apoio: a conta, o Aprovar todas, o aluno e o que confirmar */
+.jg-lado { display: flex; flex-direction: column; gap: 12px; }
+.jg-conta { padding: 12px 14px; border-radius: var(--raio); background: var(--soft); }
+.jg-conta-n { margin: 0; font-size: var(--letra-20); font-weight: var(--peso-forte); color: var(--navy); }
+.jg-aprovar-todas { white-space: normal; }
+#rodape-modal-jogos[hidden] { display: none; }
+.jg-aluno { display: flex; flex-direction: column; gap: 6px; }
+.jg-aluno-campo { width: 100%; min-height: var(--alvo); }
+.jg-notas { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .jg-no-baralho .jg-grade { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); align-items: start; }
+  .jg-no-baralho .jg-lado { position: sticky; top: 0; }
+}
+body.modo-celular #modal-jogos { padding: 8px 0 0; align-items: stretch; }
+body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-width: 100%; border-radius: 16px 16px 0 0; }
+@media (max-width: 480px) {
+  #rodape-modal-jogos { flex-direction: column-reverse; align-items: stretch; }
+  #rodape-modal-jogos .btn { width: 100%; margin: 0; }
+  #rodape-modal-jogos .esquerda { margin-right: 0; }
+  .jg-carta-acoes .btn { flex: 1 1 8rem; }
+}
+/* ==================== jogos (J1, fim) ==================== */
