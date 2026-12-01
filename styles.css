@@ -5517,6 +5517,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-fg-bloco: #FFF4DC; --jogo-fg-tinta: #3B2A4A; --jogo-fg-apoio: #584A66;
 }
 #modal-jogo-trilha[data-visual="meio"], #modal-jogo-fim[data-visual="meio"], #modal-jogo-album[data-visual="meio"] {
+  --jogo-fonte-titulo: var(--fonte-ui); --jogo-peso-forte: 700; --jogo-l-titulo: var(--jogo-letra-20);
   --jogo-duelo: #FFFFFF; --jogo-duelo-forma: #1F5FA6; --jogo-duelo-borda: #1F5FA6;
   --jogo-fg-papel: #FFFFFF; --jogo-fg-borda: #D8D0BE; --jogo-fg-ouro: #B8860B; --jogo-fg-faixa: #E4DDCD; --jogo-fg-brilho: rgba(255,255,255,.5);
   --jogo-fg-estrela: #E0A800; --jogo-fg-vazio: #BFB6A2; --jogo-fg-sombra: #ECE6D8; --jogo-fg-sombra-forma: #D6CDB9;
@@ -5525,6 +5526,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-a0-forma: #E8623C; --jogo-a1-forma: #2F7FD1; --jogo-a2-forma: #1E9E5A; --jogo-a3-forma: #C2185B;
 }
 #modal-jogo-trilha[data-visual="sobrio"], #modal-jogo-fim[data-visual="sobrio"], #modal-jogo-album[data-visual="sobrio"] {
+  --jogo-fonte-titulo: var(--fonte-ui); --jogo-peso-forte: 700; --jogo-l-titulo: var(--jogo-letra-20);
   --jogo-duelo: rgba(127,179,255,.16); --jogo-duelo-forma: #7FB3FF; --jogo-duelo-borda: #7FB3FF;
   --jogo-fg-papel: #1E2B3D; --jogo-fg-borda: #3A4F69; --jogo-fg-ouro: #FFC857; --jogo-fg-faixa: #263447; --jogo-fg-brilho: rgba(255,255,255,.14);
   --jogo-fg-estrela: #FFC857; --jogo-fg-vazio: #4B6584; --jogo-fg-sombra: #1D2A3B; --jogo-fg-sombra-forma: #2B3B51;

@@ -655,7 +655,7 @@
    * baralhos (o que dá para conquistar) e o que já foi conquistado. */
   function figurinhas(historico, baralhos) {
     var hist = ehObjeto(historico) ? historico : {};
-    var porChave = {}, ordem = [], assuntoDaCarta = {};
+    var porChave = Object.create(null), ordem = [], assuntoDaCarta = Object.create(null);
     (Array.isArray(baralhos) ? baralhos : []).forEach(function (d) {
       if (!ehObjeto(d) || !ehObjeto(d.baralho) || typeof d.baralho.id !== 'string' || !d.baralho.id) return;
       var bid = d.baralho.id;
@@ -1105,8 +1105,14 @@
     if (escudo) delete e.escudos[id];
     return { cartaId: escolhida, voltou: voltou, escudo: escudo };
   }
+  function quemEntrouNaUltimaVolta(e, jogId) {
+    var lim = e.modo === 'circuito' ? (e.voltas > 1 ? e.meta - CASAS_DO_CIRCUITO : e.meta - 5) : e.casas - 5;
+    if (e.posicoes[jogId] > 0 && e.posicoes[jogId] >= lim) return jogId;
+    var outro = e.jogadores.filter(function (j) { return e.posicoes[j.id] > 0 && e.posicoes[j.id] >= lim; })[0];
+    return outro ? outro.id : jogId;
+  }
   function fimOuProxima(e, jogId, maisUma) {
-    if (!e.ultimaVolta && naUltimaVolta(e)) e.ultimaVolta = { jogadorId: jogId, rodada: e.rodada };
+    if (!e.ultimaVolta && naUltimaVolta(e)) e.ultimaVolta = { jogadorId: quemEntrouNaUltimaVolta(e, jogId), rodada: e.rodada };
     if (e.posicoes[jogId] >= e.meta) { e.fim = { motivo: 'chegada', vencedor: jogId }; return e; }
     if (!maisUma) passarAVez(e);
     if (!proximaCarta(e)) e.fim = { motivo: 'monte', vencedor: lider(e) };

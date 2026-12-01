@@ -36350,11 +36350,15 @@
    * o álbum aberto do fim já conta as respostas dela (a mesma conta do fim). */
   function albumDoAluno(alunoId, partida) {
     try {
-      var hist = historicoDoAluno(alunoId);
+      var hist = historicoDoAluno(alunoId), baralhos = baralhosDoAlbum(alunoId);
       if (partida && partida.alunoId === alunoId && !partida.historicoGravado) {
+        if (!baralhos.some(function (d) { return d && d.baralho && d.baralho.id === partida.baralhoId; })) {
+          var b = baralhoDeJogoPorId(partida.baralhoId);
+          if (b) baralhos = baralhos.concat([b.dado]);
+        }
         hist = Jogos.registrarPartida(hist, partida.id, partida.baralhoId, partida.estado.registros.filter(function (r) { return r.jogadorId === alunoId; }), new Date()).historico;
       }
-      return Jogos.figurinhas(hist, baralhosDoAlbum(alunoId));
+      return Jogos.figurinhas(hist, baralhos);
     } catch (e) { return { lista: [], ganhas: 0, douradas: 0 }; }
   }
   function fraseDoAlbum(al) {
@@ -37909,7 +37913,7 @@
     var premio = [iconeDoJogo('estrela'), 'Vale ' + plural(vale, 'casa', 'casas')], selo = null;
     if (e.modo === 'circuito' && !ret && e.aberta) {
       var v = valeNoCircuito(e, !!jogoTrilha.partida.dica);
-      premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais 1' : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
+      premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais ' + v.extra : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
       if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dobro']);
       else if (e.aberta.tipo === 'atalho') selo = el('span', { class: 'jt-tag jt-tag-atalho', id: 'jt-selo-atalho' }, [iconeDoJogo('ponte'), 'Atalho']);
     }
@@ -38041,10 +38045,13 @@
    * ou em voz alta, e a professora marca cada um. */
   function dueloMarcadoPelaProfessora(c, ids, du) {
     var mostrou = !!du.mostrou;
+    var fig = figuraDaCarta(c.figura);
+    if (fig) fig.setAttribute('class', fig.getAttribute('class') + ' jt-figura jt-duelo-figura');
     var caixa = el('div', { class: 'jt-duelo-juiz' }, [
       el('div', { class: 'jt-duelo-faixa' }, [el('span', { class: 'jt-duelo-marca' }, [iconeDoJogo('duelo'), 'Duelo']), el('span', { class: 'jt-duelo-regra', texto: 'Cada acerto anda 1. Ninguém volta.' })]),
-      el('h3', { class: 'jt-duelo-comando', texto: c.comando }),
-      c.enunciado ? el('p', { class: 'jt-duelo-enunciado' }, textoComFracoes(c.enunciado)) : null,
+      el('div', { class: 'jt-metade-pergunta' }, [fig, el('div', { class: 'jt-metade-texto' }, [
+        el('h3', { class: 'jt-duelo-comando', texto: c.comando }),
+        c.enunciado ? el('p', { class: 'jt-duelo-enunciado' }, textoComFracoes(c.enunciado)) : null])]),
       el('p', { class: 'jt-nota', texto: 'Os dois respondem no papel, sem mostrar. Depois, mostre a resposta.' })
     ]);
     if (!mostrou) {
@@ -38056,10 +38063,12 @@
     caixa.appendChild(el('div', { class: 'jt-esperada' }, [el('b', { texto: 'Resposta esperada: ' })].concat(textoComFracoes(certo))));
     caixa.appendChild(el('p', { class: 'jt-nota', texto: 'Quem marca é você:' }));
     ids.forEach(function (id) {
-      var j = jogadorDaTrilha(id);
-      caixa.appendChild(el('div', { class: 'jt-duelo-marcar', 'data-duelista': id }, [peaoPequeno(j), el('span', { class: 'jt-duelo-nome', texto: j.nome }),
+      var j = jogadorDaTrilha(id), r = du.respostas[id];
+      var acao = r ? [el('span', { class: 'jt-duelo-chip' + (r.resultado === 'certo' ? ' ok' : ''), 'data-marcado': r.resultado },
+        r.resultado === 'certo' ? [iconeDoJogo('certo'), 'Acertou'] : ['Ainda não'])] : [
         el('button', { type: 'button', class: 'jt-b-sim', 'data-marca': 'certo', aoClick: function () { guardarRespostaDoDuelo(id, 'certo', null); } }, [iconeDoJogo('certo'), 'Acertou']),
-        el('button', { type: 'button', class: 'jt-b-nao', 'data-marca': 'errado', aoClick: function () { guardarRespostaDoDuelo(id, 'errado', null); } }, ['Ainda não'])]));
+        el('button', { type: 'button', class: 'jt-b-nao', 'data-marca': 'errado', aoClick: function () { guardarRespostaDoDuelo(id, 'errado', null); } }, ['Ainda não'])];
+      caixa.appendChild(el('div', { class: 'jt-duelo-marcar', 'data-duelista': id }, [peaoPequeno(j), el('span', { class: 'jt-duelo-nome', texto: j.nome })].concat(acao)));
     });
     return caixa;
   }

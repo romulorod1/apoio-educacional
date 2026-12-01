@@ -1249,6 +1249,38 @@ prop('com a opção, a professora fica 2 casas atrás do aluno mais atrasado, co
 prop('duelos jogados com dois alunos (' + t5.duelos + '), nenhum com um aluno só (' + t5.duelosVistosCom1 + ' jogados, ' + t5.dueloCom1 + ' tabuleiros com duelo, ' + (t5.quebrou || 0) +
   ' partidas quebradas), e nenhum duelista andou para trás', t5.duelos > 300 && t5.duelosVistosCom1 === 0 && t5.dueloCom1 === 0 && t5.dueloConta === 0 && !t5.quebrou,
   ['--envenenado-duelo-com-1-aluno', '--envenenado-duelo-tira-casa']);
+// ultimaVolta fora da vez: quem entrou na última volta (pelo duelo ou pela ajuda) é quem aparece em ultimaVolta.jogadorId
+{
+  const idsU = Array.from({ length: 12 }, (_, i) => 'u' + i);
+  const infoU = {};
+  idsU.forEach((id, i) => { infoU[id] = { assunto: ['A', 'B', 'C'][i % 3], nivel: 'regular', tipo: 'alternativas' }; });
+  let eU = J.novaPartida({ circuito: true, tamanho: 'media', jogadores: [{ id: 'a', nome: 'Ana' }, { id: 'convidado', nome: 'Leo' }, { id: 'professora', nome: 'Professora' }],
+    monte: idsU.slice(), cartas: infoU, assuntos: ['A', 'B', 'C'], semente: 'uv-duelo', professora: 'professora', professoraAtras: false, duelo: true, ajuda: true });
+  eU.posicoes = { a: 27, convidado: 12, professora: 5 };
+  eU.vez = 2; // professora
+  eU.dado = { valor: 5, jogadorId: 'professora', de: 5, destino: 10, tipo: 'duelo', casa: 10 };
+  eU = J.jogar(eU, { tipo: 'virar' });
+  eU = J.jogar(eU, { tipo: 'responder', resultados: { a: 'certo', convidado: 'errado' } });
+  conf('duelo na vez da professora: quem entrou na última volta é a Ana (e não a professora)',
+    [eU.posicoes.a, eU.posicoes.professora, eU.ultimaVolta && eU.ultimaVolta.jogadorId], [28, 10, 'a']);
+  // ajuda na vez do convidado levando a Ana para a última volta
+  let eA = J.novaPartida({ circuito: true, tamanho: 'media', jogadores: [{ id: 'a', nome: 'Ana' }, { id: 'convidado', nome: 'Leo' }],
+    monte: idsU.slice(), cartas: infoU, assuntos: ['A', 'B', 'C'], semente: 'uv-ajuda', duelo: true, ajuda: true });
+  eA.posicoes = { a: 27, convidado: 10 };
+  eA.vez = 1; // convidado
+  eA.dado = { valor: 2, jogadorId: 'convidado', de: 10, destino: 12, tipo: 'assunto', casa: 12 };
+  eA.aberta = { cartaId: idsU[0], jogadorId: 'convidado', tipo: 'assunto', dado: 2, voltou: true, escudo: false, ajudaDe: 'a' };
+  eA = J.jogar(eA, { tipo: 'responder', resultado: 'certo' });
+  conf('ajuda na vez do convidado: quem entrou na última volta é a Ana (e não o convidado)',
+    [eA.posicoes.a, eA.posicoes.convidado, eA.ultimaVolta && eA.ultimaVolta.jogadorId], [28, 14, 'a']);
+  // assunto com nome de propriedade herdada (constructor / toString) não quebra figurinhas
+  const dProto = { baralho: { id: 'proto', assuntos: ['constructor', 'toString'] }, cartas: [1, 2, 3].map(n => ({ id: 'p' + n, assunto: 'constructor' })) };
+  const hProto = { 'proto/p1': { vezes: 1, ultima: '01/12/2026', resultado: 'certo', acertou: '01/12/2026' },
+    'proto/p2': { vezes: 1, ultima: '01/12/2026', resultado: 'certo', acertou: '01/12/2026' },
+    'proto/p3': { vezes: 1, ultima: '01/12/2026', resultado: 'certo', acertou: '01/12/2026' } };
+  const alProto = J.figurinhas(hProto, [dProto]);
+  conf('figurinhas não colide com propriedades de Object.prototype (constructor, toString)', [alProto.ganhas, alProto.lista.length], [1, 1]);
+}
 }
 
 // ====================================================================
