@@ -877,23 +877,26 @@
     var novo = {};
     Object.keys(antes).forEach(function (k) { novo[k] = antes[k]; });
     var m = ehObjeto(mudanca) ? mudanca : {};
-    var boneco = lido.boneco, iniciais = lido.iniciais, visual = lido.visual;
-    if (Object.prototype.hasOwnProperty.call(m, 'boneco')) {
-      if (m.boneco === null) boneco = null;
+    var tem = function (k) { return Object.prototype.hasOwnProperty.call(m, k); };
+    /* O que a mudança NÃO toca fica como estava, cru: o boneco de uma versão mais
+     * nova (um corte que esta versão não conhece, um campo a mais dentro dele)
+     * não é regravado pela leitura normalizada só porque o visual mudou. */
+    if (tem('boneco')) {
+      if (m.boneco === null) novo.boneco = null;
       else {
-        boneco = normalizarBoneco(m.boneco);
+        var boneco = normalizarBoneco(m.boneco);
         if (!boneco) throw new Error('boneco fora das listas');
+        novo.boneco = boneco;
       }
-    }
-    if (Object.prototype.hasOwnProperty.call(m, 'iniciais')) iniciais = m.iniciais === true;
-    if (Object.prototype.hasOwnProperty.call(m, 'visual')) {
+    } else if (!Object.prototype.hasOwnProperty.call(antes, 'boneco')) novo.boneco = lido.boneco;
+    if (tem('iniciais')) novo.iniciais = m.iniciais === true;
+    else if (!Object.prototype.hasOwnProperty.call(antes, 'iniciais')) novo.iniciais = lido.iniciais;
+    if (tem('visual')) {
       if (m.visual !== null && !naLista(VISUAIS, m.visual)) throw new Error('visual desconhecido');
-      visual = m.visual;
-    }
-    novo.versao = 1;
-    novo.boneco = boneco;
-    novo.iniciais = iniciais;
-    novo.visual = visual;
+      novo.visual = m.visual;
+    } else if (!Object.prototype.hasOwnProperty.call(antes, 'visual')) novo.visual = lido.visual;
+    // a versão nunca desce: o registro de uma versão mais nova continua dela
+    novo.versao = typeof antes.versao === 'number' && isFinite(antes.versao) ? Math.max(antes.versao, 1) : 1;
     novo.atualizadoEm = (agora instanceof Date ? agora : new Date(agora || Date.now())).toISOString();
     return novo;
   }

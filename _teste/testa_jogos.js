@@ -447,6 +447,15 @@ conf('trocar o visual guarda o boneco e o campo de outra versão; o registro rec
   [r1.visual, JSON.stringify(r1.boneco) === JSON.stringify(r0.boneco), r1.deOutraVersao, JSON.stringify(r0) === congeladoA], ['sobrio', true, 7, true]);
 const r2 = J.mudarAvatar(r1, { iniciais: true });
 conf('só as iniciais: o boneco fica guardado', [r2.iniciais, J.normalizarBoneco(r2.boneco) !== null], [true, true]);
+// o registro de uma versão mais nova (versão 2): trocar só o visual não regrava o boneco
+const v2 = { versao: 2, boneco: Object.assign({}, ANA_B, { cabelo: 'moicano', sardas: true }), iniciais: false, visual: 'meio', novidade: 'x' };
+const congeladoV2 = JSON.stringify(v2);
+const r3 = J.mudarAvatar(v2, { visual: 'sobrio' }, new Date('2026-12-01T12:02:00Z'));
+conf('versão 2: trocar o visual guarda o boneco cru (corte e campo que esta versão não conhece), a versão 2 e o campo a mais; o recebido não muda',
+  [r3.visual, JSON.stringify(r3.boneco) === JSON.stringify(v2.boneco), r3.versao, r3.novidade, JSON.stringify(v2) === congeladoV2], ['sobrio', true, 2, 'x', true]);
+const r4 = J.mudarAvatar(v2, { iniciais: true });
+conf('versão 2: trocar as iniciais também não toca o boneco nem o visual', [JSON.stringify(r4.boneco) === JSON.stringify(v2.boneco), r4.visual, r4.versao], [true, 'meio', 2]);
+conf('versão que não é número volta a 1', J.mudarAvatar({ versao: 'x' }, { visual: 'meio' }).versao, 1);
 let recusaB = '', recusaV = '';
 try { J.mudarAvatar(r0, { boneco: { pele: 1 } }); } catch (x) { recusaB = x.message; }
 try { J.mudarAvatar(r0, { visual: 'neon' }); } catch (x) { recusaV = x.message; }

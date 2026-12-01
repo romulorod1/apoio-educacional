@@ -26,6 +26,13 @@ const path = require('path');
 function semComentarios(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, function (c) { return c.replace(/[^\n]/g, ' '); });
 }
+/* Apaga o miolo das strings (ficam as aspas e espaços do mesmo tamanho): um
+ * content: "}" não fecha regra nenhuma, e uma cor citada num texto não é cor. */
+function semStrings(css) {
+  return css.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, function (t) {
+    return t.charAt(0) + t.slice(1, -1).replace(/[^\n]/g, ' ') + t.charAt(0);
+  });
+}
 
 /* Os blocos `:root { ... }` (pode haver mais de um, inclusive dentro de
  * @media). Devolve os trechos e o CSS com os blocos apagados. */
@@ -93,10 +100,30 @@ function dividirSeletores(sel) {
   partes.push(atual.trim());
   return partes.filter(Boolean);
 }
+/* Tira o miolo de (...) e [...] (um :not(.x ~ y) ou um [data-x="a b"] não
+ * conta como combinador nem como espaço). */
+function semMiolo(s) {
+  let out = '', nivel = 0;
+  for (const ch of String(s)) {
+    if (ch === '(' || ch === '[') { if (nivel === 0) out += ch; nivel++; continue; }
+    if (ch === ')' || ch === ']') { nivel = Math.max(0, nivel - 1); if (nivel === 0) out += ch; continue; }
+    if (nivel === 0) out += ch;
+  }
+  return out;
+}
+/* O seletor está no jogo quando começa pelo id de uma janela do jogo E o que
+ * vem depois do composto do id desce DENTRO dela (descendente ou filho). Os
+ * combinadores de irmão (+ e ~) saem da janela para o resto do app:
+ * "#modal-jogo-trilha ~ #modal-assistente h3" não é o jogo (lentes A e B). */
 function seletorNoJogo(s) {
-  s = String(s).trim();
+  s = semMiolo(String(s).trim());
   return ESCOPO_DO_JOGO.some(function (id) {
-    return s.indexOf(id) === 0 && (s.length === id.length || /[\s.\[:>+~]/.test(s.charAt(id.length)));
+    if (s.indexOf(id) !== 0) return false;
+    let i = id.length;
+    if (i < s.length && !/[\s.\[:>+~]/.test(s.charAt(i))) return false;   // "#modal-jogo-trilhas"
+    while (i < s.length && !/[\s>+~]/.test(s.charAt(i))) i++;               // o resto do composto do id
+    while (i < s.length && /\s/.test(s.charAt(i))) i++;
+    return !(i < s.length && (s.charAt(i) === '+' || s.charAt(i) === '~'));
   });
 }
 function regraNoJogo(seletor) {
@@ -108,12 +135,17 @@ function regraNoJogo(seletor) {
  * acabam. @media, @supports e @keyframes só agrupam: as regras de dentro saem
  * com o seletor delas ("from" e "to" num quadro-chave). */
 function regras(css) {
-  const lista = [], pilha = [];
+  const lista = [], pilha = [], aninhadas = [];
   let ultimo = 0;
   for (let i = 0; i < css.length; i++) {
     const ch = css[i];
     if (ch === '{') {
       const prel = css.slice(ultimo, i).trim();
+      /* Uma regra (ou um @media) DENTRO do corpo de outra regra: o aninhamento
+       * do CSS novo. Esta leitura não o entende (a declaração de dentro perderia
+       * o seletor de fora), então a trava falha fechada: reprova. */
+      const pai = pilha[pilha.length - 1];
+      if (pai && !pai.grupo && aninhadas.indexOf(pai.seletor) < 0) aninhadas.push(pai.seletor);
       pilha.push({ seletor: prel, grupo: /^@(media|supports|layer|container|keyframes|-webkit-keyframes)\b/.test(prel), de: ultimo, abre: i });
       ultimo = i + 1;
     } else if (ch === '}') {
@@ -122,8 +154,10 @@ function regras(css) {
       ultimo = i + 1;
     } else if (ch === ';') ultimo = i + 1;
   }
+  lista.aninhadas = aninhadas;
   return lista;
 }
+function aninhamentos(css) { return regras(css).aninhadas; }
 function declaracoes(corpo) {
   return String(corpo).split(';').map(function (d) { return d.trim(); }).filter(Boolean).map(function (d) {
     const k = d.indexOf(':');
@@ -165,7 +199,7 @@ function variaveisDoJogo(blocos) {
 }
 
 function lerCss(css) {
-  const limpo = semComentarios(css);
+  const limpo = semStrings(semComentarios(css));
   const r = separarRoot(limpo);
   const j = separarTokensDoJogo(r.resto);
   return { limpo: limpo, root: r.blocos, fora: j.resto, vars: variaveis(r.blocos), jogo: j.blocos, varsJogo: variaveisDoJogo(j.blocos) };
@@ -319,7 +353,7 @@ function contar(raiz) {
 
 module.exports = { semComentarios: semComentarios, separarRoot: separarRoot, lerCss: lerCss,
   coresSoltas: coresSoltas, tamanhosDeLetra: tamanhosDeLetra, resolver: resolver, contar: contar,
-  ESCOPO_DO_JOGO: ESCOPO_DO_JOGO, regraNoJogo: regraNoJogo, regras: regras, tamanhosPorEscopo: tamanhosPorEscopo };
+  ESCOPO_DO_JOGO: ESCOPO_DO_JOGO, regraNoJogo: regraNoJogo, regras: regras, aninhamentos: aninhamentos, tamanhosPorEscopo: tamanhosPorEscopo };
 
 if (require.main === module) {
   const raiz = path.resolve(process.argv[2] || path.join(__dirname, '..'));

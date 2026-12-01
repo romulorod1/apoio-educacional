@@ -1572,7 +1572,10 @@ table.dados tr.total td { font-weight: 600; color: var(--navy); background: var(
   position: fixed;
   left: 50%;
   bottom: 24px;
-  transform: translateX(-50%) translateY(140%);
+  /* Fechado, desce a altura INTEIRA dele mais o recuo de 24 px e uma folga: com
+     140 por cento, o aviso baixo (uma linha, sem botão, cerca de 47 px) ficava
+     com 5 px espiando no pé da tela, por cima da Trilha em tela cheia (J3). */
+  transform: translateX(-50%) translateY(calc(100% + 32px));
   background: var(--navy);
   color: var(--branco);
   padding: 13px 18px;
@@ -5253,7 +5256,9 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   box-sizing: border-box; overflow: hidden; font: var(--jogo-peso-forte) var(--letra-16)/1 var(--jogo-fonte-titulo); }
 #modal-jogo-trilha .jg-fig.jg-com-boneco, #modal-jogo-comecar .jg-fig.jg-com-boneco, #modal-jogo-fim .jg-fig.jg-com-boneco, #modal-jogo-boneco .jg-fig.jg-com-boneco { place-items: end center; }
 #modal-jogo-trilha .jg-fig .jb-av, #modal-jogo-comecar .jg-fig .jb-av, #modal-jogo-fim .jg-fig .jb-av, #modal-jogo-boneco .jg-fig .jb-av { display: block; width: 100%; height: auto; margin-bottom: -8%; }
-#modal-jogo-trilha .jt-peao-mini.jt-peao-grande { width: 72px; height: 72px; border-width: 5px; font-size: var(--letra-24); }
+/* na Trilha, a figura guarda a letra e a borda do peão do J2 (20 px; 6 px na vez) */
+#modal-jogo-trilha .jg-fig { font-size: var(--letra-20); }
+#modal-jogo-trilha .jt-peao-mini.jt-peao-grande { width: 72px; height: 72px; border-width: 6px; font-size: var(--letra-24); }
 #modal-jogo-fim .jf-peao { width: 52px; height: 52px; font-size: var(--letra-20); }
 #modal-jogo-comecar .jc-fig { width: 52px; height: 52px; font-size: var(--letra-20); }
 

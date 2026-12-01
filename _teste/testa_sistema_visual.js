@@ -69,6 +69,9 @@ function avaliar(css) {
    * a cor ou a letra cai na herdada, calada. */
   const tokenFora = E.regras(lido.fora).filter(r => /var\(\s*--jogo-/.test(r.corpo) && !E.regraNoJogo(r.seletor)).map(r => r.seletor.trim());
   tokenFora.forEach(s => motivos.push('token do jogo usado fora do jogo: ' + s));
+  /* Falha fechada: regra dentro de regra (o aninhamento do CSS novo) esta
+   * leitura não entende, e a declaração de dentro escaparia da trava. */
+  E.aninhamentos(lido.fora).forEach(s => motivos.push('aninhamento não suportado: ' + s.trim()));
   return { motivos, soltas: soltas.length, tamanhos: tamanhos.length, fora: fora.length, jogo: doJogo, foraJogo: foraJogo.length, tokens: lido.jogo.length, tokenFora: tokenFora.length };
 }
 const reprova = (css, re) => avaliar(css).motivos.some(m => re.test(m));
@@ -120,6 +123,26 @@ conf('o token do jogo no atalho font, fora do jogo, reprova', reprova(css + '\n.
 conf('seletor que só começa parecido com o jogo (#modal-jogo-trilhas) é fora do jogo e reprova', reprova(css + '\n#modal-jogo-trilhas .x { font-size: 2.5rem; }\n', /fora da escala: .*2\.5rem/), true);
 conf('seletor que cita o jogo mas começa fora dele (body #modal-jogo-trilha) reprova', reprova(css + '\nbody #modal-jogo-trilha .x { font-size: 2.5rem; }\n', /fora da escala: .*2\.5rem/), true);
 conf('lista de seletores com um só de fora do jogo reprova', reprova(css + '\n#modal-jogo-trilha .x, .agenda .x { font-size: 2.5rem; }\n', /fora da escala: .*2\.5rem/), true);
+// as lentes A e B do #260: o combinador de irmão sai da janela do jogo para o resto do app
+conf('letra de 46 px por "~" depois da janela do jogo (no assistente) reprova',
+  reprova(css + '\n#modal-jogo-trilha ~ #modal-assistente h3 { font-size: 2.875rem; }\n', /fora da escala: .*2\.875rem/), true);
+conf('letra de 40 px por "+" depois da janela do jogo reprova',
+  reprova(css + '\n#modal-jogo-fim + #modal-jogo-boneco ~ div .ass-texto { font-size: 2.5rem; }\n', /fora da escala: .*2\.5rem/), true);
+conf('letra de 40 px por ":not(...) ~" reprova (o miolo do :not não esconde o combinador)',
+  reprova(css + '\n#modal-jogo-trilha:not(.x) ~ * { font-size: 2.5rem; }\n', /fora da escala: .*2\.5rem/), true);
+conf('cor por "~": o "bloco de tokens" que vaza para os irmãos é cor solta, e o uso dele é token fora do jogo',
+  [reprova(css + '\n#modal-jogo-trilha ~ * { --jogo-veneno: #123456; }\n#modal-jogo-trilha ~ * .btn { color: var(--jogo-veneno); }\n', /cor solta #123456/),
+    reprova(css + '\n#modal-jogo-trilha ~ * { --jogo-veneno: #123456; }\n#modal-jogo-trilha ~ * .btn { color: var(--jogo-veneno); }\n', /token do jogo usado fora do jogo: #modal-jogo-trilha ~ \* \.btn/)], [true, true]);
+conf('cor por "+": o bloco de tokens no irmão seguinte é cor solta', reprova(css + '\n#modal-jogo-boneco + div { --jogo-veneno: #123456; }\n', /cor solta #123456/), true);
+// a lente A do #260: a leitura das regras falha fechada (aninhamento e chave dentro de string)
+conf('@media aninhado num seletor de fora do jogo (40 px dentro) reprova',
+  reprova(css + '\n.agenda { @media (min-width: 1px) { font-size: 2.5rem; } }\n', /aninhamento não suportado: \.agenda/), true);
+conf('regra aninhada antes de uma declaração de 40 px reprova',
+  reprova(css + '\n.agenda { .a { color: var(--navy); } font-size: 2.5rem; }\n', /aninhamento não suportado: \.agenda/), true);
+conf('@media aninhado no jogo com 27 px reprova',
+  reprova(css + '\n#modal-jogo-trilha .a { @media (min-width:1px) { font-size: 1.6875rem; } }\n', /aninhamento não suportado: #modal-jogo-trilha \.a/), true);
+conf('uma "}" dentro de string não fecha a regra: os 40 px depois dela são vistos e reprovam',
+  reprova(css + '\n.agenda b::after { content: "}"; font-size: 2.5rem; }\n', /fora da escala: .*2\.5rem/), true);
 conf('dentro do jogo, letra fora da escala do jogo (27 px) reprova', reprova(css + '\n#modal-jogo-trilha .x { font-size: 1.6875rem; }\n', /escala do jogo: .*1\.6875rem/), true);
 conf('dentro do jogo, um token com um visual fora da escala (o sóbrio com 30 px) reprova',
   reprova(css + '\n#modal-jogo-trilha[data-visual="sobrio"] { --jogo-l-veneno: 1.875rem; }\n#modal-jogo-trilha { --jogo-l-veneno: 2.5rem; }\n#modal-jogo-trilha .x { font-size: var(--jogo-l-veneno); }\n',
@@ -144,6 +167,9 @@ conf('a escala do jogo DENTRO do jogo passa (40 e 46 px, direto e pelo token)',
 conf('token novo do jogo, com cor, num bloco de tokens de um visual passa',
   avaliar(css + '\n#modal-jogo-trilha[data-visual="meio"], #modal-jogo-boneco[data-visual="meio"] { --jogo-nova: #ABCDEF; }\n').motivos.length, 0);
 conf('o degrau do sistema dentro do jogo passa', avaliar(css + '\n#modal-jogo-fim .x { font-size: var(--letra-14); }\n').motivos.length, 0);
+conf('dentro da janela do jogo, filho (">") e irmão de um descendente ("~" mais adiante) continuam no jogo',
+  avaliar(css + '\n#modal-jogo-trilha > .jt .a ~ .b, #modal-jogo-trilha[data-visual="meio"] .c + .d { font-size: 2.5rem; }\n').motivos.length, 0);
+conf('uma string com "{" e "}" numa regra comum não é acusada', avaliar(css + '\n.nova::after { content: "{ ok }"; color: var(--navy); }\n').motivos.length, 0);
 
 console.log('\n' + '='.repeat(60));
 console.log(passes + ' verificacoes passaram, ' + falhas + ' falharam.');

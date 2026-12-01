@@ -23,7 +23,9 @@
  *      é um degrau do sistema (12 a 24 px);
  *   5. o transbordo: a janela de começar com o boneco e o ateliê a 1280 x
  *      800, 800 x 1280 e 360, 390 e 412 px; a Trilha nos três visuais a 1280 x
- *      800 e 800 x 1280; tudo com a letra a 100% e a 130%.
+ *      800 e 800 x 1280; tudo com a letra a 100% e a 130%. Na Trilha, também
+ *      que nada de fora do jogo (o aviso fechado, uma barra fixa de outra tela)
+ *      aparece por cima no pé da tela, com o controle do recuo antigo do aviso.
  *
  * Venenos (a prova TEM de ver o defeito, e passa dizendo que viu):
  *   --envenenado-boneco-nao-grava      Pronto fecha o ateliê, mas o boneco do
@@ -138,6 +140,34 @@ async function semTransbordo(pag, raiz, rotulo) {
   conf(rotulo + ': sem transbordo (' + v.olhados + ' elementos, ' + v.textos + ' textos olhados)', v.olhados > 5 && v.falhas.length === 0, true);
   return v;
 }
+/* Nada de fora do jogo aparece por cima da Trilha na faixa de baixo da tela
+ * (os 14 px do pé): um elemento fixo de outra tela (o aviso fechado, uma barra)
+ * com z-index acima do da janela e caixa nessa faixa. Diz quantos olhou. */
+const foraNoPe = pag => pag.evaluate(() => {
+  const modal = document.getElementById('modal-jogo-trilha');
+  const zModal = parseInt(getComputedStyle(modal).zIndex, 10) || 0;
+  const W = innerWidth, H = innerHeight, achados = [];
+  let olhados = 0;
+  for (const e of document.body.querySelectorAll('*')) {
+    if (modal.contains(e) || e.contains(modal)) continue;
+    let f = e;
+    while (f && f !== document.body && getComputedStyle(f).position !== 'fixed') f = f.parentElement;
+    if (!f || f === document.body) continue;
+    olhados++;
+    if ((parseInt(getComputedStyle(f).zIndex, 10) || 0) <= zModal) continue;
+    if (f.id === 'aviso' && f.classList.contains('aberto')) continue;   // o aviso no ar é de propósito
+    const cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+    const r = e.getBoundingClientRect();
+    const alto = Math.min(r.bottom, H) - Math.max(r.top, H - 14), largo = Math.min(r.right, W) - Math.max(r.left, 0);
+    if (alto > 0 && largo > 0) achados.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]) + ' (' + Math.round(alto) + ' px de altura à vista)');
+  }
+  return { olhados, achados };
+});
+async function nadaDeForaNoPe(pag, rotulo) {
+  const v = await foraNoPe(pag);
+  conf(rotulo + ': nada de fora do jogo aparece no pé da tela (' + v.olhados + ' elementos fixos de fora olhados; achados: ' + v.achados.join(', ') + ')', v.olhados > 0 && v.achados.length === 0, true);
+}
 async function letra(pag, escala) {
   await pag.evaluate(e => {
     let s = document.getElementById('prova-letra');
@@ -157,6 +187,7 @@ async function transbordoEm(pag, raiz, nome, tamanhos, antes) {
       await pausa(300);
       if (antes) await antes();
       await semTransbordo(pag, raiz, nome + ' a ' + l + ' x ' + a + ', letra ' + Math.round(esc * 100) + '%');
+      if (raiz === '#jogo-trilha') await nadaDeForaNoPe(pag, nome + ' a ' + l + ' x ' + a + ', letra ' + Math.round(esc * 100) + '%');
     }
   }
   await letra(pag, 1);
@@ -359,6 +390,15 @@ const letrasDe = (pag, sel) => pag.evaluate(s => {
   conf('o tabuleiro lúdico: o cenário à vista e as casas coloridas', [await existe(pag, '.jt-cenario'),
     await pag.evaluate(() => getComputedStyle(document.querySelector('.jt-t-c0')).fill)], [true, 'rgb(255, 122, 89)']);
   await print(pag, 'j3-4-trilha-ludica');
+  /* O instrumento vê: com o recuo de antes (140 por cento), o aviso fechado e
+   * baixo (o "O boneco ficou guardado." de agora há pouco) espia no pé da tela. */
+  await pag.evaluate(() => { const a = document.getElementById('aviso'); a.classList.remove('aberto'); a.style.transition = 'none'; a.style.transform = 'translateX(-50%) translateY(140%)'; });
+  await pausa(100);
+  const controlePe = await foraNoPe(pag);
+  await pag.evaluate(() => { const a = document.getElementById('aviso'); a.style.transform = ''; a.style.transition = ''; });
+  await pausa(100);
+  conf('controle: com o recuo antigo do aviso (140%), a conferência do pé acha o aviso espiando (' + controlePe.achados.join(', ') + ')', controlePe.achados.some(x => /^#aviso/.test(x)), true);
+  await nadaDeForaNoPe(pag, 'a Trilha lúdica a 1280 x 800, com o recuo de agora');
   await transbordoEm(pag, '#jogo-trilha', 'a Trilha lúdica', TAMANHOS.tablet);
   await clicar(pag, '#jt-pegar');
   await pag.waitForSelector('#jt-carta');
@@ -388,6 +428,8 @@ const letrasDe = (pag, sel) => pag.evaluate(s => {
   conf('a Trilha do meio: sem a Pipa, o balão sem mascote, sem cenário, o fundo claro e o peão com a inicial', [await attr(pag, '#modal-jogo-trilha', 'data-visual'),
     await existe(pag, '.jt-pipa'), await texto(pag, '#jt-balao'), await existe(pag, '.jt-cenario'), (await luminancia(pag, '#jogo-trilha')) > 0.8, await attr(pag, '#jt-peao-0', 'data-figura')],
     ['meio', false, 'Vez de Leo. Toque em Pegar carta.', false, true, 'inicial']);
+  conf('a inicial do placar guarda os 20 px do J2, e o círculo da vez, a borda de 6 px (lente B do #260)',
+    [await letraDe(pag, '#jt-placar .jg-fig'), await pag.evaluate(() => getComputedStyle(document.querySelector('#jt-vez .jg-fig')).borderTopWidth)], [20, '6px']);
   conf('a letra do meio não é a Baloo 2 (é a do sistema)', /Baloo/.test(await pag.evaluate(() => getComputedStyle(document.querySelector('.jt-vez-nome')).fontFamily)), false);
   await print(pag, 'j3-7-trilha-meio');
   await transbordoEm(pag, '#jogo-trilha', 'a Trilha do meio', TAMANHOS.tablet);
