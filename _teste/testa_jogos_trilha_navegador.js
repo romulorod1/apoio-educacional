@@ -755,8 +755,8 @@ async function iniciar(pag) {
   await clicar(pag, '#corpo-modal-jogo-comecar [data-quem="professora"]');
   conf('Convidado e Você ligados', await pag.evaluate(() => Array.from(document.querySelectorAll('.jc-chip')).map(b => b.getAttribute('aria-pressed') || 'fixo')), ['fixo', 'true', 'true']);
   await iniciar(pag);
-  conf('três peões (A, C e P) e o placar dos três, a Ana primeiro', [await pag.evaluate(() => Array.from(document.querySelectorAll('.jt-peao')).map(g => g.textContent.trim()).sort()),
-    await pag.evaluate(() => Array.from(document.querySelectorAll('#jt-placar .jt-jog-nome')).map(e => e.textContent))], [['A', 'C', 'P'], ['Ana', 'Convidado', 'Professora']]);
+  conf('três peões (A, C e N) e o placar dos três, a Ana primeiro', [await pag.evaluate(() => Array.from(document.querySelectorAll('.jt-peao')).map(g => g.textContent.trim()).sort()),
+    await pag.evaluate(() => Array.from(document.querySelectorAll('#jt-placar .jt-jog-nome')).map(e => e.textContent))], [['A', 'C', 'N'], ['Ana', 'Convidado', 'Nath']]);
   await semTransbordo(pag, '#jogo-trilha', 'a Trilha com três jogadores a 1280 x 800');
   conf('deitado, com três jogadores, o painel não rola por dentro', await pag.evaluate(() => { const l = document.querySelector('#jt-lado'); return l.scrollHeight <= l.clientHeight + 1; }), true);
   await print(pag, 'j2-10-tres-jogadores');
@@ -805,7 +805,7 @@ async function iniciar(pag) {
   await clicar(pag, '#jt-pausar');
   await clicar(pag, '#jt-encerrar');
   await esperar('o resultado abriu', () => aberto(pag, 'modal-jogo-fim'), Boolean, 5000);
-  conf('o resultado de três jogadores traz o placar', /^Placar: Ana na casa \d+, Convidado na casa \d+, Professora na casa \d+\.$/.test(await texto(pag, '#jogo-fim-placar') || ''), true);
+  conf('o resultado de três jogadores traz o placar', /^Placar: Ana na casa \d+, Convidado na casa \d+, Nath na casa \d+\.$/.test(await texto(pag, '#jogo-fim-placar') || ''), true);
   await clicar(pag, '#jogo-fim-descartar');
   await esperar('o resultado fechou', () => aberto(pag, 'modal-jogo-fim'), v => !v, 5000);
   await pausa(400);

@@ -1374,11 +1374,13 @@
   var VISUAL_SEM_ANO = 'ludico';   // sem ano no cadastro: o visual do J2, e ela troca com um toque
   var PELES = ['#FBD9BF', '#F1C19C', '#DDA36F', '#B97A4E', '#8D5A3A', '#5E3B28'];
   var SOMBRAS_DA_PELE = ['#EDBFA0', '#DDA57C', '#C4884F', '#9C633C', '#73472C', '#48291B'];
-  var CORTES = ['curto', 'cacheado', 'longo', 'coque', 'trancas', 'black', 'raspado'];
-  var CORES_DO_CABELO = ['#2B1B14', '#6B4423', '#B5651D', '#E0B050', '#C0392B', '#8B6CF0'];
+  var CORTES = ['curto', 'cacheado', 'longo', 'ondulado', 'chanel', 'coque', 'rabo', 'trancas', 'maria_chiquinha', 'black', 'raspado'];
+  var CORES_DO_CABELO = ['#2B1B14', '#6B4423', '#9E6B43', '#B5651D', '#E0B050', '#C0392B', '#8B6CF0', '#E85D9E'];
+  var SOMBRAS_DO_CABELO = { '#2B1B14': '#1A0F0A', '#6B4423': '#4B2D15', '#9E6B43': '#784E2C', '#B5651D': '#8A4810',
+    '#E0B050': '#B8892D', '#C0392B': '#8F241A', '#8B6CF0': '#6546C9', '#E85D9E': '#BD3B79' };
   var CORES_DA_ROUPA = ['#FF7A59', '#FFF4DC', '#FFC533', '#2DBE8F', '#4DA8FF', '#8B6CF0', '#F06292'];
   var OCULOS = [null, 'redondo', 'quadrado'];
-  var ACESSORIOS = [null, 'bone', 'fone'];
+  var ACESSORIOS = [null, 'bone', 'fone', 'laco', 'tiara'];
   /* O ano escolar do cadastro (Core.ANOS_ESCOLARES) e o visual que ele pede:
    * lúdico do 2º ao 5º ano, o do meio do 6º ao 8º, sóbrio do 9º ao médio (e
    * no cursinho). Fora da escola, outro ou sem ano: nenhum (vale o padrão). */
@@ -1479,62 +1481,179 @@
     return b;
   }
 
-  /* O desenho: um SVG de 120 x 132 em 9 camadas, de trás para a frente (o
-   * avatar.js da maquete aprovada): cabelo de trás, camisa, pescoço, orelhas,
-   * cabeça, rosto, cabelo da frente, óculos e acessório. Só desenha boneco
-   * válido (as cores vêm das listas, nunca de texto livre). opcoes: expr
-   * ('feliz' ou 'normal'), rubor, classe, id (do recorte da camisa). */
+  /* O desenho: um SVG de 120 x 132 em camadas, de trás para a frente (J3/J6):
+   * cabelo de trás, camisa com gola, pescoço, orelhas, cabeça, rosto (com
+   * sobrancelhas, brilho nos olhos e nariz sutil), cabelo da frente (sempre
+   * cobrindo acima do topo y=25 da cabeça), óculos e acessório. Só desenha
+   * boneco válido (as cores vêm das listas, nunca de texto livre). opcoes:
+   * expr ('feliz' ou 'normal'), rubor, classe, id (do recorte da camisa). */
   var contaDoRecorte = 0;
+  function sombraDoCabelo(k) { return SOMBRAS_DO_CABELO[k] || k; }
+  function brilhoNoTopo() {
+    return '<path d="M40 27 Q54 21 68 25" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="3.2" fill="none" stroke-linecap="round"/>';
+  }
   function cabeloAtras(c) {
-    var k = c.corCabelo;
-    if (c.cabelo === 'longo') return '<path d="M25 58 C22 12 98 12 95 58 L100 108 C84 116 36 116 20 108 Z" fill="' + k + '"/>';
-    if (c.cabelo === 'black') return '<circle cx="60" cy="44" r="41" fill="' + k + '"/>';
+    var k = c.corCabelo, sk = sombraDoCabelo(k), laco = c.cores[0] || '#FF7A59', s = '';
+    if (c.cabelo === 'curto') {
+      return '<path d="M27 56 C25 14 95 14 93 56 L91 63 L29 63 Z" fill="' + sk + '"/>';
+    }
+    if (c.cabelo === 'longo') {
+      return '<path d="M22 50 C19 8 101 8 98 50 L105 112 C96 122 80 125 60 125 C40 125 24 122 15 112 Z" fill="' + sk + '"/>' +
+        '<path d="M25 56 C24 22 96 22 95 56 L100 109 C86 117 34 117 20 109 Z" fill="' + k + '" opacity=".55"/>';
+    }
+    if (c.cabelo === 'ondulado') {
+      return '<path d="M23 48 C20 8 100 8 97 48 C104 60 105 74 99 86 C105 97 103 111 94 118 C82 125 38 125 26 118 C17 111 15 97 21 86 C15 74 16 60 23 48 Z" fill="' + sk + '"/>' +
+        '<circle cx="24" cy="70" r="10" fill="' + sk + '"/><circle cx="96" cy="70" r="10" fill="' + sk + '"/>' +
+        '<circle cx="23" cy="94" r="11" fill="' + sk + '"/><circle cx="97" cy="94" r="11" fill="' + sk + '"/>' +
+        '<circle cx="29" cy="112" r="10" fill="' + sk + '"/><circle cx="91" cy="112" r="10" fill="' + sk + '"/>';
+    }
+    if (c.cabelo === 'chanel') {
+      return '<path d="M21 52 C19 9 101 9 99 52 C102 74 97 92 84 96 L36 96 C23 92 18 74 21 52 Z" fill="' + sk + '"/>';
+    }
+    if (c.cabelo === 'coque') {
+      return '<ellipse cx="60" cy="14" rx="16.5" ry="12.5" fill="' + k + '"/>' +
+        '<path d="M47 18 Q60 11 73 18" stroke="' + sk + '" stroke-width="2.4" fill="none" opacity=".5"/>' +
+        '<path d="M47 23 Q60 20 73 23" stroke="' + laco + '" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+        '<path d="M27 56 C25 14 95 14 93 56 L90 64 L30 64 Z" fill="' + sk + '"/>';
+    }
+    if (c.cabelo === 'rabo') {
+      return '<path d="M74 22 C96 15 113 33 110 64 C108 86 98 103 86 108 C92 91 94 70 89 51 C85 38 78 31 74 22 Z" fill="' + sk + '"/>' +
+        '<path d="M79 26 C97 24 106 42 103 68 C100 84 94 96 87 102 C92 86 93 66 88 48 C85 38 82 32 79 26 Z" fill="' + k + '" opacity=".7"/>' +
+        '<ellipse cx="78" cy="26" rx="5.5" ry="4" transform="rotate(-24 78 26)" fill="' + laco + '"/>' +
+        '<path d="M27 56 C25 14 95 14 93 56 L90 64 L30 64 Z" fill="' + sk + '"/>';
+    }
     if (c.cabelo === 'trancas') {
-      var s = '';
+      s += '<path d="M26 56 C24 13 96 13 94 56 L92 66 L28 66 Z" fill="' + sk + '"/>';
       [[27, 1], [93, -1]].forEach(function (p) {
-        for (var i = 0; i < 5; i++) s += '<ellipse cx="' + (p[0] - p[1] * (i % 2)) + '" cy="' + (66 + i * 10) + '" rx="7.5" ry="6.5" fill="' + k + '"/>';
+        for (var i = 0; i < 6; i++) {
+          var cx = p[0] - p[1] * (i % 2 ? 2.2 : -1.2), cy = 62 + i * 8.5;
+          s += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="7.6" ry="6.2" fill="' + (i % 2 ? k : sk) + '"/>';
+        }
+        s += '<rect x="' + (p[0] - 6) + '" y="108" width="12" height="4.5" rx="2.2" fill="' + laco + '"/>';
+        s += '<path d="M' + (p[0] - 5) + ' 112 Q' + p[0] + ' 123 ' + (p[0] + 5) + ' 112 Z" fill="' + k + '"/>';
+      });
+      return s;
+    }
+    if (c.cabelo === 'maria_chiquinha') {
+      s += '<path d="M26 55 C24 13 96 13 94 55 L91 64 L29 64 Z" fill="' + sk + '"/>';
+      // duas marias-chiquinhas fofas nas laterais com elásticos coloridos
+      s += '<path d="M29 36 C12 31 6 50 11 72 C14 82 22 86 27 80 C22 72 21 56 29 44 Z" fill="' + sk + '"/>';
+      s += '<path d="M27 39 C15 37 11 52 15 70 C17 77 22 80 25 76 C22 68 22 55 27 45 Z" fill="' + k + '" opacity=".75"/>';
+      s += '<path d="M91 36 C108 31 114 50 109 72 C106 82 98 86 93 80 C98 72 99 56 91 44 Z" fill="' + sk + '"/>';
+      s += '<path d="M93 39 C105 37 109 52 105 70 C103 77 98 80 95 76 C98 68 98 55 93 45 Z" fill="' + k + '" opacity=".75"/>';
+      s += '<ellipse cx="27" cy="40" rx="4.2" ry="6.2" transform="rotate(-18 27 40)" fill="' + laco + '"/>';
+      s += '<ellipse cx="93" cy="40" rx="4.2" ry="6.2" transform="rotate(18 93 40)" fill="' + laco + '"/>';
+      return s;
+    }
+    if (c.cabelo === 'cacheado') {
+      [[24, 46, 12], [27, 31, 12], [38, 20, 12], [53, 15, 13], [68, 15, 13], [82, 20, 12], [93, 31, 12], [96, 46, 12], [26, 60, 10], [94, 60, 10]].forEach(function (p) {
+        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '" fill="' + sk + '"/>';
+      });
+      return s;
+    }
+    if (c.cabelo === 'black') {
+      s += '<circle cx="60" cy="42" r="41" fill="' + sk + '"/>';
+      [[24, 34, 15], [32, 18, 15], [49, 11, 16], [71, 11, 16], [88, 18, 15], [96, 34, 15], [96, 52, 14], [24, 52, 14]].forEach(function (p) {
+        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '" fill="' + k + '"/>';
       });
       return s;
     }
     return '';
   }
   function cabeloFrente(c) {
-    var k = c.corCabelo, s = '';
-    var capa = '<path d="M30 54 C27 18 93 18 90 54 C85 40 74 33 60 33 C46 33 35 40 30 54 Z" fill="' + k + '"/>';
-    if (c.cabelo === 'curto') return capa;
-    if (c.cabelo === 'raspado') return '<path d="M31 50 C30 22 90 22 89 50 C83 38 73 33 60 33 C47 33 37 38 31 50 Z" fill="' + k + '" opacity=".55"/>';
-    if (c.cabelo === 'coque') return '<circle cx="60" cy="15" r="13" fill="' + k + '"/>' + capa;
-    if (c.cabelo === 'trancas') return capa + '<path d="M60 24 L60 34" stroke="' + PELES[c.pele] + '" stroke-width="1.6" opacity=".5"/>';
-    if (c.cabelo === 'longo') return '<path d="M30 54 C30 22 90 22 90 54 C80 36 58 44 30 54 Z" fill="' + k + '"/>';
-    if (c.cabelo === 'black') return '<path d="M31 50 C36 30 84 30 89 50 C80 40 70 37 60 37 C50 37 40 40 31 50 Z" fill="' + k + '"/>';
-    if (c.cabelo === 'cacheado') {
-      [[32, 46], [36, 33], [46, 25], [58, 22], [70, 24], [81, 31], [87, 43], [42, 38], [54, 33], [66, 33], [77, 39]].forEach(function (p) {
-        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9.5" fill="' + k + '"/>';
+    var k = c.corCabelo, sk = sombraDoCabelo(k), s = '';
+    // coroa cheia: ponto mais alto em y ~ 19 (6 px acima do topo y=25 da cabeça), nunca deixa faixa careca
+    var coroa = 'M28 56 C25 7 95 7 92 56';
+    if (c.cabelo === 'curto') {
+      return '<path d="' + coroa + ' C88 42 79 35 67 34 C57 38 45 40 35 39 C31 44 29 50 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M44 22 C54 12 72 12 82 21 C71 21 57 24 44 22 Z" fill="' + k + '"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'raspado') {
+      return '<path d="M29.5 53 C27 11 93 11 90.5 53 C84 39 74 34 60 34 C46 34 36 39 29.5 53 Z" fill="' + k + '" opacity=".84"/>';
+    }
+    if (c.cabelo === 'coque') {
+      return '<path d="' + coroa + ' C86 39 74 34 60 34 C46 34 34 39 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M31 47 C29 55 31 63 34 66" stroke="' + k + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M89 47 C91 55 89 63 86 66" stroke="' + k + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'rabo') {
+      return '<path d="' + coroa + ' C85 38 71 34 55 36 C43 38 35 45 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M30 48 C29 56 32 64 35 67" stroke="' + k + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'trancas') {
+      return '<path d="' + coroa + ' C85 40 73 35 60 37 C47 35 35 40 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M60 22 L60 36" stroke="' + PELES[c.pele] + '" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'maria_chiquinha') {
+      return '<path d="' + coroa + ' C86 43 79 40 72 41 C65 39 55 39 48 41 C41 40 34 43 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M54 32 L52 40 M67 32 L69 40" stroke="' + sk + '" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'longo') {
+      return '<path d="' + coroa + ' C86 43 74 37 52 37 C42 41 34 48 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M28 48 C24 72 24 98 30 113 C35 103 35 78 33 55 Z" fill="' + k + '"/>' +
+        '<path d="M92 48 C96 72 96 98 90 113 C85 103 85 78 87 55 Z" fill="' + k + '"/>' +
+        '<path d="M47 22 L48 36" stroke="' + PELES[c.pele] + '" stroke-width="1.4" stroke-linecap="round" opacity=".35"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'ondulado') {
+      return '<path d="' + coroa + ' C84 42 74 36 58 37 C45 36 35 43 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M29 48 C23 62 29 74 24 88 C21 98 25 108 31 113 C34 102 32 90 35 78 C37 67 34 57 33 52 Z" fill="' + k + '"/>' +
+        '<path d="M91 48 C97 62 91 74 96 88 C99 98 95 108 89 113 C86 102 88 90 85 78 C83 67 86 57 87 52 Z" fill="' + k + '"/>' +
+        '<path d="M58 21 L58 35" stroke="' + PELES[c.pele] + '" stroke-width="1.5" stroke-linecap="round" opacity=".45"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'chanel') {
+      return '<path d="' + coroa + ' C88 45 81 41 74 42 C66 40 54 40 46 42 C39 41 32 45 28 56 Z" fill="' + k + '"/>' +
+        '<path d="M28 46 C23 64 25 84 37 94 C35 84 33 68 33 54 Z" fill="' + k + '"/>' +
+        '<path d="M92 46 C97 64 95 84 83 94 C85 84 87 68 87 54 Z" fill="' + k + '"/>' +
+        '<path d="M53 33 L52 41 M68 33 L69 41" stroke="' + sk + '" stroke-width="1.5" stroke-linecap="round" opacity=".45"/>' + brilhoNoTopo();
+    }
+    if (c.cabelo === 'black') {
+      [[31, 46, 9], [36, 35, 10], [46, 28, 11], [60, 26, 11.5], [74, 28, 11], [84, 35, 10], [89, 46, 9]].forEach(function (p) {
+        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '" fill="' + k + '"/>';
       });
+      s += '<path d="M40 24 Q48 18 56 22 M66 20 Q75 18 82 25" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+      return s;
+    }
+    if (c.cabelo === 'cacheado') {
+      [[30, 47, 9], [34, 35, 10], [44, 26, 10.5], [57, 22, 11], [70, 23, 11], [81, 29, 10], [88, 41, 9.5], [42, 37, 9], [55, 33, 9.5], [68, 33, 9.5], [79, 38, 9]].forEach(function (p) {
+        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '" fill="' + k + '"/>';
+      });
+      s += '<path d="M44 23 Q52 18 61 21" stroke="#FFFFFF" stroke-opacity=".16" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
       return s;
     }
     return '';
   }
   function camisaDoBoneco(c, id) {
-    var forma = 'M8 132 C8 104 30 96 60 96 C90 96 112 104 112 132 Z';
+    var forma = 'M8 132 C8 103 30 95 60 95 C90 95 112 103 112 132 Z';
     var s = '<clipPath id="' + id + '"><path d="' + forma + '"/></clipPath><path d="' + forma + '" fill="' + c.cores[0] + '"/>';
     if (c.camisa === 'listrada' && c.cores.length > 1) {
       s += '<g clip-path="url(#' + id + ')">';
-      for (var i = 0; i < 6; i++) s += '<rect x="0" y="' + (96 + i * 6.5) + '" width="120" height="6.5" fill="' + c.cores[i % c.cores.length] + '"/>';
+      for (var i = 0; i < 6; i++) s += '<rect x="0" y="' + (95 + i * 6.5) + '" width="120" height="6.5" fill="' + c.cores[i % c.cores.length] + '"/>';
       s += '</g>';
     }
+    // gola redonda sutil para dar acabamento à camisa
+    s += '<path d="M45 96 Q60 111 75 96" fill="none" stroke="#000000" stroke-opacity=".14" stroke-width="3.2" stroke-linecap="round"/>';
     return s;
   }
-  function rostoDoBoneco(expr, rubor) {
-    var t = '#2A211C', s = '';
-    if (rubor) s += '<circle cx="42" cy="68" r="5.5" fill="#FF7A59" opacity=".28"/><circle cx="78" cy="68" r="5.5" fill="#FF7A59" opacity=".28"/>';
+  function rostoDoBoneco(c, expr, rubor) {
+    var t = '#2A211C', som = SOMBRAS_DA_PELE[c.pele], sob = sombraDoCabelo(c.corCabelo), s = '';
+    // bochechas suaves (mais vivas no feliz / rubor)
+    var opB = rubor ? '.30' : '.14';
+    s += '<ellipse cx="40.5" cy="67.5" rx="5.5" ry="3.5" fill="#FF7A59" opacity="' + opB + '"/><ellipse cx="79.5" cy="67.5" rx="5.5" ry="3.5" fill="#FF7A59" opacity="' + opB + '"/>';
+    // sobrancelhas expressivas na cor escura do cabelo
+    s += '<path d="M41.5 50.5 Q47.5 47.5 53 50" stroke="' + sob + '" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".85"/>';
+    s += '<path d="M67 50 Q72.5 47.5 78.5 50.5" stroke="' + sob + '" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".85"/>';
+    // nariz sutil
+    s += '<path d="M58.5 65.5 Q60 67.5 61.5 65.5" stroke="' + som + '" stroke-width="2.1" fill="none" stroke-linecap="round"/>';
     if (expr === 'feliz') {
-      s += '<path d="M43 60 q5 -7 10 0" stroke="' + t + '" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
-      s += '<path d="M67 60 q5 -7 10 0" stroke="' + t + '" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
-      s += '<path d="M49 69 Q60 86 71 69 Z" fill="' + t + '"/><path d="M54 76 Q60 81 66 76 Q60 73 54 76 Z" fill="#F0635A"/>';
+      s += '<path d="M42.5 60 Q47.5 52.5 52.5 60" stroke="' + t + '" stroke-width="2.9" fill="none" stroke-linecap="round"/>';
+      s += '<path d="M67.5 60 Q72.5 52.5 77.5 60" stroke="' + t + '" stroke-width="2.9" fill="none" stroke-linecap="round"/>';
+      s += '<path d="M49 70 Q60 86 71 70 Z" fill="' + t + '"/>';
+      s += '<path d="M52 71.2 Q60 73.5 68 71.2 L66.5 73.8 Q60 75.2 53.5 73.8 Z" fill="#FFFFFF"/>';
+      s += '<path d="M54 77.5 Q60 82 66 77.5 Q60 74.5 54 77.5 Z" fill="#F0635A"/>';
     } else {
-      s += '<circle cx="48" cy="59" r="3.3" fill="' + t + '"/><circle cx="72" cy="59" r="3.3" fill="' + t + '"/>';
-      s += '<path d="M51 71 Q60 78 69 71" stroke="' + t + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+      s += '<circle cx="47.5" cy="59" r="3.8" fill="' + t + '"/><circle cx="46.2" cy="57.7" r="1.35" fill="#FFFFFF"/>';
+      s += '<circle cx="72.5" cy="59" r="3.8" fill="' + t + '"/><circle cx="71.2" cy="57.7" r="1.35" fill="#FFFFFF"/>';
+      s += '<path d="M51.5 72 Q60 79.2 68.5 72" stroke="' + t + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
     }
     return s;
   }
@@ -1546,8 +1665,18 @@
   }
   function acessorioDoBoneco(c) {
     var k = c.corAcessorio;
-    if (c.acessorio === 'bone') return '<path d="M29 40 C30 12 90 12 91 40 Z" fill="' + k + '"/><path d="M27 39 C50 33 86 34 108 44 C92 46 60 44 27 43 Z" fill="' + k + '"/><path d="M27 41 C50 37 86 38 108 44" stroke="#000000" stroke-opacity=".18" stroke-width="2" fill="none"/>';
-    if (c.acessorio === 'fone') return '<path d="M27 58 C24 12 96 12 93 58" stroke="#2E3440" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="20" y="50" width="12" height="22" rx="6" fill="' + k + '"/><rect x="88" y="50" width="12" height="22" rx="6" fill="' + k + '"/>';
+    if (c.acessorio === 'bone') return '<path d="M28 40 C29 12 91 12 92 40 Z" fill="' + k + '"/><circle cx="60" cy="18" r="3" fill="' + k + '"/>' +
+      '<path d="M26 39 C50 33 86 34 108 44 C92 46 60 44 26 43 Z" fill="' + k + '"/><path d="M26 41 C50 37 86 38 108 44" stroke="#000000" stroke-opacity=".18" stroke-width="2" fill="none"/>';
+    if (c.acessorio === 'fone') return '<path d="M27 58 C24 11 96 11 93 58" stroke="#2E3440" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+      '<rect x="19.5" y="49" width="12.5" height="23" rx="6" fill="' + k + '"/><rect x="88" y="49" width="12.5" height="23" rx="6" fill="' + k + '"/>' +
+      '<rect x="28" y="52" width="4" height="17" rx="2" fill="#2E3440" opacity=".45"/><rect x="88" y="52" width="4" height="17" rx="2" fill="#2E3440" opacity=".45"/>';
+    if (c.acessorio === 'laco') return '<g transform="translate(82 26) rotate(22)">' +
+      '<path d="M0 0 C-7 -9 -17 -9 -16 0 C-17 9 -7 9 0 0 Z" fill="' + k + '"/>' +
+      '<path d="M0 0 C7 -9 17 -9 16 0 C17 9 7 9 0 0 Z" fill="' + k + '"/>' +
+      '<path d="M-3 1 L-12 0 M3 1 L12 0" stroke="#000000" stroke-opacity=".16" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<circle cx="0" cy="0" r="4.2" fill="' + k + '" stroke="#000000" stroke-opacity=".15" stroke-width="1.2"/></g>';
+    if (c.acessorio === 'tiara') return '<path d="M30 47 C32 16 88 16 90 47" stroke="' + k + '" stroke-width="5.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M40 28 Q60 19 80 28" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
     return '';
   }
   function desenharBoneco(boneco, opcoes) {
@@ -1559,9 +1688,10 @@
     var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" class="' + (o.classe ? String(o.classe).replace(/[^A-Za-z0-9_ -]/g, '') : 'jb-av') + '" aria-hidden="true" focusable="false">';
     s += cabeloAtras(c) + camisaDoBoneco(c, id);
     s += '<path d="M47 96 Q60 110 73 96 Z" fill="' + som + '"/><rect x="50" y="80" width="20" height="20" rx="8" fill="' + som + '"/>';
-    s += '<circle cx="31" cy="60" r="6" fill="' + pele + '"/><circle cx="89" cy="60" r="6" fill="' + pele + '"/>';
+    s += '<circle cx="31" cy="60" r="6" fill="' + pele + '"/><circle cx="31" cy="60.5" r="2.8" fill="' + som + '" opacity=".55"/>';
+    s += '<circle cx="89" cy="60" r="6" fill="' + pele + '"/><circle cx="89" cy="60.5" r="2.8" fill="' + som + '" opacity=".55"/>';
     s += '<ellipse cx="60" cy="57" rx="29" ry="32" fill="' + pele + '"/>';
-    s += rostoDoBoneco(o.expr, !!o.rubor) + cabeloFrente(c) + oculosDoBoneco(c) + acessorioDoBoneco(c);
+    s += rostoDoBoneco(c, o.expr, !!o.rubor) + cabeloFrente(c) + oculosDoBoneco(c) + acessorioDoBoneco(c);
     return s + '</svg>';
   }
 

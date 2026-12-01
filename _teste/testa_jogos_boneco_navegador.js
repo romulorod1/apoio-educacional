@@ -340,8 +340,8 @@ const letrasDe = (pag, sel) => pag.evaluate(s => {
     await texto(pag, '#titulo-modal-jogo-boneco'), await texto(pag, '#jb-nome')], [true, 'ludico', 'Monte o seu boneco', 'Ana']);
   conf('as quatro abas, como na maquete (Cabelo e camisa aberta)', await pag.evaluate(() => Array.from(document.querySelectorAll('.jb-aba')).map(b => b.textContent + (b.getAttribute('aria-selected') === 'true' ? '*' : ''))),
     ['Pele', 'Cabelo e camisa*', 'Óculos', 'Acessórios']);
-  conf('sete cortes, seis cores de cabelo e os três tipos de camisa', [await pag.evaluate(() => document.querySelectorAll('.jb-op[data-op^="cabelo-"]').length),
-    await pag.evaluate(() => document.querySelectorAll('.jb-cor-cabelo').length), await pag.evaluate(() => document.querySelectorAll('[data-camisa]').length)], [7, 6, 3]);
+  conf('onze cortes, oito cores de cabelo e os três tipos de camisa', [await pag.evaluate(() => document.querySelectorAll('.jb-op[data-op^="cabelo-"]').length),
+    await pag.evaluate(() => document.querySelectorAll('.jb-cor-cabelo').length), await pag.evaluate(() => document.querySelectorAll('[data-camisa]').length)], [11, 8, 3]);
   conf('no lúdico, sem "Só as iniciais" (é dos mais velhos)', await existe(pag, '.jb-alterna'), false);
   await print(pag, 'j3-2-atelie-ludico');
   await transbordoEm(pag, '#modal-jogo-boneco .modal', 'o ateliê (Cabelo e camisa)', TAMANHOS.tablet.concat(TAMANHOS.celular));
