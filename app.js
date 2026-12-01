@@ -1626,7 +1626,7 @@
     if (topo.id === 'modal-jogo-trilha' && jogoTrilha && !jogoTrilha.pausa) {
       // os jogos (J2): o Voltar na Trilha abre a pausa; o segundo Voltar fecha (a partida fica guardada)
       history.pushState({ apoioModal: topo.token }, '');
-      pausarTrilha();
+      try { pausarTrilha(); } catch (e) { /* a pausa falhou: a Trilha continua aberta */ }
       return;
     }
     if (topo.id === 'modal-jogos' && jogosNav.baralhoId) {
@@ -2155,7 +2155,7 @@
     // o assistente fechado no meio de uma pergunta cancela o pedido
     if (id === 'modal-assistente') pararAssistente();
     // os jogos (J2): a Trilha fechada por qualquer caminho guarda a partida no aparelho
-    if (id === 'modal-jogo-trilha' && $('#' + id).classList.contains('aberto')) trilhaFechou();
+    if (id === 'modal-jogo-trilha' && $('#' + id).classList.contains('aberto')) { try { trilhaFechou(); } catch (e) { jogoTrilha = null; } }
     if (id === 'modal-jogo-comecar') jogoComecar = null;
     var e = $('#' + id);
     var estavaAberto = e.classList.contains('aberto');
@@ -2681,7 +2681,7 @@
     copiaPronta = null;
     limparTodosRascunhosRelato();
     // os jogos (J2): as partidas guardadas no aparelho eram de aulas do banco de antes
-    apagarTodasAsPartidas();
+    try { apagarTodasAsPartidas(); } catch (e) { /* sem armazenamento */ }
     valoresOcultos = !!(db.ajustes && db.ajustes.valoresOcultos);
     atualizarBotaoOlho();
     // Minhas listas (C2a): a memória delas também era o banco de antes
@@ -4791,7 +4791,8 @@
 
     // os jogos (J2): o bloco Jogar, só com baralho aprovado do aluno (senão o lugar fica vazio)
     var lugarJogar = el('div', { class: 'ja-lugar', id: 'aula-jogar-lugar' });
-    var blocoJogar = temJogos() ? blocoJogarDaAula(aulaEmEdicao, alunoDaAula) : null;
+    var blocoJogar = null;
+    try { blocoJogar = temJogos() ? blocoJogarDaAula(aulaEmEdicao, alunoDaAula) : null; } catch (e) { blocoJogar = null; }
     if (blocoJogar) lugarJogar.appendChild(blocoJogar);
     grupoPreparar.appendChild(lugarJogar);
 
@@ -35791,7 +35792,7 @@
   }
   function redesenharJogosSeAbertos() {
     acertarBotaoDosJogosNoTopo();
-    if (typeof atualizarBlocoJogar === 'function') atualizarBlocoJogar();
+    try { if (typeof atualizarBlocoJogar === 'function') atualizarBlocoJogar(); } catch (e) { /* o jogo nunca derruba a tela de baixo */ }
     if (jogosAbertos()) desenharJogos(true);
   }
 
@@ -36321,7 +36322,8 @@
     if (!lugar) return;
     lugar.innerHTML = '';
     if (!janelaDaAulaAberta() || !aulaEmEdicao) return;
-    var bloco = blocoJogarDaAula(aulaEmEdicao, alunoPorId(aulaEmEdicao.alunoId));
+    var bloco = null;
+    try { bloco = blocoJogarDaAula(aulaEmEdicao, alunoPorId(aulaEmEdicao.alunoId)); } catch (e) { bloco = null; }
     if (bloco) lugar.appendChild(bloco);
   }
 
