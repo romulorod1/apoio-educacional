@@ -585,6 +585,28 @@
     return novo;
   }
 
+  /* J2: as respostas de uma partida inteira entram no histórico UMA vez, pela
+   * identidade da partida. O histórico guarda, na chave '_partidas' (sem barra,
+   * então nunca é uma carta), os ids das partidas já gravadas (as 200 mais
+   * novas). A mesma partida de novo (um toque duplo, o app que morreu entre
+   * gravar o histórico e apagar a partida) devolve o histórico como estava.
+   * Devolve { historico, jaEstava }; o que recebeu não muda. */
+  var CHAVE_PARTIDAS = '_partidas', TETO_PARTIDAS = 200;
+  function registrarPartida(historico, partidaId, baralhoId, registros, data) {
+    if (typeof partidaId !== 'string' || !partidaId) throw new Error('falta o id da partida');
+    var antes = ehObjeto(historico) ? historico : {};
+    var feitas = Array.isArray(antes[CHAVE_PARTIDAS]) ? antes[CHAVE_PARTIDAS] : [];
+    if (feitas.indexOf(partidaId) >= 0) return { historico: antes, jaEstava: true };
+    var h = antes;
+    (registros || []).forEach(function (r) {
+      var quando = r && typeof r.em === 'string' && !isNaN(Date.parse(r.em)) ? new Date(r.em) : data;
+      h = registrarResposta(h, baralhoId, r.cartaId, r.resultado, quando);
+    });
+    h = Object.assign({}, h);
+    h[CHAVE_PARTIDAS] = feitas.concat([partidaId]).slice(-TETO_PARTIDAS);
+    return { historico: h, jaEstava: false };
+  }
+
   // ------------------------------------------------------------------ a partida da Trilha
 
   function copiar(x) { return JSON.parse(JSON.stringify(x)); }
@@ -800,7 +822,7 @@
     conferirBaralho: conferirBaralho, conferirParaGravar: conferirParaGravar, lerArquivoDeBaralhos: lerArquivoDeBaralhos,
     corrigir: corrigir, canonico: canonico, hashDaCarta: hashDaCarta, estadoDasCartas: estadoDasCartas, contarEstados: contarEstados,
     mudarAprovacao: mudarAprovacao, montarMonte: montarMonte, indiceOriginal: indiceOriginal, fraseDoQueFalta: fraseDoQueFalta,
-    chaveDoHistorico: chaveDoHistorico, registrarResposta: registrarResposta, dataBr: dataBr,
+    chaveDoHistorico: chaveDoHistorico, registrarResposta: registrarResposta, registrarPartida: registrarPartida, CHAVE_PARTIDAS: CHAVE_PARTIDAS, dataBr: dataBr,
     novaPartida: novaPartida, jogar: jogar, resumoDaPartida: resumoDaPartida,
     casasDeEstrela: casasDeEstrela, surpresaDaEstrela: surpresaDaEstrela, naUltimaVolta: naUltimaVolta,
     alunoDoBaralho: alunoDoBaralho, chavesDoAluno: chavesDoAluno

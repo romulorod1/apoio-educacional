@@ -356,10 +356,21 @@ const transbordos = pag => pag.evaluate(() => {
   conf('o registro malformado também chegou ao banco (a sincronia não quebrou por ele)', !!aj['jogo:baralho:quebrado'], true);
   conf('o baralho chegou inteiro, com os pares de volta em listas', JSON.stringify((aj['jogo:baralho:ana-fracoes'] || { cartas: [] }).cartas[4].pares), JSON.stringify(ana.cartas[4].pares));
   /* O redesenho depois do recebimento já passa pelos baralhos: o malformado não dá erro de página.
-   * Desde as correções da lente B (B2), as chamadas dos jogos nas telas antigas estão em try/catch:
-   * nem com o veneno (a lista aceitando o malformado) a página dá erro, então quem vê o veneno é a
-   * propriedade do atalho, logo abaixo. */
-  conf('a página não deu erro ao receber o registro malformado', !pag.errosDePagina.length, true);
+   * Desde as correções da lente B (B2), as chamadas dos jogos nas telas antigas estão em try/catch,
+   * e o erro de página deixou de ser o que vê o defeito: o observável é a própria lista dos baralhos,
+   * aberta por fora (JogosTela.abrir), que tem de deixar o malformado de fora e dizer que ele chegou
+   * com defeito. Com o veneno (a lista aceitando o malformado), ele aparece na lista ou o desenho
+   * quebra, e nos dois casos a frase do defeito não sai. */
+  const vistaDaLista = await pag.evaluate(() => {
+    try { JogosTela.abrir(); } catch (e) { return ['erro: ' + e.message]; }
+    const d = document.querySelector('#jogos-defeituosos');
+    return [d ? d.textContent : null, !!document.querySelector('.jg-baralho[data-baralho="quebrado"]')];
+  });
+  await pag.evaluate(() => { const f = document.querySelector('#jogos-fechar'); if (f) f.click(); });
+  await esperar('a janela dos jogos fechou', () => pag.evaluate(() => !document.querySelector('#modal-jogos.aberto')), Boolean, 5000);
+  prop('ao receber, o malformado fica de fora da lista e é dito com defeito, sem erro de página',
+    JSON.stringify(vistaDaLista) === JSON.stringify(['Um baralho que chegou com defeito ficou de fora desta lista.', false]) && !pag.errosDePagina.length,
+    '--envenenado-app-aceita-malformado');
 
   // ================================================================
   secao('3. A tela Jogos');

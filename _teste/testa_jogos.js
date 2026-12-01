@@ -22,7 +22,8 @@
  *   --envenenado-id-nao-texto      a trava do id volta a olhar só o texto: id 123
  *                                  e ["a/b"] passam (a lente A, A1).
  *   --envenenado-surpresa-sem-efeito (J2) a estrela marca a surpresa, mas nem
- *                                  avança nem dá a carta a mais.
+ *                                  avança nem dá a carta a mais;
+ *   --envenenado-partida-dobra     (J2) a mesma partida entra duas vezes no histórico.
  */
 'use strict';
 const fs = require('fs');
@@ -43,7 +44,9 @@ const VENENOS = {
   '--envenenado-id-nao-texto': ['    if (!falso(id) && !idBom) erros.push(', "    if (typeof id === 'string' && id && !idBom) erros.push("],
   // J2: a estrela marca a surpresa, mas o efeito não acontece
   '--envenenado-surpresa-sem-efeito': ["        if (tipoSurpresa === 'avanca') { e.posicoes[jog.id] = Math.min(e.casas, e.posicoes[jog.id] + 1); reg.andou = anda + 1; }\n        else maisUma = true;",
-    "        if (false) maisUma = true;"]
+    "        if (false) maisUma = true;"],
+  // J2: a mesma partida grava duas vezes no histórico
+  '--envenenado-partida-dobra': ['    if (feitas.indexOf(partidaId) >= 0) return { historico: antes, jaEstava: true };', '    if (false) return { historico: antes, jaEstava: true };']
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -363,6 +366,24 @@ conf('na casa 9, ainda não', [u.posicoes.a, u.ultimaVolta, J.naUltimaVolta(u)],
 u.vez = 0;
 u = J.jogar(J.jogar(u, { tipo: 'virar' }), { tipo: 'responder', resultado: 'em_parte' });
 conf('na casa 10 de 15 começa a última volta, marcada uma vez com quem entrou', [u.posicoes.a, u.ultimaVolta, J.naUltimaVolta(u)], [10, { jogadorId: 'a', rodada: 1 }, true]);
+// o histórico pela identidade da partida
+const regsP = [{ cartaId: 'fr-01', resultado: 'errado', jogadorId: 'a', em: '2026-12-01T13:00:00.000Z' }, { cartaId: 'fr-01', resultado: 'certo', jogadorId: 'a', em: '2026-12-01T13:05:00.000Z' },
+  { cartaId: 'fr-02', resultado: 'em_parte', jogadorId: 'a', em: '2026-12-01T13:06:00.000Z' }];
+const hp0 = { 'ana-fracoes/fr-02': { vezes: 3, ultima: '20/11/2026', resultado: 'certo' } };
+const congeladoH = JSON.stringify(hp0);
+const hp1 = J.registrarPartida(hp0, 'partida-1', 'ana-fracoes', regsP, new Date(2026, 11, 1));
+conf('a partida entra no histórico: as respostas na ordem, e o id dela em _partidas; o histórico recebido não muda',
+  [hp1.jaEstava, hp1.historico['ana-fracoes/fr-01'], hp1.historico['ana-fracoes/fr-02'].vezes, hp1.historico._partidas, JSON.stringify(hp0) === congeladoH],
+  [false, { vezes: 2, ultima: '01/12/2026', resultado: 'certo' }, 4, ['partida-1'], true]);
+const hp2 = J.registrarPartida(hp1.historico, 'partida-1', 'ana-fracoes', regsP, new Date(2026, 11, 1));
+prop('a MESMA partida de novo não entra outra vez (o histórico volta igual, jaEstava)', hp2.jaEstava === true && JSON.stringify(hp2.historico) === JSON.stringify(hp1.historico),
+  '--envenenado-partida-dobra');
+const hp3 = J.registrarPartida(hp1.historico, 'partida-2', 'ana-fracoes', regsP.slice(0, 1), new Date(2026, 11, 1));
+conf('outra partida entra normalmente', [hp3.jaEstava, hp3.historico['ana-fracoes/fr-01'].vezes, hp3.historico._partidas], [false, 3, ['partida-1', 'partida-2']]);
+conf('a chave _partidas não é carta: o monte não a lê', J.montarMonte(S.baralhoAna(), J.mudarAprovacao(S.baralhoAna(), null, { 'fr-01': 'aprovada' }, 'x'), hp3.historico, 'novas', 1).naoVistas, 0);
+let semId = '';
+try { J.registrarPartida({}, '', 'b', []); } catch (x) { semId = x.message; }
+conf('sem o id da partida, recusa', semId, 'falta o id da partida');
 conf('o resumo sem artigo (o app não sabe se é aluno ou aluna)', J.resumoDaPartida(regs, d0, { nome: 'Ana', jogadorId: 'a', artigo: '' }).texto,
   'Jogamos a Trilha de frações e horas do 5º ano: Ana acertou 3 de 5 (e 1 em parte). Já domina horas e minutos. Ainda erra em frações.');
 

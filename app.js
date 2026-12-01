@@ -36259,7 +36259,10 @@
     try {
       var p = JSON.parse(localStorage.getItem(PREFIXO_PARTIDA + aulaId) || 'null');
       if (!p || p.versao !== 1 || !p.estado || !p.baralhoId || !p.alunoId || !Array.isArray(p.estado.jogadores)) return null;
-      if (!baralhoDeJogoPorId(p.baralhoId)) return null;   // o baralho saiu do aparelho: não há como seguir
+      // a identidade da partida (as antigas, sem id, ganham uma estável)
+      if (typeof p.id !== 'string' || !p.id) p.id = 'p:' + p.aulaId + ':' + (p.estado.inicio || '');
+      // o baralho saiu do aparelho: a partida não segue, mas não some calada (o bloco oferece guardar o histórico)
+      p.semBaralho = !baralhoDeJogoPorId(p.baralhoId);
       return p;
     } catch (e) { return null; }
   }
@@ -36290,7 +36293,11 @@
     if (!guardada && !prontos.length) return null;
     var cartas = prontos.reduce(function (s, b) { return s + b.contas.aprovada; }, 0);
     var sub, rotulo, acao;
-    if (guardada && guardada.estado.fim) {
+    if (guardada && guardada.semBaralho) {
+      sub = 'O baralho desta partida saiu do aparelho: a partida não continua.';
+      rotulo = 'Guardar o histórico';
+      acao = function () { encerrarPartidaSemBaralho(lerPartidaGuardada(aula.id)); };
+    } else if (guardada && guardada.estado.fim) {
       sub = 'A partida acabou: falta escolher para onde vai o resultado.';
       rotulo = 'Ver o resultado';
       acao = function () { abrirFimDoJogo(lerPartidaGuardada(aula.id)); };
@@ -36433,7 +36440,8 @@
       itens[it.cartaId] = { ordem: it.ordem || null, versos: it.versos || null };
     });
     var partida = {
-      versao: 1, aulaId: c.aulaId, alunoId: c.alunoId, baralhoId: item.id, opcao: c.opcao, papeis: papeis, itens: itens,
+      versao: 1, id: 'p:' + c.aulaId + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      aulaId: c.aulaId, alunoId: c.alunoId, baralhoId: item.id, opcao: c.opcao, papeis: papeis, itens: itens,
       estado: Jogos.novaPartida({ jogadores: jogadores, monte: m.cartas.map(function (it) { return it.cartaId; }), premios: premios,
         casas: c.casas, inicio: new Date().toISOString(), estrelas: true }),
       dica: false, menosMovimento: false
@@ -36461,11 +36469,16 @@
     if (!item) { avisar('O baralho desta partida não está mais neste aparelho.'); return; }
     var porId = {};
     (item.dado.cartas || []).forEach(function (c) { porId[c.id] = c; });
-    // o baralho republicado sem uma carta: ela sai do monte e da fila de volta
+    /* O baralho republicado enquanto a partida esperava: a carta que saiu, a que
+     * mudou de conteúdo (voltou a "para conferir") e a que ela tirou do jogo
+     * saem do monte, da fila de volta e da mão. */
     var e = partida.estado;
-    e.monte = e.monte.filter(function (id) { return porId[id]; });
-    e.voltam = e.voltam.filter(function (v) { return porId[v.cartaId]; });
-    if (e.aberta && !porId[e.aberta.cartaId]) e.aberta = null;
+    var estados = Jogos.estadoDasCartas(item.dado, item.aprovacao);
+    var vale = function (id) { return !!porId[id] && estados[id] === 'aprovada'; };
+    e.monte = e.monte.filter(function (id) { return vale(id); });
+    e.voltam = e.voltam.filter(function (v) { return vale(v.cartaId); });
+    if (e.aberta && !vale(e.aberta.cartaId)) e.aberta = null;
+    guardarPartida(partida);
     if (e.fim) { abrirFimDoJogo(partida); return; }
     jogoTrilha = { partida: partida, baralho: item.dado, porId: porId, resposta: null, retorno: null, ultimoRetorno: null, anim: null, pausa: false, engolir: false };
     if (e.aberta) jogoTrilha.resposta = respostaVazia(porId[e.aberta.cartaId]);
@@ -36489,10 +36502,12 @@
     /* A comemoração e o peão andando: um toque em qualquer lugar pula, e esse
      * toque não vale como clique (não pega carta sem querer). */
     raiz.addEventListener('pointerdown', function () {
-      if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.engolir = true; jogoTrilha.anim.fim(); }
+      if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.engolir = Date.now(); jogoTrilha.anim.fim(); }
     }, true);
     raiz.addEventListener('click', function (ev) {
-      if (jogoTrilha && jogoTrilha.engolir) { jogoTrilha.engolir = false; ev.stopPropagation(); ev.preventDefault(); }
+      // só o clique do mesmo toque (logo depois); o toque seguinte da criança vale
+      if (jogoTrilha && jogoTrilha.engolir && Date.now() - jogoTrilha.engolir < 700) { ev.stopPropagation(); ev.preventDefault(); }
+      if (jogoTrilha) jogoTrilha.engolir = false;
     }, true);
     /* O tablet girou: o tabuleiro escolhe de novo quantas casas por linha (só o
      * desenho; a partida não muda). */
@@ -37079,8 +37094,8 @@
   function abrirFimDoJogo(partida) {
     if (!partida) { atualizarBlocoJogar(); return; }
     var item = baralhoDeJogoPorId(partida.baralhoId);
-    if (!item) { avisar('O baralho desta partida não está mais neste aparelho.'); return; }
-    jogoFim = { partida: partida, baralho: item.dado, texto: null, gravando: false };
+    if (!item) { encerrarPartidaSemBaralho(partida); return; }
+    jogoFim = { partida: partida, baralho: item.dado, texto: typeof partida.texto === 'string' ? partida.texto : null, gravando: false };
     desenharFimDoJogo();
     abrirModal('modal-jogo-fim');
     setTimeout(atualizarBlocoJogar, 0);
@@ -37158,20 +37173,22 @@
     var a = String(antes || '').replace(/\s+$/, '');
     return a ? a + '\n\n' + novo : novo;
   }
-  /* O texto vai para a aula pelo mesmo caminho do salvar sozinho: o campo da
+  /* O texto vai para a aula SÓ pelo caminho do salvar sozinho: o campo da
    * janela da aula recebe o texto e o gravarRelatoDaAula grava (com a
-   * conferência de conflito dele). Resolve true quando gravou. */
+   * conferência de conflito e o rascunho no aparelho). Sem a janela desta aula
+   * aberta, nada é gravado por fora: resolve false, e o texto fica na janela do
+   * resultado. Resolve true quando gravou. */
+  function janelaDaAulaDaPartida(aulaId) {
+    return janelaDaAulaAberta() && !!aulaEmEdicao && aulaEmEdicao.id === aulaId;
+  }
   function porTextoNaAula(aulaId, campo, texto) {
     var area = $(campo === 'notaTexto' ? '#campo-nota-texto' : '#campo-nota-privada');
-    if (janelaDaAulaAberta() && aulaEmEdicao && aulaEmEdicao.id === aulaId && area) {
-      area.value = juntarAoTexto(area.value, texto);
-      area.dispatchEvent(new Event('input', { bubbles: true }));   // o rascunho no aparelho, como na digitação
-      return gravarRelatoDaAula();
-    }
-    var a = (db.aulas || []).filter(function (x) { return x.id === aulaId; })[0];
-    if (!a) return Promise.resolve(false);
-    a[campo] = juntarAoTexto(a[campo], texto);
-    return salvar().then(function () { return true; }, function () { return true; });
+    if (!janelaDaAulaDaPartida(aulaId) || !area) return Promise.resolve(false);
+    // a aula apagada ou mudada em outro aparelho: nada entra no campo (o texto fica no resultado)
+    if (!valoresDaAulaNoBanco(aulaId) || conflitoAutosaveAula || mudaramForaDaJanela(CAMPOS_RELATO_AULA).length) return Promise.resolve(false);
+    area.value = juntarAoTexto(area.value, texto);
+    area.dispatchEvent(new Event('input', { bubbles: true }));   // o rascunho no aparelho, como na digitação
+    return gravarRelatoDaAula();
   }
   /* As três saídas. Em todas, o histórico do aluno grava primeiro. */
   function saidaDoJogo(destino) {
@@ -37181,27 +37198,69 @@
     var area = $('#jogo-fim-texto');
     var texto = String(area ? area.value : '').trim();
     if (destino !== 'descartar' && !texto) { avisar('O texto está vazio: escreva algo ou escolha Descartar.'); return; }
+    /* Pôr no relato ou na nota pede a janela desta aula aberta por baixo (o
+     * caminho do salvar sozinho). Sem ela, nada grava e o texto fica aqui. */
+    if (destino !== 'descartar' && !janelaDaAulaDaPartida(p.aulaId)) {
+      avisar('Para pôr o texto, abra a aula desta partida e toque em Jogar, Ver o resultado. O texto fica aqui até lá.');
+      return;
+    }
+    /* A marca vem ANTES de gravar: a partida (com o id dela e o texto de agora)
+     * fica guardada no aparelho até tudo gravar. O histórico entra pela
+     * identidade da partida (Jogos.registrarPartida): um segundo toque, um
+     * "Ver o resultado" depois de uma saída que não terminou ou o app que morreu
+     * entre gravar o histórico e apagar a partida nunca gravam as mesmas
+     * respostas duas vezes. */
     f.gravando = true;
+    f.texto = area ? area.value : f.texto;
+    p.texto = f.texto;
+    p.saindo = destino;
+    guardarPartida(p);
     desenharFimDoJogo();
-    var chave = Jogos.PREFIXO_HISTORICO + p.alunoId;
     var doAluno = p.estado.registros.filter(function (r) { return r.jogadorId === p.alunoId; });
-    gravarJogos(function () {
-      db.ajustes = db.ajustes || {};
-      var h = db.ajustes[chave] || {};
-      doAluno.forEach(function (r) {
-        var quando = r.em && !isNaN(Date.parse(r.em)) ? new Date(r.em) : new Date();
-        h = Jogos.registrarResposta(h, p.baralhoId, r.cartaId, r.resultado, quando);
-      });
-      db.ajustes[chave] = h;
-    }, function () {
-      apagarPartidaGuardada(p.aulaId);
-      jogoFim = null;
-      var terminar = function (frase) { fecharModal('modal-jogo-fim', function () { atualizarBlocoJogar(); avisar(frase); }); };
+    var depoisDoHistorico = function () {
+      p.historicoGravado = true;
+      guardarPartida(p);
+      var terminar = function (frase) {
+        apagarPartidaGuardada(p.aulaId);
+        if (jogoFim === f) jogoFim = null;
+        fecharModal('modal-jogo-fim', function () { atualizarBlocoJogar(); avisar(frase); });
+      };
       if (destino === 'descartar') { terminar('Resultado descartado. O histórico das cartas ficou guardado.'); return; }
       porTextoNaAula(p.aulaId, destino === 'relato' ? 'notaTexto' : 'notaPrivada', texto).then(function (ok) {
-        terminar(ok ? (destino === 'relato' ? 'O resultado foi para o relato da aula.' : 'O resultado ficou na sua nota.') :
-          'O texto ficou no campo da aula, mas não gravou: a aula mudou em outro aparelho.');
+        if (ok) { terminar(destino === 'relato' ? 'O resultado foi para o relato da aula.' : 'O resultado ficou na sua nota.'); return; }
+        /* Não gravou (a aula mudou ou foi apagada em outro aparelho): o texto não
+         * se perde. A partida fica guardada, com o histórico já gravado e o
+         * texto, e "Ver o resultado" o oferece de novo sem regravar nada. */
+        var sumiu = !valoresDaAulaNoBanco(p.aulaId);
+        p.saindo = null;
+        guardarPartida(p);
+        f.gravando = false;
+        if (jogoFim === f) desenharFimDoJogo();
+        avisar(sumiu ? 'A aula desta partida não existe mais (foi apagada em outro aparelho). O texto ficou aqui: copie para outra aula ou toque em Descartar.' :
+          'A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogar, Ver o resultado.');
       });
+    };
+    gravarHistoricoDaPartida(p, doAluno, depoisDoHistorico);
+  }
+  /* O histórico da partida, pela identidade dela (uma vez só). */
+  function gravarHistoricoDaPartida(p, doAluno, depois) {
+    var chave = Jogos.PREFIXO_HISTORICO + p.alunoId;
+    var ja = Jogos.registrarPartida(historicoDoAluno(p.alunoId), p.id, p.baralhoId, doAluno, new Date()).jaEstava;
+    if (ja) { depois(); return; }
+    gravarJogos(function () {
+      db.ajustes = db.ajustes || {};
+      db.ajustes[chave] = Jogos.registrarPartida(db.ajustes[chave] || {}, p.id, p.baralhoId, doAluno, new Date()).historico;
+    }, function () { depois(); });
+  }
+  /* A partida guardada cujo baralho saiu do aparelho: não continua, e o
+   * histórico do que o aluno já respondeu é guardado (pelos registros dela). */
+  function encerrarPartidaSemBaralho(p) {
+    if (!p || !podeGravarJogos()) { atualizarBlocoJogar(); return; }
+    var doAluno = p.estado.registros.filter(function (r) { return r.jogadorId === p.alunoId; });
+    gravarHistoricoDaPartida(p, doAluno, function () {
+      apagarPartidaGuardada(p.aulaId);
+      atualizarBlocoJogar();
+      avisar('O baralho desta partida saiu do aparelho. As respostas que já tinham sido dadas ficaram no histórico.');
     });
   }
 

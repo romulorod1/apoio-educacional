@@ -35,7 +35,15 @@
  *   --envenenado-sem-equivalente     a fração equivalente é recusada (jogos.js);
  *   --envenenado-errada-nao-volta    a carta errada não volta (jogos.js);
  *   --envenenado-historico-nao-grava o fim não grava o histórico (app.js);
- *   --envenenado-novas-repete        "Só as novas" põe no monte as já vistas (jogos.js).
+ *   --envenenado-novas-repete        "Só as novas" põe no monte as já vistas (jogos.js);
+ *   --envenenado-relato-sem-a-aula   sem a janela da aula por baixo, Pôr no relato
+ *                                    segue e grava o histórico (app.js);
+ *   --envenenado-partida-dobra       a mesma partida entra duas vezes no histórico
+ *                                    (jogos.js; o app que morreu no meio da saída);
+ *   --envenenado-republicada-fica    a carta republicada com conteúdo novo continua
+ *                                    na partida guardada (app.js);
+ *   --envenenado-texto-some-no-conflito  com a aula mudada em outro aparelho, a
+ *                                    janela do resultado fecha e o texto se perde (app.js).
  *
  * Opções: --prints <pasta> guarda os prints das telas (dados fictícios);
  * --desempenho mede o tempo de quadro numa troca de vez com o perfil de
@@ -55,7 +63,12 @@ const VENENOS = {
   '--envenenado-sem-equivalente': ['jogos', "      if (igual(dado, certo)) return { resultado: 'certo' };\n",
     "      if (igual(dado, certo) && (typeof resposta !== 'string' || resposta.indexOf('/') < 0 || irredutivel(resposta))) return { resultado: 'certo' };\n"],
   '--envenenado-errada-nao-volta': ['jogos', "      if (acao.resultado === 'errado') e.voltam.push(", "      if (false) e.voltam.push("],
-  '--envenenado-historico-nao-grava': ['app', '      db.ajustes[chave] = h;\n    }, function () {\n', '      db.ajustes[chave] = db.ajustes[chave] || {};\n    }, function () {\n'],
+  '--envenenado-historico-nao-grava': ['app', '      db.ajustes[chave] = Jogos.registrarPartida(db.ajustes[chave] || {}, p.id, p.baralhoId, doAluno, new Date()).historico;\n',
+    '      db.ajustes[chave] = db.ajustes[chave] || {};\n'],
+  '--envenenado-partida-dobra': ['jogos', '    if (feitas.indexOf(partidaId) >= 0) return { historico: antes, jaEstava: true };', '    if (false) return { historico: antes, jaEstava: true };'],
+  '--envenenado-republicada-fica': ['app', "    var vale = function (id) { return !!porId[id] && estados[id] === 'aprovada'; };", '    var vale = function (id) { return !!porId[id]; };'],
+  '--envenenado-texto-some-no-conflito': ['app', '        if (ok) { terminar(', '        if (true) { terminar('],
+  '--envenenado-relato-sem-a-aula': ['app', "    if (destino !== 'descartar' && !janelaDaAulaDaPartida(p.aulaId)) {\n", "    if (false) {\n"],
   '--envenenado-novas-repete': ['jogos', "    if (op === 'novas') escolhidas = embaralhar(naoVistas, aleatorio);", "    if (op === 'novas') escolhidas = embaralhar(aprovadas, aleatorio);"]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
@@ -100,6 +113,37 @@ const existe = (pag, s) => pag.evaluate(sel => { const e = document.querySelecto
 const texto = (pag, s) => pag.evaluate(sel => { const e = document.querySelector(sel); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, s);
 const aberto = (pag, id) => pag.evaluate(i => { const e = document.getElementById(i); return !!(e && e.classList.contains('aberto')); }, id);
 const partida = pag => pag.evaluate(a => { try { return JSON.parse(localStorage.getItem('jogo-partida:' + a)); } catch (e) { return null; } }, AULA);
+const cartasDoHist = h => Object.keys(h || {}).filter(k => k.indexOf('/') > 0);
+const somaVezes = h => cartasDoHist(h).reduce((s, k) => s + h[k].vezes, 0);
+/* Republica uma carta do baralho com outro conteúdo (como o publicador faria),
+ * direto no banco: a prova recarrega o app depois. */
+const republicar = (pag, cartaId, explicacao) => pag.evaluate(async (bid, cid, ex) => {
+  const d = await Store.carregar();
+  d.ajustes['jogo:baralho:' + bid].cartas.find(c => c.id === cid).explicacao = ex;
+  await Store.salvar(d);
+}, BARALHO.baralho.id, cartaId, explicacao);
+/* Um registro da aula que chega de outro aparelho (o mesmo arranjo do
+ * testa_aula_salva_sozinha): pelo Store.aplicarRecebidos, com carimbo novo. */
+let carimboDaChegada = 0;
+const chegaDaNuvem = (pag, id, mudanca) => pag.evaluate(async (id, mudanca, n) => {
+  const carimbo = '2099-01-' + String(n).padStart(2, '0') + 'T00:00:00.000000Z';
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.open('apoio-educacional');
+    req.onsuccess = () => {
+      const b = req.result;
+      const t = b.transaction('saida', 'readwrite');
+      t.objectStore('saida').clear();
+      t.oncomplete = () => { b.close(); resolve(); };
+      t.onerror = () => { b.close(); reject(t.error); };
+    };
+    req.onerror = () => reject(req.error);
+  });
+  const local = (await Store.lerRegistros()).find(r => r.id === 'aula:' + id);
+  const dados = Object.assign({}, local.dados, mudanca);
+  const contas = await Store.aplicarRecebidos([{ id: local.id, tipo: 'aula', atualizadoEm: carimbo.slice(0, 23) + 'Z', apagadoEm: null,
+    aparelho: 'ap000000000001', esquema: 1, servidorEm: carimbo, updateTime: carimbo, dados }]);
+  return contas.aplicados;
+}, id, mudanca, ++carimboDaChegada);
 const banco = pag => pag.evaluate(async () => { const d = await Store.carregar(); return { ajustes: d.ajustes, aulas: d.aulas }; });
 async function clicar(pag, sel) {
   await pag.waitForSelector(sel, { visible: true, timeout: 8000 });
@@ -401,6 +445,7 @@ async function iniciar(pag) {
   await semTransbordo(pag, '#jogo-trilha', 'a Trilha a 1280 x 800');
   await print(pag, 'j2-3-trilha');
 
+  let republicada = null;
   let errada = null, viuFesta = false, pulou = false, dicaVista = null, voltaPausou = null, retomou = null, ultimaVolta = false, transbordoCarta = false;
   const plano1 = (c, n, tiradas) => {
     if (n === 0) return { certo: false };
@@ -461,6 +506,28 @@ async function iniciar(pag) {
         const depois = await partida(pag);
         retomou = { botao, botaoDepois, igual: JSON.stringify(antes.estado) === JSON.stringify(depois.estado), placar: (await texto(pag, '#jt-placar .jt-jog-onde') || '').split(' · ')[0],
           esperado: 'Casa ' + antes.estado.posicoes[ALUNO] + ' de 15' };
+        /* Lente A, item 4: a carta republicada com conteúdo novo (voltou a "para
+         * conferir") sai da partida guardada ao retomar. Depois o conteúdo
+         * aprovado volta, para o resto da prova contar as 18. */
+        const guardadaAntes = await partida(pag);
+        const alvo = guardadaAntes.estado.monte[0], original = PORID[alvo].explicacao;
+        const sairEGuardar = async () => {
+          await clicar(pag, '#jt-pausar'); await clicar(pag, '#jt-continuar-depois');
+          await esperar('a Trilha fechou', () => aberto(pag, 'modal-jogo-trilha'), v => !v, 5000);
+        };
+        const voltarATrilha = async () => {
+          await H.abrirApp(pag, amb.ORIGEM); await abrirAula(pag, AULA); await clicar(pag, '#aula-jogar-botao');
+          await esperar('a Trilha voltou', () => aberto(pag, 'modal-jogo-trilha'), Boolean, 5000);
+        };
+        await sairEGuardar();
+        await republicar(pag, alvo, 'Explicação nova, republicada.');
+        await voltarATrilha();
+        const depoisRep = await partida(pag);
+        republicada = { alvo, saiu: depoisRep.estado.monte.indexOf(alvo) < 0 && !depoisRep.estado.voltam.some(v => v.cartaId === alvo),
+          resto: depoisRep.estado.monte.length === guardadaAntes.estado.monte.length - 1 };
+        await sairEGuardar();
+        await republicar(pag, alvo, original);
+        await voltarATrilha();
       }
     }
   });
@@ -471,6 +538,9 @@ async function iniciar(pag) {
   const alts1 = pedidasCertas.filter(t => t.tipo === 'alternativas');
   prop('toda resposta pela tela foi contada como a prova pediu (' + r1.tiradas.length + ' cartas, ' + alts1.length + ' de alternativas certas)',
     pedidasCertas.length > 0 && r1.tiradas.every(t => t.resultado === (t.certoPedido ? 'certo' : 'errado')), ['--envenenado-certa-vira-errada', '--envenenado-sem-equivalente']);
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
+  prop('a carta republicada com conteúdo novo saiu da partida guardada ao retomar (' + (republicada && republicada.alvo) + ')',
+    !!republicada && republicada.saiu && republicada.resto, '--envenenado-republicada-fica');
   if (vistoOVeneno()) return acabarNoVeneno(pag);
   // a carta errada
   conf('a primeira carta, respondida errado, mostrou a explicação e que volta, sem perder casa', !!errada && /Não foi dessa vez, Ana\./.test(errada.explica) &&
@@ -500,10 +570,30 @@ async function iniciar(pag) {
   await semTransbordo(pag, '#modal-jogo-fim .modal', 'o resultado a 1280 x 800');
   await print(pag, 'j2-8-resultado');
   await transbordoNasLarguras(pag, '#modal-jogo-fim .modal', 'o resultado');
+  /* Lente A, item 1: o app morreu depois de gravar o histórico e antes de
+   * apagar a partida. A prova fecha o resultado (a partida fica guardada),
+   * grava no banco o histórico desta partida como a saída gravaria, recarrega
+   * o app e volta pelo "Ver o resultado": Pôr no relato não pode gravar as
+   * mesmas respostas outra vez. */
+  await pag.evaluate(() => document.querySelector('#modal-jogo-fim .fechar').click());
+  await esperar('o resultado fechou', () => aberto(pag, 'modal-jogo-fim'), v => !v, 5000);
+  const pGuardada = await partida(pag);
+  conf('fechar o resultado deixa a partida guardada (com o id dela), e o bloco oferece Ver o resultado',
+    [!!pGuardada && !!pGuardada.estado.fim && /^p:/.test(pGuardada.id), await texto(pag, '#aula-jogar-botao')], [true, 'Ver o resultado']);
+  const histSimulado = await pag.evaluate(async (p, aluno) => {
+    const d = await Store.carregar();
+    const k = 'jogo:historico:' + aluno;
+    d.ajustes[k] = Jogos.registrarPartida(d.ajustes[k] || {}, p.id, p.baralhoId, p.estado.registros.filter(r => r.jogadorId === aluno), new Date()).historico;
+    await Store.salvar(d);
+    return d.ajustes[k];
+  }, pGuardada, ALUNO);
+  await H.abrirApp(pag, amb.ORIGEM);
+  await abrirAula(pag, AULA);
+  await clicar(pag, '#aula-jogar-botao');
+  conf('Ver o resultado abre a janela de novo', (await esperar('o resultado abriu de novo', () => aberto(pag, 'modal-jogo-fim'), Boolean, 5000)).ok, true);
   // ela edita o texto e põe no relato
   const textoFinal = res1.texto + ' Bom trabalho.';
   await pag.$eval('#jogo-fim-texto', (e, t) => { e.value = t; e.dispatchEvent(new Event('input', { bubbles: true })); }, textoFinal);
-  const histAntes = (await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {};
   await clicar(pag, '#jogo-fim-relato');
   await esperar('o resultado fechou', () => aberto(pag, 'modal-jogo-fim'), v => !v, 5000);
   conf('o texto entrou no campo do relato da aula, depois do que já estava', await pag.evaluate(() => document.querySelector('#campo-nota-texto').value),
@@ -512,19 +602,21 @@ async function iniciar(pag) {
   conf('e no banco: o relato da aula gravou pelo caminho do salvar sozinho', noBanco.ok, true);
   const h1 = (await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {};
   const respondidas1 = Array.from(new Set(fim1.estado.registros.filter(r => r.jogadorId === ALUNO).map(r => r.cartaId)));
-  prop('o histórico da Ana gravou cada carta que ela respondeu (' + respondidas1.length + '), com a errada vista 2 vezes e por último certa',
-    Object.keys(histAntes).length === 0 && respondidas1.length > 0 && respondidas1.every(id => h1[BARALHO.baralho.id + '/' + id]) &&
-      (!errada || (h1[BARALHO.baralho.id + '/' + errada.id] && h1[BARALHO.baralho.id + '/' + errada.id].vezes === 2 && h1[BARALHO.baralho.id + '/' + errada.id].resultado === 'certo')),
-    '--envenenado-historico-nao-grava');
+  prop('a mesma partida não entrou duas vezes no histórico: Pôr no relato depois do app que morreu deixa o histórico igual ao já gravado',
+    JSON.stringify(h1) === JSON.stringify(histSimulado) && (h1._partidas || []).indexOf(pGuardada.id) >= 0, '--envenenado-partida-dobra');
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
+  conf('o histórico tem cada carta que a Ana respondeu (' + respondidas1.length + '), com a errada vista 2 vezes e por último certa',
+    respondidas1.length > 0 && respondidas1.every(id => h1[BARALHO.baralho.id + '/' + id]) &&
+      (!errada || (h1[BARALHO.baralho.id + '/' + errada.id] && h1[BARALHO.baralho.id + '/' + errada.id].vezes === 2 && h1[BARALHO.baralho.id + '/' + errada.id].resultado === 'certo')), true);
   if (vistoOVeneno()) return acabarNoVeneno(pag);
   conf('a partida saiu do aparelho, e o bloco volta a Jogar', [await partida(pag), await texto(pag, '#aula-jogar-botao')], [null, 'Jogar']);
 
   // ====================================================================
   secao('4. A partida 2: "Só as novas", Longa');
   await comecar(pag, { casas: 45, opcao: 'novas' });
-  const vistas1 = Object.keys(h1).length;
+  const vistas1 = cartasDoHist(h1).length;
   conf('a frase: o que ela ainda não viu', await texto(pag, '#jogo-frase-monte'),
-    'Ana ainda não viu ' + (TOTAL - vistas1) + ' das ' + TOTAL + ' cartas.' + (Object.keys(h1).some(k => h1[k].resultado !== 'certo') ? ' Errou ' + Object.keys(h1).filter(k => h1[k].resultado !== 'certo').length + ' da última vez.' : ''));
+    'Ana ainda não viu ' + (TOTAL - vistas1) + ' das ' + TOTAL + ' cartas.' + (cartasDoHist(h1).some(k => h1[k].resultado !== 'certo') ? ' Errou ' + cartasDoHist(h1).filter(k => h1[k].resultado !== 'certo').length + ' da última vez.' : ''));
   conf('Começar abre a Trilha', await iniciar(pag), true);
   const p2 = await partida(pag);
   prop('o monte de "Só as novas" tem só as ' + (TOTAL - vistas1) + ' que ela nunca viu', p2.estado.monte.length === TOTAL - vistas1 &&
@@ -553,7 +645,8 @@ async function iniciar(pag) {
     /^Jogamos a Trilha/.test(await pag.evaluate(() => document.querySelector('#campo-nota-privada').value)),
     (await banco(pag)).aulas.find(a => a.id === AULA).notaTexto], [true, true, 'Relato que já estava.\n\n' + textoFinal]);
   const h2 = (await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {};
-  prop('o histórico agora tem as ' + TOTAL + ' cartas', Object.keys(h2).length === TOTAL, '--envenenado-historico-nao-grava');
+  prop('o histórico agora tem as ' + TOTAL + ' cartas', cartasDoHist(h2).length === TOTAL, '--envenenado-historico-nao-grava');
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
 
   // ====================================================================
   secao('5. A partida 3: "Pode repetir", com reduzir movimento; Encerrar e Descartar');
@@ -580,6 +673,23 @@ async function iniciar(pag) {
   await esperar('o resultado abriu', () => aberto(pag, 'modal-jogo-fim'), Boolean, 5000);
   conf('Encerrar leva ao resultado: "Partida encerrada"', await texto(pag, '#titulo-modal-jogo-fim'), 'Partida encerrada');
   const relatoAntes = await pag.evaluate(() => [document.querySelector('#campo-nota-texto').value, document.querySelector('#campo-nota-privada').value]);
+  /* Sem a janela desta aula aberta por baixo, "Pôr no relato" não grava nada
+   * por fora (lente B do J2): o texto fica na janela do resultado, com o aviso,
+   * e nem o relato nem o histórico mudam. A janela da aula "fecha" tirando a
+   * marca de aberta (o que o app lê em janelaDaAulaAberta). */
+  const bancoAntesSem = await banco(pag);
+  await pag.evaluate(() => document.querySelector('#modal-aula').classList.remove('aberto'));
+  await clicar(pag, '#jogo-fim-relato');
+  await pausa(500);
+  const bancoDepoisSem = await banco(pag);
+  prop('sem a aula aberta, Pôr no relato não grava: o resultado fica aberto com o texto, o aviso pede para abrir a aula, e o banco não muda', [
+    await aberto(pag, 'modal-jogo-fim'), /^Jogamos a Trilha/.test(await pag.evaluate(() => document.querySelector('#jogo-fim-texto').value)),
+    /abra a aula desta partida/.test(await texto(pag, '#aviso-texto') || ''),
+    bancoDepoisSem.aulas.find(a => a.id === AULA).notaTexto === bancoAntesSem.aulas.find(a => a.id === AULA).notaTexto,
+    JSON.stringify(bancoDepoisSem.ajustes['jogo:historico:' + ALUNO]) === JSON.stringify(bancoAntesSem.ajustes['jogo:historico:' + ALUNO])
+  ].every(Boolean), '--envenenado-relato-sem-a-aula');
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
+  await pag.evaluate(() => document.querySelector('#modal-aula').classList.add('aberto'));
   await clicar(pag, '#jogo-fim-descartar');
   await esperar('o resultado fechou', () => aberto(pag, 'modal-jogo-fim'), v => !v, 5000);
   await pausa(400);
@@ -597,6 +707,44 @@ async function iniciar(pag) {
     [true, 'Ana já viu todas as ' + TOTAL + ' cartas. Errou 1 da última vez. Não sobrou carta nova: escolha outra opção.']);
   await pag.evaluate(() => document.querySelector('#modal-jogo-comecar .fechar').click());
   await esperar('a janela de começar fechou', () => aberto(pag, 'modal-jogo-comecar'), v => !v, 5000);
+
+  // ====================================================================
+  secao('6b. A aula mudou em outro aparelho com o resultado aberto (lente A, itens 2 e 3)');
+  await comecar(pag, { casas: 15, opcao: 'repetir' });
+  await iniciar(pag);
+  await jogar(pag, () => ({ certo: true }), { parar: n => n >= 1 });
+  await clicar(pag, '#jt-pausar');
+  await clicar(pag, '#jt-encerrar');
+  await esperar('o resultado abriu', () => aberto(pag, 'modal-jogo-fim'), Boolean, 5000);
+  const h6a = (await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {};
+  // ela mexeu no relato da aula (sem gravar ainda) e chegou outro relato do celular: conflito
+  await pag.evaluate(() => { document.querySelector('#campo-nota-texto').value += ' (escrito aqui)'; });
+  conf('(arranjo) chegou do outro aparelho outro relato da aula', await chegaDaNuvem(pag, AULA, { notaTexto: 'Relato escrito no celular.' }), 1);
+  await pausa(900);
+  const texto6 = await pag.evaluate(() => document.querySelector('#jogo-fim-texto').value);
+  await clicar(pag, '#jogo-fim-relato');
+  await pausa(800);
+  const ls6 = await partida(pag);
+  const h6b = (await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {};
+  if (await aberto(pag, 'modal-jogo-fim')) await clicar(pag, '#jogo-fim-relato');   // de novo: o histórico não grava outra vez
+  await pausa(800);
+  const h6c = (await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {};
+  prop('com a aula mudada em outro aparelho, Pôr no relato não perde o texto: o resultado fica aberto com ele, o aviso diz o que houve, a partida fica guardada com o histórico já gravado (uma vez só, mesmo tocando de novo) e o relato do banco é o que chegou', [
+    await aberto(pag, 'modal-jogo-fim'), await pag.evaluate(() => document.querySelector('#jogo-fim-texto').value) === texto6,
+    /mudou em outro aparelho/.test(await texto(pag, '#aviso-texto') || ''),
+    !!ls6 && ls6.historicoGravado === true && ls6.texto === texto6,
+    somaVezes(h6b) === somaVezes(h6a) + 1 && somaVezes(h6c) === somaVezes(h6b),
+    (await banco(pag)).aulas.find(a => a.id === AULA).notaTexto === 'Relato escrito no celular.'
+  ].every(Boolean), '--envenenado-texto-some-no-conflito');
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
+  await clicar(pag, '#jogo-fim-descartar');
+  await esperar('o resultado fechou', () => aberto(pag, 'modal-jogo-fim'), v => !v, 5000);
+  await pausa(400);
+  conf('Descartar depois do conflito: a partida sai do aparelho e o histórico não grava de novo',
+    [await partida(pag), somaVezes((await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {}) === somaVezes(h6b)], [null, true]);
+  // a aula em conflito fecha (a pergunta é aceita) e abre de novo, limpa, para a seção seguinte
+  await fecharAula(pag);
+  conf('a aula abre de novo depois do conflito', await abrirAula(pag, AULA), true);
 
   // ====================================================================
   secao('7. Três jogadores; a Trilha em pé (800 x 1280); o desempenho');
@@ -649,7 +797,6 @@ async function iniciar(pag) {
     try { fs.unlinkSync(arq); } catch (e) { /* fica */ }
   }
   // o histórico é só do aluno: as respostas do convidado e da professora não entram
-  const somaVezes = h => Object.keys(h).reduce((s, k) => s + h[k].vezes, 0);
   const hAntes7 = (await banco(pag)).ajustes['jogo:historico:' + ALUNO] || {};
   const p7 = await partida(pag);
   const daAna7 = p7.estado.registros.filter(r => r.jogadorId === ALUNO).length;

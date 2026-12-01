@@ -421,6 +421,7 @@ roda "jogos --envenenado-sem-embaralhar"          node _teste/testa_jogos.js --e
 roda "jogos --envenenado-id-nao-texto"           node _teste/testa_jogos.js --envenenado-id-nao-texto
 # J2: as casas de estrela com a carta surpresa fixa (avancar 1, mais uma carta) e a ultima volta
 roda "jogos --envenenado-surpresa-sem-efeito"    node _teste/testa_jogos.js --envenenado-surpresa-sem-efeito
+roda "jogos --envenenado-partida-dobra"          node _teste/testa_jogos.js --envenenado-partida-dobra
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
@@ -1069,6 +1070,10 @@ roda "jogos --envenenado-sem-equivalente (J2)"    node "_teste/testa_jogos_trilh
 roda "jogos --envenenado-errada-nao-volta"        node "_teste/testa_jogos_trilha_navegador.js" --envenenado-errada-nao-volta
 roda "jogos --envenenado-historico-nao-grava"     node "_teste/testa_jogos_trilha_navegador.js" --envenenado-historico-nao-grava
 roda "jogos --envenenado-novas-repete"            node "_teste/testa_jogos_trilha_navegador.js" --envenenado-novas-repete
+roda "jogos --envenenado-relato-sem-a-aula"     node "_teste/testa_jogos_trilha_navegador.js" --envenenado-relato-sem-a-aula
+roda "jogos --envenenado-partida-dobra (J2)"            node "_teste/testa_jogos_trilha_navegador.js" --envenenado-partida-dobra
+roda "jogos --envenenado-republicada-fica"              node "_teste/testa_jogos_trilha_navegador.js" --envenenado-republicada-fica
+roda "jogos --envenenado-texto-some-no-conflito"        node "_teste/testa_jogos_trilha_navegador.js" --envenenado-texto-some-no-conflito
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.
