@@ -36542,7 +36542,7 @@
     // cenário: morros, nuvens e árvores, formas simples
     s += '<path d="M0 ' + g.alt + ' L0 ' + (g.alt - 190) + ' C' + (L * 0.17) + ' ' + (g.alt - 250) + ' ' + (L * 0.33) + ' ' + (g.alt - 150) + ' ' + (L * 0.5) + ' ' + (g.alt - 190) +
       ' C' + (L * 0.69) + ' ' + (g.alt - 240) + ' ' + (L * 0.84) + ' ' + (g.alt - 160) + ' ' + L + ' ' + (g.alt - 210) + ' L' + L + ' ' + g.alt + ' Z" fill="#DDF2C4"/>';
-    [[L * 0.18, 40, 0.9], [L * 0.72, 32, 1]].forEach(function (n) {
+    [[L * 0.18, 52, 0.9], [L * 0.72, 48, 1]].forEach(function (n) {
       s += '<g transform="translate(' + n[0] + ' ' + n[1] + ') scale(' + n[2] + ')" fill="#fff"><ellipse rx="54" ry="20"/><circle cx="-22" cy="-13" r="19"/><circle cx="12" cy="-20" r="25"/></g>';
     });
     for (var l = 0; l < g.linhas - 1; l++) {
@@ -36608,8 +36608,11 @@
       var no = $('#jt-peao-' + k);
       if (!no) return;
       var grupo = porCasa[e.posicoes[j.id]], n = grupo.length, idx = grupo.indexOf(j.id);
-      no.style.transform = lugarDoPeao(e.posicoes[j.id], n > 1 ? (idx - (n - 1) / 2) * 34 : 0, g);
-      no.classList.toggle('jt-da-vez', !e.fim && e.jogadores[e.vez].id === j.id);
+      no.style.transform = lugarDoPeao(e.posicoes[j.id], n > 1 ? (idx - (n - 1) / 2) * 38 : 0, g);
+      var daVez = !e.fim && e.jogadores[e.vez].id === j.id;
+      no.classList.toggle('jt-da-vez', daVez);
+      // o da vez fica por cima dos outros na mesma casa
+      if (daVez && no.parentNode && no.parentNode.lastChild !== no) no.parentNode.appendChild(no);
     });
   }
   function moverPeaoPara(jogadorId, casa) {
