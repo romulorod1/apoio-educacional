@@ -224,6 +224,11 @@ var ARQUIVOS = [
   /* Os jogos (J1): o motor puro dos baralhos. Fora da lista, o app.js novo
    * abriria a Biblioteca sem o Jogos depois de uma atualização sem sinal. */
   './jogos.js',
+  /* Os jogos (J2): as letras da Trilha (Baloo 2 e Nunito, OFL 1.1, com a
+   * licença em fontes/). Fora da lista, a Trilha sem sinal sairia com a letra
+   * do sistema. */
+  './fontes/Baloo2-latin.woff2',
+  './fontes/Nunito-latin.woff2',
   './app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

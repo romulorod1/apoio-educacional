@@ -4896,3 +4896,271 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   .jg-carta-acoes .btn { flex: 1 1 8rem; }
 }
 /* ==================== jogos (J1, fim) ==================== */
+
+/* ==================== jogos (J2): a Trilha jogável no tablet ==================== */
+/* As cores do jogo (o visual lúdico do maquete aprovado): só dentro da Trilha. */
+:root {
+  --jogo-fundo: #FFF4DC; --jogo-tinta: #3B2A4A; --jogo-apoio: #584A66; --jogo-fio: #EAD9B5; --jogo-coral: #FF7A59;
+  --jogo-coral-sombra: #D9573A; --jogo-sol: #FFC533; --jogo-sol-texto: #5A3D00; --jogo-sol-sombra: #D9A113; --jogo-menta: #2DBE8F;
+  --jogo-menta-sombra: #1F9471; --jogo-menta-fundo: #E4F8EF; --jogo-menta-borda: #9FDFC6; --jogo-uva: #8B6CF0; --jogo-uva-1: #A892F5;
+  --jogo-uva-2: #9A82F3; --jogo-uva-clara: #EFE9FF; --jogo-uva-texto: #5B43C4; --jogo-lilas: #E6DCF9; --jogo-lilas-forte: #C9B8F8;
+  --jogo-escolha: #F3EEFF; --jogo-verde: #1F9E6E; --jogo-verde-texto: #137A54; --jogo-verde-clara: #DDF6EC; --jogo-carta: #FFFDF7;
+  --jogo-trilho: #F3E7CB; --jogo-erro-borda: #F7B6A3; --jogo-erro-fundo: #FFF3EE; --jogo-erro-selo: #FFE2D8; --jogo-erro-texto: #A5421F;
+  --jogo-leve: #F4EFE2; --jogo-dica: #FFF7E3; --jogo-dica-borda: #FFE2A0; --jogo-equiv: #F4FBF7; --jogo-tecla-borda: #EDE5D3;
+  --jogo-nao: #D9CEF5; --jogo-nao-texto: #3C2C68; --jogo-nao-sombra: #B9A9E6; --jogo-quase: #B7791F; --jogo-veu: rgba(59, 42, 74, .55);
+  --jogo-sombra-pilha: rgba(59,42,74,.25); --jogo-sombra-carta-1: rgba(0,0,0,.18); --jogo-sombra-carta-2: rgba(40, 20, 60, .35);
+  --jogo-anel: rgba(139,108,240,.18);
+}
+/* As letras da Trilha (OFL 1.1; a licença está em fontes/): só dentro do jogo. */
+@font-face { font-family: "Baloo 2"; src: url(fontes/Baloo2-latin.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fontes/Nunito-latin.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+
+/* 1. o bloco Jogar na janela da aula (o lugar vazio não ocupa nada) */
+.ja-lugar:empty { display: none; }
+.ja-bloco { margin: 10px 0 12px; }
+.ja-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 6px; }
+.ja-rotulo { font-weight: var(--peso-forte); color: var(--navy); }
+.ja-conta { display: inline-flex; align-items: center; gap: 4px; font-size: var(--letra-14); color: var(--muted); }
+.ja-conta .ico { width: 16px; height: 16px; }
+.ja-cartao { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 8px 8px 8px 10px; border: 1px solid var(--fio);
+  border-radius: var(--raio); background: var(--branco); }
+.ja-desenho { flex: none; width: 44px; height: 44px; }
+.ja-texto { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.ja-titulo { font-weight: var(--peso-forte); color: var(--navy); }
+.ja-sub { font-size: var(--letra-14); color: var(--muted); }
+.ja-jogar { flex: none; margin-left: auto; }
+
+/* 2. a janela de começar (o visual do app) */
+.modal.jc-modal { max-width: min(1060px, 96vw); max-height: 94vh; }
+.jc-modal .modal-cabecalho h3 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.jc-grade { display: flex; flex-direction: column; gap: 6px; }
+.jc-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.jc-secao { margin: 0 0 10px; }
+.jc-titulo { margin: 0 0 8px; font-size: var(--letra-14); font-weight: var(--peso-forte); color: var(--navy); }
+.jc-jogo, .jc-baralho { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--fio);
+  border-radius: var(--raio); background: var(--branco); }
+.jc-jogo { border: 2px solid var(--navy); }
+.jc-desenho { flex: none; width: 64px; height: 64px; }
+.jc-texto { display: flex; flex-direction: column; gap: 2px; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.jc-forte { font-weight: var(--peso-forte); color: var(--navy); }
+.jc-apoio { font-size: var(--letra-14); color: var(--muted); }
+.jc-trocar { flex: none; margin-left: auto; }
+.jc-lista-baralhos { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.jc-baralho-op { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.jc-quem { display: flex; flex-wrap: wrap; gap: 8px; }
+.jc-chip { display: inline-flex; align-items: center; gap: 8px; min-height: var(--alvo); padding: 8px 16px; font-size: var(--letra-16); }
+.jc-chip .ico { width: 18px; height: 18px; }
+.jc-chip-fixo { cursor: default; }
+.jc-bolinha { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--branco); }
+.jc-seg .opcao-seg { min-height: var(--alvo); white-space: normal; }
+.jc-frase { margin: 8px 0 0; font-size: var(--letra-14); color: var(--texto); line-height: 1.45; }
+.jc-nota { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 14rem; min-width: 0; font-size: var(--letra-14); color: var(--muted); }
+.jc-nota .ico { flex: none; width: 18px; height: 18px; }
+@media (min-width: 900px) {
+  .jc-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px; }
+}
+
+/* 4. o resultado (o visual do app) */
+.modal.jf-modal { max-width: min(1060px, 96vw); max-height: 94vh; }
+.jf-quem { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; }
+.jf-quem-texto { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.jf-quem h3 { margin: 0; font-size: var(--letra-20); color: var(--navy); }
+.jf-sub { font-size: var(--letra-14); color: var(--muted); }
+.jf-peao { flex: none; width: 48px; height: 48px; font-size: var(--letra-24); }
+.jf-grade { display: flex; flex-direction: column; gap: 18px; }
+.jf-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.jf-num { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+.jf-num b { font-size: var(--letra-24); line-height: 1; font-weight: var(--peso-forte); color: var(--navy); }
+.jf-num span { font-size: var(--letra-20); color: var(--muted); }
+.jf-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--fio); }
+.jf-assunto { flex: 1 1 auto; min-width: 0; }
+.jf-marca { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--branco); }
+.jf-marca .ico { width: 16px; height: 16px; }
+.jf-marca.ok { background: var(--teal); }
+.jf-marca.quase { background: var(--jogo-quase); }
+.jf-titulo { margin: 12px 0 4px; font-size: var(--letra-16); color: var(--navy); }
+.jf-erros { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.jf-erro { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.jf-erro-perg { min-width: 0; }
+.jf-erro-resp { color: var(--muted); }
+.jf-apoio { margin: 4px 0; font-size: var(--letra-14); color: var(--muted); }
+.jf-rotulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.jf-forte { font-weight: var(--peso-forte); color: var(--navy); }
+.jf-destino { display: inline-flex; align-items: center; gap: 4px; font-size: var(--letra-14); color: var(--muted); }
+.jf-destino .ico { width: 16px; height: 16px; }
+.jf-texto { width: 100%; min-height: 9rem; box-sizing: border-box; font: inherit; line-height: 1.55; }
+@media (min-width: 900px) {
+  .jf-grade { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; }
+}
+
+/* 3. a Trilha em tela cheia (o visual lúdico do maquete aprovado) */
+#modal-jogo-trilha { padding: 0; background: var(--jogo-fundo); }
+.jt {
+  position: relative; width: 100vw; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--jogo-fundo); color: var(--jogo-tinta); font: 600 var(--letra-16)/1.35 "Nunito", "Segoe UI", sans-serif;
+}
+.jt button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+.jt button:disabled { opacity: .45; cursor: not-allowed; }
+.jt-ic { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; }
+.jt-barra { flex: none; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 20px; }
+.jt-titulo { flex: 1 1 auto; min-width: 0; margin: 0; font: 800 var(--letra-24)/1.1 "Baloo 2", "Nunito", sans-serif; color: var(--jogo-uva); }
+.jt-redondo { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--branco); display: grid; place-items: center; font-size: var(--letra-24); box-shadow: 0 3px 0 var(--jogo-fio); }
+.jt-ultima { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 999px; background: var(--jogo-tinta); color: var(--jogo-sol);
+  font: 800 var(--letra-16) "Baloo 2", "Nunito", sans-serif; }
+.jt-ultima[hidden] { display: none; }
+.jt-jogo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+.jt-mesa { min-width: 0; min-height: 0; display: flex; padding: 0 6px 10px; }
+.jt-tabuleiro { width: 100%; height: 100%; display: block; }
+.jt-peao { transition: transform 190ms ease-out; }
+.jt-peao-halo { opacity: 0; transition: opacity 200ms ease-out; }
+.jt-peao.jt-da-vez .jt-peao-halo { opacity: .25; }
+.jt-lado { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 16px 6px; overflow-y: auto; }
+.jt-cartao { background: var(--branco); border-radius: 24px; padding: 14px 16px; box-shadow: 0 5px 0 var(--jogo-fio); }
+.jt-vez { display: flex; align-items: center; gap: 14px; }
+.jt-vez-texto { min-width: 0; }
+.jt-vez small { display: block; font-size: var(--letra-16); color: var(--jogo-apoio); }
+.jt-vez-nome { font: 800 var(--letra-24)/1.1 "Baloo 2", "Nunito", sans-serif; overflow-wrap: anywhere; }
+.jt-peao-mini { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 4px solid; background: var(--branco);
+  font: 800 var(--letra-20)/1 "Baloo 2", "Nunito", sans-serif; }
+.jt-peao-grande { width: 72px; height: 72px; border-width: 6px; font-size: var(--letra-24); }
+.jt-monte { display: flex; align-items: center; gap: 16px; }
+.jt-pilha { position: relative; flex: none; width: 72px; height: 96px; }
+.jt-pilha i { position: absolute; inset: 6px 8px; border-radius: 12px; background: var(--jogo-uva); border: 4px solid var(--branco); box-shadow: 0 2px 6px var(--jogo-sombra-pilha); font-style: normal; }
+.jt-pilha i:nth-child(1) { transform: rotate(-7deg) translate(-3px, 2px); background: var(--jogo-uva-1); }
+.jt-pilha i:nth-child(2) { transform: rotate(5deg) translate(2px, 1px); background: var(--jogo-uva-2); }
+.jt-pilha i:nth-child(3) { display: grid; place-items: center; color: var(--branco); font: 800 var(--letra-24) "Baloo 2", sans-serif; }
+.jt-monte-acao { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.jt-monte-conta { font-size: var(--letra-14); color: var(--jogo-apoio); text-align: center; }
+.jt-principal { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 64px; padding: 8px 18px; border-radius: 22px;
+  background: var(--jogo-coral); color: var(--branco) !important; font: 800 var(--letra-24)/1.1 "Baloo 2", "Nunito", sans-serif !important; box-shadow: 0 6px 0 var(--jogo-coral-sombra); }
+.jt-curto { width: auto; flex: none; padding: 8px 26px; }
+.jt-conferir { background: var(--jogo-menta); box-shadow: 0 6px 0 var(--jogo-menta-sombra); }
+.jt-placar { display: flex; flex-direction: column; gap: 2px; }
+.jt-jog { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.jt-jog-texto { flex: 1 1 auto; min-width: 0; }
+.jt-jog-nome { font: 800 var(--letra-20)/1.1 "Baloo 2", "Nunito", sans-serif; overflow-wrap: anywhere; }
+.jt-jog-onde { font-size: var(--letra-16); color: var(--jogo-apoio); overflow-wrap: anywhere; }
+.jt-trilho { height: 12px; margin-top: 4px; border-radius: 6px; background: var(--jogo-trilho); overflow: hidden; }
+.jt-trilho b { display: block; height: 100%; border-radius: 6px; }
+.jt-fala { display: flex; align-items: flex-end; gap: 6px; margin-top: auto; }
+.jt-pipa-caixa { flex: none; display: block; }
+.jt-fala .jt-pipa { display: block; width: 84px; height: 112px; }
+.jt-balao { flex: 1 1 auto; min-width: 0; margin-bottom: 30px; padding: 12px 16px; border-radius: 22px 22px 22px 6px; background: var(--branco); box-shadow: 0 4px 0 var(--jogo-fio);
+  font-size: var(--letra-16); overflow-wrap: anywhere; }
+.jt-festa { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; border: 5px solid var(--jogo-sol); }
+.jt-festa-tit { font: 800 var(--letra-24)/1.1 "Baloo 2", "Nunito", sans-serif; color: var(--jogo-verde); overflow-wrap: anywhere; }
+.jt-mais { display: inline-flex; align-items: center; gap: 8px; padding: 2px 22px; border-radius: 999px; background: var(--jogo-sol); color: var(--jogo-sol-texto); font: 800 var(--letra-24) "Baloo 2", sans-serif; }
+
+/* a carta, a pausa e o véu: por cima do jogo */
+.jt-camada { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.jt-camada:empty { display: none; }
+.jt-camada > * { pointer-events: auto; }
+.jt-veu { position: absolute; inset: 0; background: var(--jogo-veu); }
+.jt-carta, .jt-pausa { position: relative; animation: jt-entra 220ms ease-out; }
+.jt-carta { width: min(960px, 94vw); max-height: calc(100% - 24px); overflow-y: auto; padding: 22px 30px 24px; border-radius: 34px; border: 6px solid var(--branco); background: var(--jogo-carta);
+  box-shadow: 0 10px 0 var(--jogo-sombra-carta-1), 0 30px 60px var(--jogo-sombra-carta-2); box-sizing: border-box; overflow-wrap: anywhere; }
+.jt-ja-aberta { animation: none; }
+@keyframes jt-entra { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+.jt-carta-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.jt-tag { padding: 5px 16px; border-radius: 999px; background: var(--jogo-uva-clara); color: var(--jogo-uva-texto); font-size: var(--letra-16); font-weight: 800; }
+.jt-tag-mat { background: var(--jogo-verde-clara); color: var(--jogo-verde-texto); }
+.jt-premio { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 6px 18px; border-radius: 999px; background: var(--jogo-sol); color: var(--jogo-sol-texto);
+  font: 800 var(--letra-20) "Baloo 2", sans-serif; }
+.jt-comando { margin: 12px 0 2px; font: 800 var(--letra-24)/1.1 "Baloo 2", "Nunito", sans-serif; color: var(--jogo-uva); }
+.jt-enunciado { margin: 6px 0 10px; font: 800 var(--letra-24)/1.3 "Baloo 2", "Nunito", sans-serif; }
+.jt .jt-figura { width: 120px; height: 120px; color: var(--jogo-tinta); margin: 4px 0 10px; }
+.jt-alts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.jt-alt { position: relative; display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 4px 18px; border: 4px solid var(--jogo-lilas) !important; border-radius: 22px;
+  background: var(--branco); box-shadow: 0 6px 0 var(--jogo-lilas); font: 800 var(--letra-24)/1.15 "Baloo 2", "Nunito", sans-serif !important; color: var(--jogo-tinta); text-align: left; }
+.jt-letra { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--jogo-uva-clara); color: var(--jogo-uva-texto); font-size: var(--letra-24); }
+.jt-val { flex: 1 1 auto; min-width: 0; text-align: center; }
+.jt-alt.apagada { opacity: .4; box-shadow: none; }
+.jt-alt.marcada { border-color: var(--jogo-erro-borda) !important; background: var(--jogo-erro-fundo); box-shadow: 0 6px 0 var(--jogo-erro-borda); }
+.jt-alt.certa { border-color: var(--jogo-menta) !important; background: var(--jogo-menta-fundo); box-shadow: 0 6px 0 var(--jogo-menta-borda); }
+.jt-alt.certa .jt-letra { background: var(--jogo-menta); color: var(--branco); }
+.jt-selo-ok { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--jogo-menta); color: var(--branco); font-size: var(--letra-24); }
+.jt-selo-eu { flex: none; padding: 4px 12px; border-radius: 999px; background: var(--jogo-erro-selo); color: var(--jogo-erro-texto); font: 800 var(--letra-16) "Nunito", sans-serif; }
+.jt-vf { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.jt-vf .jt-alt { justify-content: center; gap: 12px; }
+.jt-vf-v { color: var(--jogo-verde-texto) !important; }
+.jt-vf-f { color: var(--jogo-erro-texto) !important; }
+.jt-nota { margin: 12px 0 0; font-size: var(--letra-16); text-align: center; }
+.jt-apoios { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 18px; }
+.jt-leve { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 6px 18px; border-radius: 16px; background: var(--jogo-leve);
+  font-weight: 800 !important; font-size: var(--letra-20) !important; }
+.jt-dica-custo { font-size: var(--letra-16); color: var(--jogo-apoio); }
+.jt-dica { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-radius: 14px; background: var(--jogo-dica); font-size: var(--letra-20); }
+.jt-de-quem { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: var(--letra-16); color: var(--jogo-apoio); }
+/* o teclado */
+.jt-tec { display: flex; flex-wrap: wrap; gap: 18px 28px; margin-top: 4px; }
+.jt-tec-esq { flex: 1 1 18rem; min-width: 0; }
+.jt-tec-dir { flex: 0 1 330px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.jt-resposta-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.jt-igual { font: 800 var(--letra-24) "Baloo 2", sans-serif; }
+.jt-unidade { font-size: var(--letra-20); font-weight: 800; }
+.jt-resp-fr { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; }
+.jt-caixa { display: grid; place-items: center; width: 104px; height: 80px; border: 4px solid var(--jogo-lilas-forte) !important; border-radius: 18px; background: var(--branco);
+  font: 800 var(--letra-24) "Baloo 2", sans-serif !important; color: var(--jogo-tinta); }
+.jt-caixa.ativa { border-color: var(--jogo-uva) !important; box-shadow: 0 0 0 6px var(--jogo-anel); }
+.jt-barra-fr { width: 124px; height: 7px; border-radius: 4px; background: var(--jogo-tinta); }
+.jt-equiv { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; padding: 10px 14px; border-radius: 16px; background: var(--jogo-equiv); font-size: var(--letra-16); color: var(--jogo-apoio); }
+.jt-equiv .jt-ic { color: var(--jogo-verde); }
+.jt-teclas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.jt-tecla { min-height: 66px; border-radius: 18px; background: var(--branco); border: 3px solid var(--jogo-tecla-borda) !important; box-shadow: 0 5px 0 var(--jogo-tecla-borda);
+  font: 800 var(--letra-24) "Baloo 2", sans-serif !important; color: var(--jogo-tinta); display: grid; place-items: center; }
+.jt-fraca { background: var(--jogo-leve); font-size: var(--letra-24) !important; }
+.jt-larga { grid-column: span 2; }
+/* os pares */
+.jt-par-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0 14px; }
+.jt-par-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.jt-par { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 14px; border: 4px solid var(--jogo-lilas) !important; border-radius: 18px; background: var(--branco);
+  font: 800 var(--letra-20)/1.2 "Baloo 2", "Nunito", sans-serif !important; color: var(--jogo-tinta); text-align: left; }
+.jt-par.escolhido { border-color: var(--jogo-uva) !important; background: var(--jogo-escolha); }
+.jt-par-n { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--branco); font-size: var(--letra-16); }
+.jt-par-texto { flex: 1 1 auto; min-width: 0; }
+.jt-pares-certos { margin: 6px 0; padding-left: 24px; font-size: var(--letra-20); }
+/* a aberta */
+.jt-aberta { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 8px; }
+.jt-esperada { align-self: stretch; padding: 12px 16px; border-radius: 16px; background: var(--jogo-equiv); font-size: var(--letra-20); }
+.jt-juiz { align-self: stretch; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
+.jt-juiz button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 72px; border-radius: 20px; font: 800 var(--letra-24) "Baloo 2", sans-serif !important; }
+.jt-b-sim { background: var(--jogo-menta); color: var(--branco) !important; box-shadow: 0 6px 0 var(--jogo-menta-sombra); }
+.jt-b-quase { background: var(--jogo-sol); color: var(--jogo-sol-texto) !important; box-shadow: 0 6px 0 var(--jogo-sol-sombra); }
+.jt-b-nao { background: var(--jogo-nao); color: var(--jogo-nao-texto) !important; box-shadow: 0 6px 0 var(--jogo-nao-sombra); }
+/* o erro: a resposta certa e a explicação */
+.jt-digitou { margin: 6px 0; font-size: var(--letra-20); }
+.jt-explica { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 14px; margin-top: 16px; padding: 10px 18px 10px 6px; border: 3px solid var(--jogo-dica-borda); border-radius: 22px; background: var(--jogo-dica); }
+.jt-explica .jt-pipa { display: block; width: 70px; height: 93px; }
+.jt-explica-texto { flex: 1 1 20rem; min-width: 0; }
+.jt-explica-tit { font: 800 var(--letra-24)/1.2 "Baloo 2", "Nunito", sans-serif; }
+.jt-explica p { margin: 6px 0 0; font-size: var(--letra-16); }
+.jt-volta { display: flex; align-items: center; gap: 6px; color: var(--jogo-uva-texto); font-weight: 800; }
+/* a pausa */
+.jt-pausa { width: min(440px, 92vw); display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 28px; background: var(--branco); box-sizing: border-box; }
+.jt-pausa-tit { margin: 0; font: 800 var(--letra-24) "Baloo 2", sans-serif; color: var(--jogo-uva); }
+.jt-pausa-texto { margin: 0 0 6px; color: var(--jogo-apoio); }
+.jt-chave[aria-pressed="true"] { background: var(--jogo-menta-fundo); }
+/* o confete: até 30 pedaços, só transform e opacidade, removidos ao fim */
+.jt-confete { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.jt-confete i { position: absolute; top: -12px; width: 14px; height: 8px; border-radius: 3px; animation: jt-cai 1100ms ease-in forwards; }
+.jt-confete i.jt-confete-0 { width: 10px; height: 10px; border-radius: 50%; }
+@keyframes jt-cai { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(70vh) rotate(220deg); opacity: 0; } }
+.jt-confete i.jt-confete-1 { animation-name: jt-cai-volta; }
+@keyframes jt-cai-volta { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(64vh) rotate(-160deg); opacity: 0; } }
+/* tablet em pé: o tabuleiro em cima e o painel embaixo, em duas colunas */
+@media (orientation: portrait) {
+  .jt-jogo { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .jt-lado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; padding: 0 16px 16px; overflow: visible; }
+  .jt-fala { margin-top: 0; }
+  .jt-alts, .jt-vf { gap: 12px; }
+}
+/* Reduzir movimento (do aparelho ou a chave do jogo): nada se desloca e não há
+   confete; fica a troca de estado e a cor (PLANO, seção 6). */
+.jt-menos-movimento .jt-peao, .jt-menos-movimento .jt-peao-halo { transition: none; }
+.jt-menos-movimento .jt-carta, .jt-menos-movimento .jt-pausa { animation: none; }
+.jt-menos-movimento .jt-confete { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .jt-peao, .jt-peao-halo { transition: none; }
+  .jt-carta, .jt-pausa { animation: none; }
+  .jt-confete { display: none; }
+}

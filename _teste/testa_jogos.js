@@ -10,6 +10,7 @@
  *   4. o monte: só as aprovadas, as três opções, a semente, as alternativas
  *      embaralhadas com o mapa;
  *   5. o histórico; 6. a partida da Trilha; 7. o resumo; 8. o aluno do baralho.
+ *   9. (J2) as casas de estrela com a carta surpresa fixa e a última volta.
  *
  * Venenos (a prova TEM de ver o defeito, e passa dizendo que viu):
  *   --envenenado-sem-equivalente   o número compara o texto, e 6/8 não vale 3/4;
@@ -20,6 +21,8 @@
  *   --envenenado-sem-embaralhar    as alternativas ficam na ordem do baralho;
  *   --envenenado-id-nao-texto      a trava do id volta a olhar só o texto: id 123
  *                                  e ["a/b"] passam (a lente A, A1).
+ *   --envenenado-surpresa-sem-efeito (J2) a estrela marca a surpresa, mas nem
+ *                                  avança nem dá a carta a mais.
  */
 'use strict';
 const fs = require('fs');
@@ -37,7 +40,10 @@ const VENENOS = {
   '--envenenado-pares-subconjunto': ["      return { resultado: JSON.stringify(dados) === JSON.stringify(esperados) ? 'certo' : 'errado' };",
     "      return { resultado: dados.every(function (x) { return esperados.indexOf(x) >= 0; }) ? 'certo' : 'errado' };"],
   '--envenenado-sem-embaralhar': ['        item.ordem = embaralhar(idx, aleatorio);', '        item.ordem = idx;'],
-  '--envenenado-id-nao-texto': ['    if (!falso(id) && !idBom) erros.push(', "    if (typeof id === 'string' && id && !idBom) erros.push("]
+  '--envenenado-id-nao-texto': ['    if (!falso(id) && !idBom) erros.push(', "    if (typeof id === 'string' && id && !idBom) erros.push("],
+  // J2: a estrela marca a surpresa, mas o efeito não acontece
+  '--envenenado-surpresa-sem-efeito': ["        if (tipoSurpresa === 'avanca') { e.posicoes[jog.id] = Math.min(e.casas, e.posicoes[jog.id] + 1); reg.andou = anda + 1; }\n        else maisUma = true;",
+    "        if (false) maisUma = true;"]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -321,6 +327,44 @@ conf('a escolha dela vence o nome', J.alunoDoBaralho(S.baralhoLeo(), alunos, { a
 conf('a escolha de um aluno que não existe mais cai no nome', J.alunoDoBaralho(S.baralhoAna(), alunos, { alunoId: 'sumiu' }), { alunoId: 'a1', como: 'pelo_nome' });
 conf('nenhum aluno com o nome', J.alunoDoBaralho(S.baralhoGrande(5), alunos, null), { alunoId: null, como: 'nenhum' });
 conf('as chaves que a exclusão do aluno leva', J.chavesDoAluno('a1'), ['jogo:historico:a1', 'jogo:avatar:a1']);
+
+// ====================================================================
+secao('9. O que o J2 acrescentou ao motor: estrelas, carta surpresa fixa e última volta');
+conf('as casas de estrela: uma a cada 6, a partir da 5ª, fora das 2 antes da chegada',
+  [J.casasDeEstrela(15), J.casasDeEstrela(30), J.casasDeEstrela(45)], [[5, 11], [5, 11, 17, 23], [5, 11, 17, 23, 29, 35, 41]]);
+conf('sem a opção, a partida não tem estrela (as partidas do J1 seguem iguais)', J.novaPartida({ jogadores: [{ id: 'a' }], monte: ['x'] }).estrelas, []);
+// avançar 1: a 1ª estrela (casa 5). A Ana anda 2, 2 e para na 4; depois 1 (prêmio 1) para na 5 e a surpresa a leva à 6.
+let s1 = J.novaPartida({ jogadores: [{ id: 'a', nome: 'Ana' }], monte: ['y1', 'y2', 'y3', 'y4', 'y5'], premios: { y3: 1 }, casas: 15, estrelas: true });
+s1 = J.jogar(J.jogar(s1, { tipo: 'virar' }), { tipo: 'responder', resultado: 'certo' });
+s1 = J.jogar(J.jogar(s1, { tipo: 'virar' }), { tipo: 'responder', resultado: 'em_parte' });
+conf('em parte para na casa 3: sem estrela, sem surpresa', [s1.posicoes.a, s1.surpresa], [3, null]);
+s1 = J.jogar(J.jogar(s1, { tipo: 'virar' }), { tipo: 'responder', resultado: 'certo', dica: true });
+conf('com a dica, a carta de prêmio 1 anda 0: parado não pega estrela', [s1.posicoes.a, s1.surpresa], [3, null]);
+s1 = J.jogar(J.jogar(s1, { tipo: 'virar' }), { tipo: 'responder', resultado: 'certo' });
+prop('parou na 1ª estrela (casa 5): a surpresa fixa "avançar 1" leva à casa 6, e o registro conta 3 casas',
+  s1.posicoes.a === 6 && s1.surpresa && s1.surpresa.tipo === 'avanca' && s1.surpresa.casa === 5 && s1.registros[3].andou === 3 && s1.registros[3].surpresa === 'avanca',
+  '--envenenado-surpresa-sem-efeito');
+// mais uma carta: a 2ª estrela (casa 11), com dois jogadores. A Ana chega na 9 e anda 2.
+let s2 = J.novaPartida({ jogadores: [{ id: 'a' }, { id: 'p' }], monte: ['z1', 'z2', 'z3', 'z4'], casas: 15, estrelas: true });
+s2.posicoes.a = 9;
+s2 = J.jogar(J.jogar(s2, { tipo: 'virar' }), { tipo: 'responder', resultado: 'certo' });
+prop('parou na 2ª estrela (casa 11): "mais uma carta" deixa a vez com a Ana, na mesma rodada',
+  s2.posicoes.a === 11 && s2.surpresa && s2.surpresa.tipo === 'mais_uma' && s2.vez === 0 && s2.rodada === 1, '--envenenado-surpresa-sem-efeito');
+s2 = J.jogar(s2, { tipo: 'virar' });
+prop('e a carta seguinte é dela; a surpresa da jogada anterior se apaga', s2.aberta.jogadorId === 'a' && s2.surpresa === null, '--envenenado-surpresa-sem-efeito');
+s2 = J.jogar(s2, { tipo: 'responder', resultado: 'errado' });
+prop('depois da carta a mais, a vez passa normalmente', s2.vez === 1 && s2.posicoes.a === 11, '--envenenado-surpresa-sem-efeito');
+// a última volta: entrar nas 5 últimas casas (15 casas: da 10 em diante)
+let u = J.novaPartida({ jogadores: [{ id: 'a' }, { id: 'p' }], monte: ['u1', 'u2', 'u3'], casas: 15 });
+u.posicoes.a = 7;
+conf('na casa 7 de 15 ainda não é a última volta', J.naUltimaVolta(u), false);
+u = J.jogar(J.jogar(u, { tipo: 'virar' }), { tipo: 'responder', resultado: 'certo' });
+conf('na casa 9, ainda não', [u.posicoes.a, u.ultimaVolta, J.naUltimaVolta(u)], [9, null, false]);
+u.vez = 0;
+u = J.jogar(J.jogar(u, { tipo: 'virar' }), { tipo: 'responder', resultado: 'em_parte' });
+conf('na casa 10 de 15 começa a última volta, marcada uma vez com quem entrou', [u.posicoes.a, u.ultimaVolta, J.naUltimaVolta(u)], [10, { jogadorId: 'a', rodada: 1 }, true]);
+conf('o resumo sem artigo (o app não sabe se é aluno ou aluna)', J.resumoDaPartida(regs, d0, { nome: 'Ana', jogadorId: 'a', artigo: '' }).texto,
+  'Jogamos a Trilha de frações e horas do 5º ano: Ana acertou 3 de 5 (e 1 em parte). Já domina horas e minutos. Ainda erra em frações.');
 
 // ====================================================================
 if (MODO) conf('o veneno ' + MODO + ' foi visto por alguma propriedade', vistos.indexOf(MODO) >= 0, true);

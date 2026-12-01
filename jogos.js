@@ -18,6 +18,8 @@
  *     semente, com a ordem das alternativas embaralhada e o mapa guardado;
  *   - registrarResposta: o histórico por aluno, sem mexer no que recebeu;
  *   - novaPartida e jogar(estado, acao): a partida da Trilha (o J2 desenha);
+ *     com { estrelas: true } (J2), as casas de estrela com a carta surpresa
+ *     fixa (avançar 1 ou mais uma carta) e a marca da última volta;
  *   - resumoDaPartida: acerto por assunto, as erradas e o texto sugerido do
  *     relato, por modelo, sem IA;
  *   - alunoDoBaralho: a ligação do baralho com o aluno (o nome do `para`).
@@ -588,20 +590,45 @@
   function copiar(x) { return JSON.parse(JSON.stringify(x)); }
   function erroDeJogada(codigo, texto) { return Object.assign(new Error(texto), { codigo: codigo }); }
 
+  /* As casas de estrela do tabuleiro (J2): uma a cada 6 casas, a partir da 5ª,
+   * e nenhuma nas duas casas antes da chegada. 15 casas: 5 e 11; 30: 5, 11, 17
+   * e 23; 45: 5, 11, 17, 23, 29, 35 e 41. */
+  function casasDeEstrela(casas) {
+    var n = [15, 30, 45].indexOf(casas) >= 0 ? casas : 30, saida = [];
+    for (var i = 5; i <= n - 3; i += 6) saida.push(i);
+    return saida;
+  }
+  /* As cartas surpresa desta fase são só as fixas do motor (nenhuma escrita
+   * por ela): a estrela de ordem par (a 1ª, a 3ª...) faz avançar 1 casa; a de
+   * ordem ímpar dá mais uma carta ao mesmo jogador. */
+  var SURPRESAS = ['avanca', 'mais_uma'];
+  function surpresaDaEstrela(estrelas, casa) {
+    var i = (estrelas || []).indexOf(casa);
+    return i < 0 ? null : SURPRESAS[i % SURPRESAS.length];
+  }
+  /* "Última volta": alguém entrou nas 5 últimas casas. */
+  function naUltimaVolta(e) {
+    if (!e || !e.jogadores) return false;
+    return e.jogadores.some(function (j) { return e.posicoes[j.id] > 0 && e.posicoes[j.id] >= e.casas - 5; });
+  }
+
   /* A partida nova. opcoes: { jogadores: [{ id, nome }], monte: [cartaId...]
    * (a ordem do montarMonte), premios: { cartaId: 1..3 }, casas: 15 | 30 | 45
-   * (o padrão é 30), inicio: hora ISO }. */
+   * (o padrão é 30), inicio: hora ISO, estrelas: true (J2: as casas de estrela
+   * com as cartas surpresa fixas; sem a opção, o tabuleiro não tem estrela) }. */
   function novaPartida(opcoes) {
     opcoes = opcoes || {};
     var jogadores = (opcoes.jogadores || []).map(function (j) { return { id: String(j.id), nome: String(j.nome || '') }; });
     if (!jogadores.length) throw erroDeJogada('SEM_JOGADOR', 'a partida precisa de ao menos um jogador');
     var pos = {};
     jogadores.forEach(function (j) { pos[j.id] = 0; });
+    var casas = [15, 30, 45].indexOf(opcoes.casas) >= 0 ? opcoes.casas : 30;
     return {
       versao: 1, jogadores: jogadores, posicoes: pos, vez: 0, rodada: 1,
-      casas: [15, 30, 45].indexOf(opcoes.casas) >= 0 ? opcoes.casas : 30,
+      casas: casas,
       monte: (opcoes.monte || []).slice(), premios: Object.assign({}, opcoes.premios || {}),
-      voltam: [], aberta: null, registros: [], fim: null, inicio: opcoes.inicio || null
+      voltam: [], aberta: null, registros: [], fim: null, inicio: opcoes.inicio || null,
+      estrelas: opcoes.estrelas === true ? casasDeEstrela(casas) : [], surpresa: null, ultimaVolta: null
     };
   }
   /* A carta que volta: a primeira da fila cuja rodada chegou. Com o monte
@@ -632,6 +659,8 @@
     if (estado.fim) throw erroDeJogada('ACABOU', 'a partida já acabou');
     var e = copiar(estado);
     var jog = e.jogadores[e.vez];
+    // a surpresa é da jogada que acabou de acontecer: a próxima ação a apaga
+    e.surpresa = null;
     if (acao.tipo === 'tempo' || acao.tipo === 'encerrar') {
       e.aberta = null;
       e.fim = { motivo: acao.tipo === 'tempo' ? 'tempo' : 'encerrada', vencedor: lider(e) };
@@ -657,8 +686,20 @@
       e.registros.push(reg);
       if (acao.resultado === 'errado') e.voltam.push({ cartaId: e.aberta.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
       e.aberta = null;
+      /* J2: parou numa estrela andando (nunca parado, nem na chegada): a
+       * carta surpresa fixa. Avançar 1 anda mais uma casa; mais uma carta
+       * deixa a vez com o mesmo jogador. */
+      var maisUma = false;
+      var tipoSurpresa = anda > 0 && e.posicoes[jog.id] < e.casas ? surpresaDaEstrela(e.estrelas, e.posicoes[jog.id]) : null;
+      if (tipoSurpresa) {
+        e.surpresa = { tipo: tipoSurpresa, casa: e.posicoes[jog.id], jogadorId: jog.id };
+        reg.surpresa = tipoSurpresa;
+        if (tipoSurpresa === 'avanca') { e.posicoes[jog.id] = Math.min(e.casas, e.posicoes[jog.id] + 1); reg.andou = anda + 1; }
+        else maisUma = true;
+      }
+      if (!e.ultimaVolta && naUltimaVolta(e)) e.ultimaVolta = { jogadorId: jog.id, rodada: e.rodada };
       if (e.posicoes[jog.id] >= e.casas) { e.fim = { motivo: 'chegada', vencedor: jog.id }; return e; }
-      passarAVez(e);
+      if (!maisUma) passarAVez(e);
       if (!proximaCarta(e)) e.fim = { motivo: 'monte', vencedor: lider(e) };
       return e;
     }
@@ -708,6 +749,8 @@
     var tema = baralho && baralho.baralho ? (baralho.baralho.assuntos && baralho.baralho.assuntos.length === 1 ? baralho.baralho.assuntos[0] : baralho.baralho.titulo || '') : '';
     var quem = opcoes.nome ? 'a ' + opcoes.nome + ' acertou' : 'acertou';
     if (opcoes.nome && opcoes.artigo === 'o') quem = 'o ' + opcoes.nome + ' acertou';
+    // J2: o app não sabe se é aluno ou aluna; com artigo '' o nome vai sem artigo
+    if (opcoes.nome && opcoes.artigo === '') quem = opcoes.nome + ' acertou';
     var partes = [];
     partes.push('Jogamos a ' + jogo + (tema ? ' de ' + minusculaInicial(tema) : '') + ': ' + quem + ' ' + certas + ' de ' + total +
       (emParte ? ' (e ' + emParte + ' em parte)' : '') + '.');
@@ -759,6 +802,7 @@
     mudarAprovacao: mudarAprovacao, montarMonte: montarMonte, indiceOriginal: indiceOriginal, fraseDoQueFalta: fraseDoQueFalta,
     chaveDoHistorico: chaveDoHistorico, registrarResposta: registrarResposta, dataBr: dataBr,
     novaPartida: novaPartida, jogar: jogar, resumoDaPartida: resumoDaPartida,
+    casasDeEstrela: casasDeEstrela, surpresaDaEstrela: surpresaDaEstrela, naUltimaVolta: naUltimaVolta,
     alunoDoBaralho: alunoDoBaralho, chavesDoAluno: chavesDoAluno
   };
 });

@@ -419,6 +419,8 @@ roda "jogos --envenenado-hash-fixo"               node _teste/testa_jogos.js --e
 roda "jogos --envenenado-pares-subconjunto"       node _teste/testa_jogos.js --envenenado-pares-subconjunto
 roda "jogos --envenenado-sem-embaralhar"          node _teste/testa_jogos.js --envenenado-sem-embaralhar
 roda "jogos --envenenado-id-nao-texto"           node _teste/testa_jogos.js --envenenado-id-nao-texto
+# J2: as casas de estrela com a carta surpresa fixa (avancar 1, mais uma carta) e a ultima volta
+roda "jogos --envenenado-surpresa-sem-efeito"    node _teste/testa_jogos.js --envenenado-surpresa-sem-efeito
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
@@ -1054,6 +1056,19 @@ roda "jogos --envenenado-aprovacao-sem-hash"      node "_teste/testa_jogos_naveg
 roda "jogos --envenenado-cascata-deixa-historico" node "_teste/testa_jogos_navegador.js" --envenenado-cascata-deixa-historico
 roda "jogos --envenenado-cascata-por-prefixo"    node "_teste/testa_jogos_navegador.js" --envenenado-cascata-por-prefixo
 roda "jogos --envenenado-sem-precondicao"        node "_teste/testa_jogos_navegador.js" --envenenado-sem-precondicao
+# Os jogos (J2), a Trilha jogavel no tablet, sem nuvem, com aluno e baralho sinteticos:
+# o Jogar na janela da aula, a janela de comecar, tres partidas pela tela (a carta
+# errada volta 3 rodadas depois, a fracao equivalente vale, a dica, a comemoracao
+# que se pula, Continuar depois e recarregar, o Voltar pausa, reduzir movimento),
+# as tres saidas (relato, nota so dela, descartar) com o historico do aluno, e o
+# transbordo (comecar e resultado a 360, 390 e 412 px e 130%; a Trilha a 1280 x 800
+# e 800 x 1280). Porta 9161.
+roda "jogos (J2, a Trilha)"                       node "_teste/testa_jogos_trilha_navegador.js"
+roda "jogos --envenenado-certa-vira-errada"       node "_teste/testa_jogos_trilha_navegador.js" --envenenado-certa-vira-errada
+roda "jogos --envenenado-sem-equivalente (J2)"    node "_teste/testa_jogos_trilha_navegador.js" --envenenado-sem-equivalente
+roda "jogos --envenenado-errada-nao-volta"        node "_teste/testa_jogos_trilha_navegador.js" --envenenado-errada-nao-volta
+roda "jogos --envenenado-historico-nao-grava"     node "_teste/testa_jogos_trilha_navegador.js" --envenenado-historico-nao-grava
+roda "jogos --envenenado-novas-repete"            node "_teste/testa_jogos_trilha_navegador.js" --envenenado-novas-repete
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.
