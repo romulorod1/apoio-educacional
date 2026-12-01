@@ -1059,14 +1059,14 @@ let ea = nova([{ id: 'a', nome: 'Ana' }, { id: 'convidado', nome: 'Leo' }, { id:
 ea.posicoes = { a: 10, convidado: 4, professora: 0 };
 // 1. a Ana erra X; o Leo tira X e acerta: os dois andam 1 a mais
 let x1 = J.jogar(vezCom(ea, 'a', 's0', false), { tipo: 'responder', resultado: 'errado' });
-conf('a Ana erra a carta: ela fica, e a carta guarda quem errou', [x1.posicoes.a, x1.ajudas.s0], [10, 'a']);
+prop('a Ana erra a carta: ela fica, e a carta guarda quem errou', x1.posicoes.a === 10 && x1.ajudas.s0 === 'a', '--envenenado-erro-anda');
 const abertaLeo = vezCom(x1, 'convidado', 's0', true);
 const x2 = J.jogar(abertaLeo, { tipo: 'responder', resultado: 'certo' });
 const dLeo = abertaLeo.aberta.dado;
 prop('o Leo acerta a mesma carta na primeira reaparição: ele anda o dado + 1 e mais 1, a Ana anda 1 fora da vez, e o registro diz quem foi ajudado (' +
   JSON.stringify([x2.posicoes, x2.registros.slice(-1)[0].ajudou]) + ')',
   x2.posicoes.convidado === 4 + dLeo + 1 + 1 && x2.posicoes.a === 11 && x2.posicoes.professora === 0 && x2.registros.slice(-1)[0].ajudou === 'a' && !x2.ajudas.s0 &&
-  JSON.stringify(x2.lance.outros.map(o => [o.jogadorId, o.de, o.caminho.length])) === JSON.stringify([['a', 10, 1]]));
+  JSON.stringify(x2.lance.outros.map(o => [o.jogadorId, o.de, o.caminho.length])) === JSON.stringify([['a', 10, 1]]), '--envenenado-erro-anda');
 // 2. a carta que volta para quem errou não gasta a chance
 const x3 = J.jogar(vezCom(x1, 'a', 's0', true), { tipo: 'responder', resultado: 'errado' });
 const x4 = J.jogar(vezCom(x3, 'convidado', 's0', true), { tipo: 'responder', resultado: 'certo' });
@@ -1078,19 +1078,19 @@ const p3 = J.jogar(vezCom(p2, 'convidado', 's0', true), { tipo: 'responder', res
 prop('a primeira reaparição foi da professora: ela não ganha ajuda e gasta a chance; quando ela erra, ninguém ganha nada com isso; o Leo acerta depois e anda só o dele (' +
   JSON.stringify([p1.aberta.ajudaDe || null, p2.ajudas.s0 || null, p3.registros.slice(-1)[0].ajudou || null, p3.posicoes]) + ')',
   !p1.aberta.ajudaDe && !p2.ajudas.s0 && !p3.registros.slice(-1)[0].ajudou && p3.posicoes.professora === p2.posicoes.professora && p3.posicoes.a === 10,
-  '--envenenado-professora-ganha-ajuda');
+  ['--envenenado-professora-ganha-ajuda', '--envenenado-erro-anda']);
 // 4. a professora acerta a carta que a Ana errou: nada para ninguém
 const q1 = J.jogar(vezCom(x1, 'professora', 's0', true), { tipo: 'responder', resultado: 'certo' });
-conf('a professora acerta a carta que a Ana errou: sem ajuda, e a Ana não anda', [q1.registros.slice(-1)[0].ajudou || null, q1.posicoes.a], [null, 10]);
+prop('a professora acerta a carta que a Ana errou: sem ajuda, e a Ana não anda', !q1.registros.slice(-1)[0].ajudou && q1.posicoes.a === 10, '--envenenado-erro-anda');
 // 5. o Leo erra a carta da Ana: sem ajuda, e agora a chance é do erro dele
 const r1 = J.jogar(vezCom(x1, 'convidado', 's0', true), { tipo: 'responder', resultado: 'errado' });
-conf('o Leo também erra: ninguém anda, e a carta guarda o erro dele', [r1.posicoes.a, r1.posicoes.convidado, r1.ajudas.s0], [10, 4, 'convidado']);
+prop('o Leo também erra: ninguém anda, e a carta guarda o erro dele', r1.posicoes.a === 10 && r1.posicoes.convidado === 4 && r1.ajudas.s0 === 'convidado', '--envenenado-erro-anda');
 // 6. a professora erra e o aluno acerta: a professora nunca anda por ajuda
 const z0 = JSON.parse(JSON.stringify(ea)); z0.posicoes = { a: 10, convidado: 8, professora: 3 };
 const z1 = J.jogar(vezCom(z0, 'professora', 's1', false), { tipo: 'responder', resultado: 'errado' });
 const z2 = J.jogar(vezCom(z1, 'a', 's1', true), { tipo: 'responder', resultado: 'certo' });
 prop('a professora erra uma carta e a Ana acerta depois: a professora não anda, e a Ana anda só o dela (' + JSON.stringify([z1.ajudas, z2.posicoes.professora, z2.registros.slice(-1)[0].ajudou || null]) + ')',
-  !Object.keys(z1.ajudas).length && z2.posicoes.professora === 3 && !z2.registros.slice(-1)[0].ajudou, '--envenenado-professora-ganha-ajuda');
+  !Object.keys(z1.ajudas).length && z2.posicoes.professora === 3 && !z2.registros.slice(-1)[0].ajudou, ['--envenenado-professora-ganha-ajuda', '--envenenado-erro-anda']);
 // 7. a ajuda de quem já está na porta da chegada: para na casa antes
 const w0 = JSON.parse(JSON.stringify(x1)); w0.posicoes.a = w0.meta - 1;
 const w1 = J.jogar(vezCom(w0, 'convidado', 's0', true), { tipo: 'responder', resultado: 'certo' });
@@ -1238,13 +1238,14 @@ for (let i = 0; i < 600; i++) {
   });
 }
 console.log('   600 partidas (J5): ' + JSON.stringify(t5));
-prop('cada jogada anda a conta refeita do zero, com a ajuda e o duelo (' + t5.acoes + ' jogadas, ' + t5.conta + ' fora)', t5.conta === 0 && t5.acoes > 10000, '--envenenado-duelo-tira-casa');
-prop('ninguém volta casa, em jogada nenhuma (' + t5.recua + ' recuos)', t5.recua === 0, '--envenenado-duelo-tira-casa');
+prop('cada jogada anda a conta refeita do zero, com a ajuda e o duelo (' + t5.acoes + ' jogadas, ' + t5.conta + ' fora)', t5.conta === 0 && t5.acoes > 10000, ['--envenenado-duelo-tira-casa', '--envenenado-desafio-nao-dobra', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-dado-mostra-outro', '--envenenado-em-parte-vence', '--envenenado-surpresa-vence']);
+prop('ninguém volta casa, em jogada nenhuma (' + t5.recua + ' recuos)', t5.recua === 0, ['--envenenado-duelo-tira-casa', '--envenenado-sorte-tira-casa']);
 prop('quem não rolou anda só 1 (o acerto no duelo, a ajuda) ou nada, e a professora nunca anda fora da vez (' + t5.foraDaVez + ' fora, ' + t5.profFora + ' da professora)',
   t5.foraDaVez === 0 && t5.profFora === 0, ['--envenenado-duelo-tira-casa', '--envenenado-professora-ganha-ajuda']);
 prop('a ajuda vem exatamente quando o oráculo diz: só entre alunos, só na primeira reaparição para outro (' + t5.ajudas + ' ajudas, ' + t5.ajudaOraculo + ' diferentes)',
   t5.ajudaOraculo === 0 && t5.ajudas > 200, '--envenenado-professora-ganha-ajuda');
-prop('com a opção, a professora fica 2 casas atrás do aluno mais atrasado, com o duelo e a ajuda (' + t5.violacoes + ' violações)', t5.violacoes === 0, ['--envenenado-professora-ganha-ajuda', '--envenenado-duelo-tira-casa']);
+prop('com a opção, a professora fica 2 casas atrás do aluno mais atrasado, com o duelo e a ajuda (' + t5.violacoes + ' violações)', t5.violacoes === 0,
+  ['--envenenado-professora-ganha-ajuda', '--envenenado-duelo-tira-casa', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-professora-passa']);
 prop('duelos jogados com dois alunos (' + t5.duelos + '), nenhum com um aluno só (' + t5.duelosVistosCom1 + ' jogados, ' + t5.dueloCom1 + ' tabuleiros com duelo, ' + (t5.quebrou || 0) +
   ' partidas quebradas), e nenhum duelista andou para trás', t5.duelos > 300 && t5.duelosVistosCom1 === 0 && t5.dueloCom1 === 0 && t5.dueloConta === 0 && !t5.quebrou,
   ['--envenenado-duelo-com-1-aluno', '--envenenado-duelo-tira-casa']);
