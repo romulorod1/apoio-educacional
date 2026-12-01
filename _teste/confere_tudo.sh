@@ -1709,6 +1709,7 @@ roda "celular transbordo --envenenado-aviso-largo"  node "_teste/testa_celular_t
 roda "celular transbordo --envenenado-elemento-largo" node "_teste/testa_celular_transbordo.js" --envenenado-elemento-largo
 # as cinco abas do observador com a regra que deixava o "Hoje" com 47 px (alvo de 48)
 roda "celular transbordo --envenenado-aba-estreita" node "_teste/testa_celular_transbordo.js" --envenenado-aba-estreita
+roda "celular transbordo --envenenado-observador-ve-botao" node "_teste/testa_celular_transbordo.js" --envenenado-observador-ve-botao
 # A mensagem do mes (o feedback do fechamento) editada no celular: o mesmo
 # campo do tablet (Core.textoDoMes e Core.gravarTextoDoMes), o texto salvo sai
 # no PDF do Enviar e do Ver, sobe pela fila e chega ao tablet; a edicao do

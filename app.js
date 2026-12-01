@@ -2398,7 +2398,7 @@
     /* O celular só lê (D6): nada chega ao banco por aqui. A recusa é dita uma
      * vez, sem a faixa de falha de gravação, que mandaria tentar de novo.
      * O celular da DONA (D6, parte 2) grava daqui só dentro de uma das cinco
-     * ações dele (comoAcaoDoCelular): qualquer outro caminho que chegue aqui
+     * ações dele ou da conferência dos jogos (comoAcaoDoCelular): qualquer outro caminho que chegue aqui
      * no celular continua recusado. */
     if (aparelhoSoLe() && !(gravacaoDoCelular > 0 && celularEdita())) {
       var recusa = Object.assign(new Error('Este celular só lê. Para mudar alguma coisa, use o tablet.'), { soLeitura: true });
@@ -3329,13 +3329,12 @@
     if (modoCelular) desenharCelular();
     atualizarBotaoAssistente();
     // os jogos (J1): a janela aberta e o botão da Biblioteca seguem o que chegou ou mudou
-    redesenharJogosSeAbertos();
+    try { redesenharJogosSeAbertos(); } catch (e) { /* um erro dos jogos não derruba as outras telas */ }
   }
 
   // ================= navegação =================
 
   function ligarEventos() {
-    ligarImportacaoDeBaralhos();
     ligarBuscaAoIndice();
     ligarVoltarDasTelas();
     $$('#abas .aba').forEach(function (b) {
@@ -3587,6 +3586,8 @@
     window.addEventListener('resize', function () {
       if (editorAtual) editorAtual.ajustarTamanho();
     });
+    // os jogos (J1), por último: um erro deles não deixa de ligar os outros eventos
+    try { ligarImportacaoDeBaralhos(); } catch (e) { /* a importação fica sem o botão ligado */ }
   }
 
   function irParaMes(mes, diaParaZoom) {
@@ -21757,7 +21758,7 @@
         el('span', { class: 'bibl-forte', texto: 'Estante' }),
         el('span', { class: 'bibl-pequena', texto: 'livros, Continuar lendo e Minhas listas' })])]),
       // os jogos (J1): os baralhos e a conferência das cartas, ao lado da Estante
-      temJogos() ? botaoDosJogos('bib-abrir-jogos', 'btn bibl-estante-abrir jg-abrir') : null
+      botaoDosJogosSeguro('bib-abrir-jogos', 'btn bibl-estante-abrir jg-abrir')
     ]));
     painel.appendChild(pilulasDoAno(caixa, anos, ano, function (a) { bibLivrosNav.anoAssunto = a; redesenhar(); }));
     painel.appendChild(el('p', { class: 'bibl-apoio bibl-assuntos-ajuda', texto:
@@ -22724,7 +22725,7 @@
   function desenharBiblioteca() {
     var corpo = $('#bib-corpo');
     if (!corpo) return;
-    acertarBotaoDosJogosNoTopo();
+    try { acertarBotaoDosJogosNoTopo(); } catch (e) { /* um erro dos jogos não derruba a Biblioteca */ }
     carregarBiblioteca().then(function (arv) {
       var cartaoBusca = $('#bib-busca-cartao');
       if (!arv.pacotes.length) {
@@ -30170,7 +30171,8 @@
    * "pago em". Cada uma grava pelo salvar() de sempre, dentro de
    * comoAcaoDoCelular, e a mudança entra na fila de registros na mesma
    * transação e sobe pelo sincronizar. O resto continua do tablet, com as
-   * travas de sempre: nada grava no banco fora dessas cinco ações e do que vem
+   * travas de sempre: nada grava no banco fora dessas cinco ações, da conferência
+   * dos jogos (J1: aprovar e tirar do jogo, também em comoAcaoDoCelular) e do que vem
    * da nuvem (Store.somenteLeitura e as três portas do celular, na porta das
    * transações, e o salvar() daqui); a CÓPIA COMPLETA nunca sobe deste
    * aparelho, nem ao fechar, nem uma vez por dia, nem pelo toque (o commit do
@@ -30213,7 +30215,8 @@
   function celularEdita() {
     return modoCelular && temNuvem() && Nuvem.celularDaDona() && !leOutraConta();
   }
-  /* As cinco ações do celular gravam por aqui, e só elas: o salvar() aceita
+  /* As cinco ações do celular, e a conferência dos jogos (J1: aprovar e tirar
+   * do jogo), gravam por aqui, e só elas: o salvar() aceita
    * no celular enquanto a ação corre (o comDesfazer guarda a permissão para a
    * gravação dele, que vem depois, e para o Desfazer). */
   var gravacaoDoCelular = 0;
@@ -32791,7 +32794,8 @@
     caixa.appendChild(el('div', { class: 'cel-bib-busca' }, [icone('search'), campo, limpar]));
     caixa.appendChild(linhaDosExerciciosCelular());
     // os jogos (J1): a mesma lista e a conferência do tablet, empilhadas; jogar é só no tablet
-    if (temJogos()) caixa.appendChild(botaoDosJogos('cel-bib-jogos', 'btn bibl-estante-abrir jg-abrir jg-abrir-celular'));
+    var jogosCel = botaoDosJogosSeguro('cel-bib-jogos', 'btn bibl-estante-abrir jg-abrir jg-abrir-celular');
+    if (jogosCel) caixa.appendChild(jogosCel);
     caixa.appendChild(miolo);
     caixa.appendChild(el('p', { class: 'ajuda cel-bib-livros', id: 'cel-bib-livros', texto: 'Os livros ficam no tablet.' }));
     carregarBibliotecaCelular().then(function () {
@@ -35683,6 +35687,15 @@
   var jogosNav = { baralhoId: null, filtro: 'todas', recusas: [] };
   function temJogos() { return typeof Jogos !== 'undefined'; }
   function podeGravarJogos() { return !leOutraConta() && (!aparelhoSoLe() || celularEdita()); }
+  /* No celular da dona, só a conferência: aprovar e tirar do jogo. Importar
+   * baralho e trocar o aluno do baralho são do tablet (decisão da lente B). */
+  function jogosNoTablet() { return podeGravarJogos() && !modoCelular; }
+  /* O botão que grava no celular vem marcado como ação do celular, como os
+   * das outras ações dele (data-acao-celular). */
+  function marcaDoCelular(atributos, acao) {
+    if (modoCelular) atributos['data-acao-celular'] = 'jogos-' + acao;
+    return atributos;
+  }
   /* Os baralhos guardados que o aplicativo aceita, e quantos ficaram de fora
    * por defeito (o registro que chegou malformado da nuvem não quebra nada:
    * fica no banco como veio e não aparece aqui). */
@@ -35725,6 +35738,12 @@
       el('span', { class: 'bibl-pequena', texto: 'baralhos e cartas' })]),
     n ? el('span', { class: 'jg-selo', 'aria-hidden': 'true', texto: String(n) }) : null]);
   }
+  /* O botão dentro de uma tela antiga (a Biblioteca): se o módulo novo falhar,
+   * a tela se desenha sem ele. */
+  function botaoDosJogosSeguro(id, classe) {
+    if (!temJogos()) return null;
+    try { return botaoDosJogos(id, classe); } catch (e) { return null; }
+  }
   function acertarBotaoDosJogosNoTopo() {
     var lugar = $('#bib-jogos-topo-lugar');
     if (!lugar) return;
@@ -35740,6 +35759,7 @@
     desenharJogos();
     abrirModal('modal-jogos');
   }
+  self.JogosTela = { abrir: function () { abrirJogos(); } };
   function jogosAbertos() { var m = $('#modal-jogos'); return !!(m && m.classList.contains('aberto')); }
   function voltarALista() {
     jogosNav.baralhoId = null;
@@ -35775,11 +35795,11 @@
        * as que esperam. O Voltar é o "Jogos" do alto (e o do aparelho); o
        * rodapé sem ação some. */
       if (podeGravarJogos() && item.contas.para_conferir) {
-        rodape.appendChild(el('button', { type: 'button', class: 'btn principal jg-aprovar-todas', id: 'jogos-aprovar-todas', icone: 'check',
-          texto: 'Aprovar todas (' + item.contas.para_conferir + ')', aoClick: function () { aprovarTodasDoBaralho(item); } }));
+        rodape.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn principal jg-aprovar-todas', id: 'jogos-aprovar-todas', icone: 'check',
+          texto: 'Aprovar todas (' + item.contas.para_conferir + ')', aoClick: function () { aprovarTodasDoBaralho(item); } }, 'aprovar-todas')));
       }
     } else {
-      if (podeGravarJogos()) {
+      if (jogosNoTablet()) {
         rodape.appendChild(el('button', { type: 'button', class: 'btn esquerda', id: 'jogos-importar', icone: 'download', texto: 'Importar baralho',
           aoClick: function () { $('#entrada-baralho').click(); } }));
       }
@@ -35810,7 +35830,7 @@
     if (!b.validos.length) {
       corpo.appendChild(el('div', { class: 'vazio', id: 'jogos-vazio' }, [
         el('p', { class: 'u-margem-0', texto: 'Nenhum baralho neste aparelho ainda.' }),
-        el('p', { class: 'ajuda u-margem-0', texto: podeGravarJogos() ? 'Quando um baralho chegar, ele aparece aqui para você conferir.' : 'Os baralhos aparecem aqui quando chegam do tablet.' })]));
+        el('p', { class: 'ajuda u-margem-0', texto: jogosNoTablet() ? 'Quando um baralho chegar, ele aparece aqui para você conferir.' : 'Os baralhos aparecem aqui quando chegam do tablet.' })]));
     }
     // por aluno ligado, na ordem do nome; os sem aluno no fim
     var grupos = {}, ordem = [];
@@ -35926,16 +35946,16 @@
     var acoes = el('div', { class: 'jg-carta-acoes' });
     if (podeMudar) {
       if (estado === 'aprovada') {
-        acoes.appendChild(el('button', { type: 'button', class: 'btn jg-aprovada', 'data-acao': 'desaprovar', 'aria-pressed': 'true',
+        acoes.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn jg-aprovada', 'data-acao': 'desaprovar', 'aria-pressed': 'true',
           'aria-label': 'Aprovada. Toque para voltar a conferir', icone: 'check', texto: 'Aprovada',
-          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'para_conferir'), null); } }));
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'para_conferir'), null); } }, 'desaprovar')));
       } else {
-        acoes.appendChild(el('button', { type: 'button', class: 'btn jg-aprovar', 'data-acao': 'aprovar', icone: 'check', texto: 'Aprovar',
-          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'aprovada'), null); } }));
+        acoes.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn jg-aprovar', 'data-acao': 'aprovar', icone: 'check', texto: 'Aprovar',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'aprovada'), null); } }, 'aprovar')));
       }
       if (estado !== 'fora') {
-        acoes.appendChild(el('button', { type: 'button', class: 'btn jg-tirar', 'data-acao': 'tirar', texto: 'Tirar do jogo',
-          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'fora'), 'Carta ' + n + ' fora do jogo.'); } }));
+        acoes.appendChild(el('button', marcaDoCelular({ type: 'button', class: 'btn jg-tirar', 'data-acao': 'tirar', texto: 'Tirar do jogo',
+          aoClick: function () { mudarCartasDoBaralho(item, mapa(c.id, 'fora'), 'Carta ' + n + ' fora do jogo.'); } }, 'tirar')));
       }
     }
     var origem = [NOMES_DA_ORIGEM[c.origem] || c.origem, c.de_onde].filter(Boolean).join(', ');
@@ -36008,7 +36028,7 @@
   function linhaDoAlunoDoBaralho(item) {
     var aluno = item.alunoId ? alunoPorId(item.alunoId) : null;
     var caixa = el('div', { class: 'jg-aluno' }, [el('label', { class: 'jg-forte', for: 'jogos-aluno', texto: 'Aluno' })]);
-    if (!podeGravarJogos()) { caixa.appendChild(el('p', { class: 'u-margem-0', texto: aluno ? aluno.nome : 'Sem aluno' })); return caixa; }
+    if (!jogosNoTablet()) { caixa.appendChild(el('p', { class: 'u-margem-0', texto: aluno ? aluno.nome : 'Sem aluno' })); return caixa; }
     var sel = el('select', { id: 'jogos-aluno', class: 'campo jg-aluno-campo' });
     sel.appendChild(el('option', { value: '', texto: aluno ? aluno.nome : 'Escolha o aluno' }));
     (db.alunos || []).filter(function (a) { return a.ativo !== false && (!aluno || a.id !== aluno.id); })
@@ -36061,6 +36081,7 @@
    * que já existe é trocado pelo novo (as aprovações dela ficam: a carta que
    * mudou volta a conferir). */
   function importarBaralhos(texto) {
+    if (!jogosNoTablet()) return;
     var r = Jogos.lerArquivoDeBaralhos(texto);
     jogosNav.recusas = r.recusas;
     var novos = 0, trocados = 0, iguais = 0;
