@@ -422,6 +422,9 @@ roda "jogos --envenenado-id-nao-texto"           node _teste/testa_jogos.js --en
 # J2: as casas de estrela com a carta surpresa fixa (avancar 1, mais uma carta) e a ultima volta
 roda "jogos --envenenado-surpresa-sem-efeito"    node _teste/testa_jogos.js --envenenado-surpresa-sem-efeito
 roda "jogos --envenenado-partida-dobra"          node _teste/testa_jogos.js --envenenado-partida-dobra
+# J3: o boneco so com as cores das listas, e o visual pelo ano escolar
+roda "jogos --envenenado-boneco-cor-livre"       node _teste/testa_jogos.js --envenenado-boneco-cor-livre
+roda "jogos --envenenado-visual-nao-segue-ano"  node _teste/testa_jogos.js --envenenado-visual-nao-segue-ano
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
@@ -464,6 +467,8 @@ roda "alvos de toque (B6)"    node _teste/testa_alvos_toque.js
 # B12: nenhuma cor literal fora do :root no styles.css e no maximo 6 tamanhos de
 # letra; os venenos (cor solta, setimo tamanho) TEM de reprovar, e regra que usa
 # variavel nao pode ser acusada.
+# J3: so dentro das telas do jogo (#modal-jogo-*) vale a escala do jogo (16 a 46 px) e moram
+# os tokens --jogo-*; letra do jogo fora do jogo e cor solta fora deles TEM de reprovar.
 roda "sistema visual (B12)"   node _teste/testa_sistema_visual.js
 
 # A secao do kit de figuras (31 provas de figuras/) saiu no B14 com o material
@@ -1074,6 +1079,17 @@ roda "jogos --envenenado-relato-sem-a-aula"     node "_teste/testa_jogos_trilha_
 roda "jogos --envenenado-partida-dobra (J2)"            node "_teste/testa_jogos_trilha_navegador.js" --envenenado-partida-dobra
 roda "jogos --envenenado-republicada-fica"              node "_teste/testa_jogos_trilha_navegador.js" --envenenado-republicada-fica
 roda "jogos --envenenado-texto-some-no-conflito"        node "_teste/testa_jogos_trilha_navegador.js" --envenenado-texto-some-no-conflito
+# Os jogos (J3), sem nuvem, com tres alunos sinteticos (5o ano, 7o ano e 2o do medio): o boneco
+# montado no atelie grava em jogo:avatar:<alunoId>; o do convidado vale so na partida e nao grava;
+# o visual pelo ano (ludico, do meio, sobrio), a troca que grava, a Pipa so no ludico, o primeiro
+# toque no peao, so as iniciais; a letra do jogo na carta e a escala que nao vaza para a janela da
+# aula; o transbordo do comecar e do atelie (1280 x 800, 800 x 1280, 360, 390 e 412 px) e da Trilha
+# nos tres visuais, com letra a 100% e 130%. Porta 9171.
+roda "jogos (J3, boneco e visuais)"                 node "_teste/testa_jogos_boneco_navegador.js"
+roda "jogos --envenenado-boneco-nao-grava"          node "_teste/testa_jogos_boneco_navegador.js" --envenenado-boneco-nao-grava
+roda "jogos --envenenado-convidado-grava"           node "_teste/testa_jogos_boneco_navegador.js" --envenenado-convidado-grava
+roda "jogos --envenenado-visual-nao-segue-ano (J3)" node "_teste/testa_jogos_boneco_navegador.js" --envenenado-visual-nao-segue-ano
+roda "jogos --envenenado-escala-vaza"               node "_teste/testa_jogos_boneco_navegador.js" --envenenado-escala-vaza
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.

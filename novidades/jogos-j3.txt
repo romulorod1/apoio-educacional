@@ -1,0 +1,1 @@
+No jogo, cada aluno monta o seu boneco, e o visual muda com a idade: colorido para os menores, mais sério para os maiores.

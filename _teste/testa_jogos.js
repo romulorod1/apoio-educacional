@@ -11,6 +11,8 @@
  *      embaralhadas com o mapa;
  *   5. o histórico; 6. a partida da Trilha; 7. o resumo; 8. o aluno do baralho.
  *   9. (J2) as casas de estrela com a carta surpresa fixa e a última volta.
+ *  10. (J3) o boneco (só das listas, o mal formado recusado e o campo a mais
+ *      tolerado), o desenho, o sorteio, o registro e o visual pelo ano escolar.
  *
  * Venenos (a prova TEM de ver o defeito, e passa dizendo que viu):
  *   --envenenado-sem-equivalente   o número compara o texto, e 6/8 não vale 3/4;
@@ -23,7 +25,9 @@
  *                                  e ["a/b"] passam (a lente A, A1).
  *   --envenenado-surpresa-sem-efeito (J2) a estrela marca a surpresa, mas nem
  *                                  avança nem dá a carta a mais;
- *   --envenenado-partida-dobra     (J2) a mesma partida entra duas vezes no histórico.
+ *   --envenenado-partida-dobra     (J2) a mesma partida entra duas vezes no histórico;
+ *   --envenenado-boneco-cor-livre  (J3) o boneco aceita qualquer texto como cor;
+ *   --envenenado-visual-nao-segue-ano (J3) todo ano escolar vira o lúdico.
  */
 'use strict';
 const fs = require('fs');
@@ -46,7 +50,13 @@ const VENENOS = {
   '--envenenado-surpresa-sem-efeito': ["        if (tipoSurpresa === 'avanca') { e.posicoes[jog.id] = Math.min(e.casas, e.posicoes[jog.id] + 1); reg.andou = anda + 1; }\n        else maisUma = true;",
     "        if (false) maisUma = true;"],
   // J2: a mesma partida grava duas vezes no histórico
-  '--envenenado-partida-dobra': ['    if (feitas.indexOf(partidaId) >= 0) return { historico: antes, jaEstava: true };', '    if (false) return { historico: antes, jaEstava: true };']
+  '--envenenado-partida-dobra': ['    if (feitas.indexOf(partidaId) >= 0) return { historico: antes, jaEstava: true };', '    if (false) return { historico: antes, jaEstava: true };'],
+  // J3: o boneco aceita qualquer texto de cor (a cor deixa de vir da paleta)
+  '--envenenado-boneco-cor-livre': ["    if (!b.cores.every(function (c) { return naLista(CORES_DA_ROUPA, c); })) return null;",
+    "    if (!b.cores.every(function (c) { return typeof c === 'string'; })) return null;"],
+  // J3: o visual não segue o ano (todo ano vira lúdico)
+  '--envenenado-visual-nao-segue-ano': ["  function visualPadraoDoAno(ano) { return VISUAL_DO_ANO[String(ano || '')] || null; }",
+    "  function visualPadraoDoAno(ano) { return VISUAL_DO_ANO[String(ano || '')] ? 'ludico' : null; }"]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -386,6 +396,86 @@ try { J.registrarPartida({}, '', 'b', []); } catch (x) { semId = x.message; }
 conf('sem o id da partida, recusa', semId, 'falta o id da partida');
 conf('o resumo sem artigo (o app não sabe se é aluno ou aluna)', J.resumoDaPartida(regs, d0, { nome: 'Ana', jogadorId: 'a', artigo: '' }).texto,
   'Jogamos a Trilha de frações e horas do 5º ano: Ana acertou 3 de 5 (e 1 em parte). Já domina horas e minutos. Ainda erra em frações.');
+
+// ====================================================================
+secao('10. (J3) O boneco e o visual por idade');
+{   // um bloco: os nomes daqui não cruzam com os das seções de cima
+const ANA_B = { pele: 3, cabelo: 'cacheado', corCabelo: '#2B1B14', camisa: 'listrada', cores: ['#FF7A59', '#FFF4DC', '#FFC533'], oculos: 'redondo', acessorio: null };
+conf('o boneco da maquete é válido, e o normalizado traz só as partes conhecidas', J.normalizarBoneco(ANA_B),
+  { pele: 3, cabelo: 'cacheado', corCabelo: '#2B1B14', camisa: 'listrada', cores: ['#FF7A59', '#FFF4DC', '#FFC533'], oculos: 'redondo', acessorio: null, corAcessorio: null });
+conf('campo a mais (de uma versão mais nova) não estraga o boneco: some do normalizado',
+  J.normalizarBoneco(Object.assign({}, ANA_B, { sardas: true, expr: 'feliz' })) !== null && !('sardas' in J.normalizarBoneco(Object.assign({}, ANA_B, { sardas: true }))), true);
+const malformados = [
+  ['pele fora (6)', { pele: 6 }], ['pele não inteira', { pele: 1.5 }], ['pele em texto', { pele: '3' }], ['corte desconhecido', { cabelo: 'moicano' }],
+  ['cor de cabelo fora da paleta', { corCabelo: '#123456' }], ['camisa desconhecida', { camisa: 'xadrez' }], ['lisa com duas cores', { camisa: 'lisa', cores: ['#FF7A59', '#FFC533'] }],
+  ['listrada com uma cor', { cores: ['#FF7A59'] }], ['listrada com quatro cores', { cores: ['#FF7A59', '#FFC533', '#2DBE8F', '#4DA8FF'] }],
+  ['cor de camisa fora da paleta', { cores: ['#FF7A59', 'red'] }], ['cor que tenta escapar do atributo', { cores: ['#FF7A59', '#FFC533" onload="x'] }],
+  ['óculos desconhecidos', { oculos: 'escuro' }], ['acessório desconhecido', { acessorio: 'laco' }],
+  ['acessório sem cor', { acessorio: 'bone' }], ['acessório com cor fora da paleta', { acessorio: 'fone', corAcessorio: '#000000' }]
+];
+const recusados = malformados.filter(m => J.normalizarBoneco(Object.assign({}, ANA_B, m[1])) === null).map(m => m[0]);
+prop('os ' + malformados.length + ' bonecos mal formados são recusados, um por um (recusados: ' + recusados.length + ')', recusados.length === malformados.length, '--envenenado-boneco-cor-livre');
+conf('nem objeto nem boneco: null', [J.normalizarBoneco(null), J.normalizarBoneco('x'), J.normalizarBoneco([])], [null, null, null]);
+// todo boneco das listas é válido e desenha; o desenho tem as 9 camadas e o recorte único
+let combos = 0, desenhados = 0;
+J.CORTES.forEach(cabelo => J.OCULOS.forEach(oculos => J.ACESSORIOS.forEach(acessorio => {
+  combos++;
+  const b = { pele: combos % 6, cabelo, corCabelo: J.CORES_DO_CABELO[combos % 6], camisa: combos % 2 ? 'lisa' : 'listrada', cores: combos % 2 ? ['#4DA8FF'] : ['#FF7A59', '#FFC533'],
+    oculos, acessorio, corAcessorio: acessorio ? '#2DBE8F' : null };
+  const svg = J.desenharBoneco(b);
+  if (/^<svg[^>]*viewBox="0 0 120 132"/.test(svg) && /clipPath/.test(svg) && /<ellipse cx="60" cy="57"/.test(svg)) desenhados++;
+})));
+conf('todas as ' + combos + ' combinações de corte, óculos e acessório desenham', desenhados, combos);
+const d1 = J.desenharBoneco(ANA_B), d2 = J.desenharBoneco(ANA_B);
+conf('dois desenhos do mesmo boneco na mesma tela têm recortes de id diferente', (d1.match(/clipPath id="([^"]+)"/) || [])[1] !== (d2.match(/clipPath id="([^"]+)"/) || [])[1], true);
+conf('boneco inválido não desenha nada (fica o círculo com a inicial)', J.desenharBoneco({ pele: 9 }), '');
+conf('a expressão feliz e a normal desenham bocas diferentes', J.desenharBoneco(ANA_B, { expr: 'feliz' }) !== J.desenharBoneco(ANA_B).replace(/cam\d+/g, m => m), true);
+// sortear
+const s1 = J.sortearBoneco('a'), s2 = J.sortearBoneco('a'), s3 = J.sortearBoneco('b', s1);
+conf('sortear dá sempre um boneco válido, o mesmo com a mesma semente, e outro diferente do de antes',
+  [J.normalizarBoneco(s1) !== null, JSON.stringify(s1) === JSON.stringify(s2), JSON.stringify(J.normalizarBoneco(s3)) !== JSON.stringify(J.normalizarBoneco(s1))], [true, true, true]);
+let validosSorteados = 0;
+for (let i = 0; i < 200; i++) if (J.normalizarBoneco(J.sortearBoneco('s' + i))) validosSorteados++;
+conf('200 sorteios, 200 bonecos válidos', validosSorteados, 200);
+// o registro
+const r0 = J.mudarAvatar(null, { boneco: ANA_B }, new Date('2026-12-01T12:00:00Z'));
+conf('o registro novo: versão, boneco, sem iniciais, visual não escolhido, a hora',
+  [r0.versao, J.normalizarBoneco(r0.boneco) !== null, r0.iniciais, r0.visual, r0.atualizadoEm], [1, true, false, null, '2026-12-01T12:00:00.000Z']);
+const congeladoA = JSON.stringify(r0);
+const r1 = J.mudarAvatar(Object.assign({}, r0, { deOutraVersao: 7 }), { visual: 'sobrio' }, new Date('2026-12-01T12:01:00Z'));
+conf('trocar o visual guarda o boneco e o campo de outra versão; o registro recebido não muda',
+  [r1.visual, JSON.stringify(r1.boneco) === JSON.stringify(r0.boneco), r1.deOutraVersao, JSON.stringify(r0) === congeladoA], ['sobrio', true, 7, true]);
+const r2 = J.mudarAvatar(r1, { iniciais: true });
+conf('só as iniciais: o boneco fica guardado', [r2.iniciais, J.normalizarBoneco(r2.boneco) !== null], [true, true]);
+// o registro de uma versão mais nova (versão 2): trocar só o visual não regrava o boneco
+const v2 = { versao: 2, boneco: Object.assign({}, ANA_B, { cabelo: 'moicano', sardas: true }), iniciais: false, visual: 'meio', novidade: 'x' };
+const congeladoV2 = JSON.stringify(v2);
+const r3 = J.mudarAvatar(v2, { visual: 'sobrio' }, new Date('2026-12-01T12:02:00Z'));
+conf('versão 2: trocar o visual guarda o boneco cru (corte e campo que esta versão não conhece), a versão 2 e o campo a mais; o recebido não muda',
+  [r3.visual, JSON.stringify(r3.boneco) === JSON.stringify(v2.boneco), r3.versao, r3.novidade, JSON.stringify(v2) === congeladoV2], ['sobrio', true, 2, 'x', true]);
+const r4 = J.mudarAvatar(v2, { iniciais: true });
+conf('versão 2: trocar as iniciais também não toca o boneco nem o visual', [JSON.stringify(r4.boneco) === JSON.stringify(v2.boneco), r4.visual, r4.versao], [true, 'meio', 2]);
+conf('versão que não é número volta a 1', J.mudarAvatar({ versao: 'x' }, { visual: 'meio' }).versao, 1);
+let recusaB = '', recusaV = '';
+try { J.mudarAvatar(r0, { boneco: { pele: 1 } }); } catch (x) { recusaB = x.message; }
+try { J.mudarAvatar(r0, { visual: 'neon' }); } catch (x) { recusaV = x.message; }
+conf('boneco e visual fora das listas não gravam (a tela nunca grava o que não se lê)', [recusaB, recusaV], ['boneco fora das listas', 'visual desconhecido']);
+conf('o registro mal formado lido: sem boneco, sem iniciais, sem visual', J.lerAvatar({ boneco: { pele: 'x' }, iniciais: 'sim', visual: 'neon' }), { boneco: null, iniciais: false, visual: null });
+// o visual pelo ano: os três lados de cada fronteira
+const anos = { '02': 'ludico', '03': 'ludico', '04': 'ludico', '05': 'ludico', '06': 'meio', '07': 'meio', '08': 'meio', '09': 'sobrio', em1: 'sobrio', em2: 'sobrio', em3: 'sobrio', cursinho: 'sobrio' };
+const errados = Object.keys(anos).filter(a => J.visualPadraoDoAno(a) !== anos[a]);
+prop('cada ano escolar dá o seu visual (' + Object.keys(anos).length + ' anos; errados: ' + errados.join(', ') + ')', errados.length === 0, '--envenenado-visual-nao-segue-ano');
+conf('fora da escola, outro e sem ano: nenhum padrão (o lúdico, e ela troca)', [J.visualPadraoDoAno('fora'), J.visualPadraoDoAno('outro'), J.visualPadraoDoAno(''), J.visualDoAluno(null, '')], [null, null, null, 'ludico']);
+prop('o escolhido vence o do ano (o aluno do 6º que quer o lúdico tem o lúdico); sem escolha, vale o do ano',
+  J.visualDoAluno({ visual: 'ludico' }, '06') === 'ludico' && J.visualDoAluno(null, '06') === 'meio' && J.visualDoAluno({}, 'em2') === 'sobrio', '--envenenado-visual-nao-segue-ano');
+// a figura e as iniciais
+const lidoB = J.lerAvatar(r0), lidoI = J.lerAvatar(r2);
+conf('a figura: boneco; só as iniciais fora do lúdico; no lúdico, o boneco; sem boneco, a inicial',
+  [J.figuraDoJogador(lidoB, 'ludico').tipo, J.figuraDoJogador(lidoI, 'sobrio').tipo, J.figuraDoJogador(lidoI, 'meio').tipo, J.figuraDoJogador(lidoI, 'ludico').tipo, J.figuraDoJogador(J.lerAvatar(null), 'meio').tipo],
+  ['boneco', 'iniciais', 'iniciais', 'boneco', 'inicial']);
+conf('as iniciais do nome inteiro', [J.iniciaisDe('Ana Lima Souza'), J.iniciaisDe('leo'), J.iniciaisDe('  '), J.iniciaisDe('Caio Teste')], ['AS', 'L', '?', 'CT']);
+conf('a chave do boneco é a do aluno, sem sufixo, e a exclusão do aluno a conhece', [J.PREFIXO_AVATAR + 'ana', J.chavesDoAluno('ana').indexOf('jogo:avatar:ana') >= 0], ['jogo:avatar:ana', true]);
+}
 
 // ====================================================================
 if (MODO) conf('o veneno ' + MODO + ' foi visto por alguma propriedade', vistos.indexOf(MODO) >= 0, true);
