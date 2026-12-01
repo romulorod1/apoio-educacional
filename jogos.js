@@ -30,6 +30,9 @@
  *     28 casas de seis tipos fixos por tamanho, 1 a 3 voltas, o dado com
  *     semente, a surpresa da sorte e da largada, a ponte do atalho e a
  *     professora sempre atrás. A partida linear (J2 e J3) segue igual.
+ *   - J5: as figurinhas por assunto, contadas sobre o histórico (figurinhas,
+ *     figurinhasNovas, desenharFigurinha); no circuito, com { duelo: true } e
+ *     { ajuda: true }, a casa de duelo e a ajuda entre alunos.
  *
  * Onde se guarda (app.js, padrão do planejamento): db.ajustes, nas chaves
  * 'jogo:baralho:<id>' (o JSON inteiro), 'jogo:aprovacao:<id>' (o que ela
@@ -590,6 +593,13 @@
     var k = chaveDoHistorico(baralhoId, cartaId);
     var antes = ehObjeto(novo[k]) ? novo[k] : null;
     novo[k] = { vezes: (antes && typeof antes.vezes === 'number' ? antes.vezes : 0) + 1, ultima: dataBr(data), resultado: resultado };
+    /* J5: a data do PRIMEIRO acerto da carta fica na própria entrada (as
+     * figurinhas contam por ela, e um erro depois não tira o que já foi
+     * conquistado). A entrada de antes do J5 sem o campo, com o último
+     * resultado certo, conta a data dela. */
+    var jaAcertou = quandoAcertou(antes);
+    if (jaAcertou) novo[k].acertou = jaAcertou;
+    else if (resultado === 'certo') novo[k].acertou = novo[k].ultima;
     return novo;
   }
 
@@ -613,6 +623,115 @@
     h = Object.assign({}, h);
     h[CHAVE_PARTIDAS] = feitas.concat([partidaId]).slice(-TETO_PARTIDAS);
     return { historico: h, jaEstava: false };
+  }
+
+  // ------------------------------------------------------------------ J5: as figurinhas por assunto
+  /* A figurinha de um assunto sai quando o aluno acertou 3 cartas DIFERENTES
+   * desse assunto; com 8 diferentes, ela fica dourada. A conta é feita sobre o
+   * histórico ('jogo:historico:<alunoId>'), sem contador nem chave nova: a
+   * carta conta pela chave "<baralho>/<carta>" (a mesma carta acertada duas
+   * vezes conta uma), e a data da conquista é a do primeiro acerto da 3ª carta
+   * (a da 8ª, na dourada). O assunto da carta vem do baralho; carta de baralho
+   * que não está no aparelho não conta. O assunto é casado sem acento e sem
+   * caixa (o mesmo assunto em dois baralhos é uma figurinha só), e a cor e o
+   * símbolo são os do circuito: a posição do assunto no baralho, de 0 a 3. */
+  var CARTAS_DA_FIGURINHA = 3, CARTAS_DA_DOURADA = 8;
+  function diaOrdenavel(d) {
+    var m = typeof d === 'string' ? /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d) : null;
+    return m ? m[3] + m[2] + m[1] : null;
+  }
+  /* A data do primeiro acerto de uma entrada do histórico, ou null. */
+  function quandoAcertou(h) {
+    if (!ehObjeto(h)) return null;
+    if (diaOrdenavel(h.acertou)) return h.acertou;
+    if (h.resultado === 'certo' && diaOrdenavel(h.ultima)) return h.ultima;
+    return null;
+  }
+  /* As figurinhas de um aluno: `baralhos` é a lista dos baralhos (o JSON do
+   * formato 1) cujos assuntos entram no álbum, na ordem do álbum. Devolve
+   * { lista, ganhas, douradas }; cada item: { chave, assunto, cor, certas,
+   * total, ganha, dourada, faltam, faltamDourada, podeDourada, data,
+   * dataDourada }. Entra no álbum o assunto com 3 cartas ou mais nos
+   * baralhos (o que dá para conquistar) e o que já foi conquistado. */
+  function figurinhas(historico, baralhos) {
+    var hist = ehObjeto(historico) ? historico : {};
+    var porChave = {}, ordem = [], assuntoDaCarta = {};
+    (Array.isArray(baralhos) ? baralhos : []).forEach(function (d) {
+      if (!ehObjeto(d) || !ehObjeto(d.baralho) || typeof d.baralho.id !== 'string' || !d.baralho.id) return;
+      var bid = d.baralho.id;
+      (Array.isArray(d.baralho.assuntos) ? d.baralho.assuntos : []).forEach(function (a, i) {
+        if (typeof a !== 'string' || !a.trim()) return;
+        var k = semAcento(a);
+        if (!porChave[k]) { porChave[k] = { chave: k, assunto: a.trim(), cor: i % 4, cartas: {}, certas: {} }; ordem.push(k); }
+      });
+      (Array.isArray(d.cartas) ? d.cartas : []).forEach(function (c) {
+        if (!ehObjeto(c) || typeof c.id !== 'string' || typeof c.assunto !== 'string') return;
+        var f = porChave[semAcento(c.assunto)];
+        if (!f) return;
+        var ck = chaveDoHistorico(bid, c.id);
+        f.cartas[ck] = true;
+        assuntoDaCarta[ck] = f.chave;
+      });
+    });
+    Object.keys(hist).forEach(function (ck) {
+      var k = assuntoDaCarta[ck], q = k ? quandoAcertou(hist[ck]) : null;
+      if (q) porChave[k].certas[ck] = q;
+    });
+    var lista = ordem.map(function (k) {
+      var f = porChave[k];
+      var datas = Object.keys(f.certas).map(function (ck) { return f.certas[ck]; })
+        .sort(function (a, b) { return diaOrdenavel(a) < diaOrdenavel(b) ? -1 : diaOrdenavel(a) > diaOrdenavel(b) ? 1 : 0; });
+      var n = datas.length, total = Object.keys(f.cartas).length;
+      return { chave: k, assunto: f.assunto, cor: f.cor, certas: n, total: total,
+        ganha: n >= CARTAS_DA_FIGURINHA, dourada: n >= CARTAS_DA_DOURADA,
+        faltam: Math.max(0, CARTAS_DA_FIGURINHA - n), faltamDourada: Math.max(0, CARTAS_DA_DOURADA - n), podeDourada: total >= CARTAS_DA_DOURADA,
+        data: n >= CARTAS_DA_FIGURINHA ? datas[CARTAS_DA_FIGURINHA - 1] : null, dataDourada: n >= CARTAS_DA_DOURADA ? datas[CARTAS_DA_DOURADA - 1] : null };
+    }).filter(function (f) { return f.total >= CARTAS_DA_FIGURINHA || f.ganha; });
+    return { lista: lista, ganhas: lista.filter(function (f) { return f.ganha; }).length, douradas: lista.filter(function (f) { return f.dourada; }).length };
+  }
+  /* O que mudou entre duas contas (antes e depois de uma partida): as
+   * figurinhas novas e as que ficaram douradas, na ordem do álbum. */
+  function figurinhasNovas(antes, depois) {
+    var velhas = {};
+    ((antes && antes.lista) || []).forEach(function (f) { velhas[f.chave] = f; });
+    var novas = [];
+    ((depois && depois.lista) || []).forEach(function (f) {
+      var v = velhas[f.chave];
+      if (f.dourada && !(v && v.dourada)) novas.push({ tipo: 'dourada', figurinha: f });
+      else if (f.ganha && !(v && v.ganha)) novas.push({ tipo: 'nova', figurinha: f });
+    });
+    return novas;
+  }
+  /* O desenho da figurinha, um SVG de 120 x 132 feito pelo app (nada de imagem
+   * de fora): o adesivo com a borda, o quadro na cor do assunto e o símbolo do
+   * circuito (círculo, triângulo, quadrado ou losango). A dourada ganha a borda
+   * de ouro, o brilho e a estrela; a que falta é a silhueta, sem cor. As cores
+   * saem do CSS (classes jg-fg-*), nos tokens do visual. */
+  function formaDaFigurinha(k, x, y, r, classe) {
+    if (k === 1) return '<path class="' + classe + '" d="M' + x + ' ' + (y - r) + ' L' + n1(x + r * 1.1) + ' ' + n1(y + r * 0.8) + ' L' + n1(x - r * 1.1) + ' ' + n1(y + r * 0.8) + ' Z"/>';
+    if (k === 2) return '<rect class="' + classe + '" x="' + n1(x - r * 0.8) + '" y="' + n1(y - r * 0.8) + '" width="' + n1(r * 1.6) + '" height="' + n1(r * 1.6) + '" rx="' + n1(r * 0.25) + '"/>';
+    if (k === 3) return '<path class="' + classe + '" d="M' + x + ' ' + (y - r) + ' L' + (x + r) + ' ' + y + ' L' + x + ' ' + (y + r) + ' L' + (x - r) + ' ' + y + ' Z"/>';
+    return '<circle class="' + classe + '" cx="' + x + '" cy="' + y + '" r="' + n1(r * 0.85) + '"/>';
+  }
+  function desenharFigurinha(f, opcoes) {
+    var o = opcoes || {};
+    var k = f && typeof f.cor === 'number' && f.cor >= 0 && f.cor <= 3 ? Math.floor(f.cor) : 0;
+    var vazia = !(f && f.ganha), dourada = !vazia && !!f.dourada;
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" class="' + (o.classe ? String(o.classe).replace(/[^A-Za-z0-9_ -]/g, '') : 'jg-fg') +
+      '" aria-hidden="true" focusable="false" data-cor="' + k + '" data-estado="' + (vazia ? 'falta' : dourada ? 'dourada' : 'ganha') + '">';
+    if (vazia) {
+      s += '<rect class="jg-fg-vazio" x="5" y="5" width="110" height="122" rx="20" stroke-width="4" stroke-dasharray="9 7"/>';
+      s += '<rect class="jg-fg-sombra" x="19" y="19" width="82" height="82" rx="16"/>';
+      s += formaDaFigurinha(k, 60, 60, 26, 'jg-fg-sombra-forma');
+      return s + '</svg>';
+    }
+    s += '<rect class="jg-fg-papel' + (dourada ? ' jg-fg-ouro' : '') + '" x="5" y="5" width="110" height="122" rx="20" stroke-width="' + (dourada ? 7 : 4) + '"/>';
+    s += '<rect class="jg-fg-a' + k + '" x="15" y="15" width="90" height="90" rx="16"/>';
+    s += formaDaFigurinha(k, 60, 60, 28, 'jg-fg-s' + k);
+    s += '<path class="jg-fg-brilho" d="M22 40 Q24 22 42 20 L34 20 Q22 22 22 34 Z"/>';
+    s += '<rect class="jg-fg-faixa' + (dourada ? ' jg-fg-faixa-ouro' : '') + '" x="15" y="110" width="90" height="8" rx="4"/>';
+    if (dourada) s += '<path class="jg-fg-estrela" d="M98 6 l5.3 10.8 11.9 1.7 -8.6 8.4 2 11.8 -10.6 -5.6 -10.6 5.6 2 -11.8 -8.6 -8.4 11.9 -1.7 z"/>';
+    return s + '</svg>';
   }
 
   // ------------------------------------------------------------------ a partida da Trilha
@@ -785,7 +904,7 @@
   var CASAS_DO_CIRCUITO = 28;
   var VOLTAS_DO_TAMANHO = { curta: 1, media: 2, longa: 3 };
   var TAMANHO_PADRAO = 'media';
-  var TIPOS_DE_CASA = ['largada', 'assunto', 'desafio', 'atalho', 'sorte', 'descanso'];
+  var TIPOS_DE_CASA = ['largada', 'assunto', 'desafio', 'atalho', 'sorte', 'descanso', 'duelo'];
   var MINIMO_DO_TIPO = { largada: 1, assunto: 12, desafio: 2, atalho: 2, sorte: 2, descanso: 1 };
   /* As pontes saem do atalho e chegam numa casa de assunto mais à frente, na
    * mesma volta (nunca cruzam a largada). */
@@ -799,25 +918,43 @@
     else if (tamanho === 'longa') delete esp[17]; // partida longa: uma sorte a menos
     return esp;
   }
+  /* J5: a casa de duelo, o sexto tipo. Só existe com 2 ou mais jogadores
+   * alunos (o convidado conta; a professora não); com um aluno só, a casa é de
+   * assunto. De 1 a 2 por tamanho: na Longa, que dá 3 voltas, uma basta. Elas
+   * ocupam casas de assunto (nunca a chegada de uma ponte) e guardam a vaga da
+   * cor, para as outras casas terem a mesma cor com e sem duelo. */
+  var DUELOS_DO_TAMANHO = { curta: [10, 24], media: [10, 24], longa: [10] };
+  var MINIMO_DE_DUELOS = 1, MAXIMO_DE_DUELOS = 2;
   /* As 28 casas de um tamanho: { tipo, ponte (a casa de chegada do atalho),
-   * vaga (a ordem entre as casas de assunto, para dar a cor do assunto) }. */
-  function casasDoCircuito(tamanho) {
-    var esp = especiaisDoTamanho(VOLTAS_DO_TAMANHO[tamanho] ? tamanho : TAMANHO_PADRAO);
+   * vaga (a ordem entre as casas de assunto, para dar a cor do assunto) }.
+   * opcoes.duelo (J5): as casas de duelo do tamanho; sem ela, assunto. */
+  function casasDoCircuito(tamanho, opcoes) {
+    var tam = VOLTAS_DO_TAMANHO[tamanho] ? tamanho : TAMANHO_PADRAO;
+    var esp = especiaisDoTamanho(tam);
+    var duelos = opcoes && opcoes.duelo === true ? DUELOS_DO_TAMANHO[tam] : [];
     var casas = [], vaga = 0;
     for (var i = 0; i < CASAS_DO_CIRCUITO; i++) {
       var tipo = i === 0 ? 'largada' : (esp[i] || 'assunto');
       var c = { tipo: tipo };
       if (tipo === 'atalho') c.ponte = PONTES[i];
-      if (tipo === 'assunto') c.vaga = vaga++;
+      if (tipo === 'assunto') {
+        c.vaga = vaga++;
+        if (duelos.indexOf(i) >= 0) { c.tipo = 'duelo'; delete c.vaga; }
+      }
       casas.push(c);
     }
     return casas;
+  }
+  /* Os jogadores alunos da partida (todos menos a professora). */
+  function alunosDaPartida(jogadores, professora) {
+    return (jogadores || []).filter(function (j) { return j.id !== professora; });
   }
   var FACES_DO_DADO = [1, 2, 3, 4, 5, 6];
   var SURPRESAS_DO_CIRCUITO = ['avanca1', 'avanca2', 'mais_uma', 'escudo'];
   var ANDA_DA_SURPRESA = { avanca1: 1, avanca2: 2, mais_uma: 0, escudo: 0 };
   var PESO_DA_AJUDA = { avanca1: 1, avanca2: 3, mais_uma: 2, escudo: 1 };
   var FOLGA_DA_PROFESSORA = 2, PERTO_DA_PROFESSORA = 3;
+  var TIPOS_DO_DUELO = ['alternativas', 'vf', 'numero'];
   var MAX_ASSUNTOS_NO_CIRCUITO = 4;
 
   function novoCircuito(opcoes, jogadores) {
@@ -825,19 +962,24 @@
     var voltas = VOLTAS_DO_TAMANHO[tam];
     var assuntos = (Array.isArray(opcoes.assuntos) ? opcoes.assuntos : []).map(String);
     var nCores = Math.min(assuntos.length, MAX_ASSUNTOS_NO_CIRCUITO);
-    var circuito = casasDoCircuito(tam).map(function (c) {
+    var prof = opcoes.professora && jogadores.some(function (j) { return j.id === String(opcoes.professora); }) ? String(opcoes.professora) : null;
+    /* J5: com 2 alunos ou mais (o convidado conta), a casa de duelo e a ajuda
+     * entre jogadores, cada uma com a sua opção. */
+    var nAlunos = alunosDaPartida(jogadores, prof).length;
+    var comDuelo = opcoes.duelo === true && nAlunos >= 2;
+    var circuito = casasDoCircuito(tam, { duelo: comDuelo }).map(function (c) {
       if (c.tipo === 'assunto') c.assunto = nCores ? c.vaga % nCores : null;
       return c;
     });
     var cartas = {};
     Object.keys(opcoes.cartas || {}).forEach(function (id) {
       var c = opcoes.cartas[id] || {};
-      cartas[id] = { a: assuntos.indexOf(String(c.assunto)), n: NIVEIS.indexOf(c.nivel) >= 0 ? c.nivel : 'regular' };
+      cartas[id] = { a: assuntos.indexOf(String(c.assunto)), n: NIVEIS.indexOf(c.nivel) >= 0 ? c.nivel : 'regular', t: TIPOS.indexOf(c.tipo) >= 0 ? c.tipo : null };
     });
     var pos = {};
     jogadores.forEach(function (j) { pos[j.id] = 0; });
-    var prof = opcoes.professora && jogadores.some(function (j) { return j.id === String(opcoes.professora); }) ? String(opcoes.professora) : null;
     return {
+      duelo: comDuelo, ajuda: opcoes.ajuda === true && nAlunos >= 2, ajudas: {},
       versao: 2, modo: 'circuito', jogadores: jogadores, posicoes: pos, vez: 0, rodada: 1,
       casas: CASAS_DO_CIRCUITO, tamanho: tam, voltas: voltas, meta: voltas * CASAS_DO_CIRCUITO, circuito: circuito, assuntos: assuntos,
       cartas: cartas, monte: (opcoes.monte || []).slice(), premios: Object.assign({}, opcoes.premios || {}),
@@ -951,6 +1093,9 @@
       escolhida = achar(function (x) { return info(x).n === (escudo ? 'regular' : 'aprofundamento'); }) || achar(function (x) { return info(x).n === 'regular'; });
     } else if (tipo === 'assunto' && casa && casa.assunto !== null && casa.assunto !== undefined) {
       escolhida = achar(function (x) { return info(x).a === casa.assunto; });
+    } else if (tipo === 'duelo') {
+      // J5: no duelo, a carta que o app corrige sozinho (a resposta de cada um fica escondida)
+      escolhida = achar(function (x) { return TIPOS_DO_DUELO.indexOf(info(x).t) >= 0; });
     }
     if (escolhida === undefined) escolhida = lista[0];
     var iv = -1;
@@ -1004,10 +1149,22 @@
     if (acao.tipo === 'virar') {
       if (e.aberta) throw erroDeJogada('CARTA_ABERTA', 'já há uma carta aberta');
       if (!d) throw erroDeJogada('SEM_DADO', 'role o dado antes');
-      if (['assunto', 'desafio', 'atalho', 'chegada'].indexOf(d.tipo) < 0) throw erroDeJogada('SEM_CARTA_NA_CASA', 'esta casa não tem carta');
+      if (['assunto', 'desafio', 'atalho', 'chegada', 'duelo'].indexOf(d.tipo) < 0) throw erroDeJogada('SEM_CARTA_NA_CASA', 'esta casa não tem carta');
       var escolha = escolherCarta(e, d.tipo, e.circuito[d.casa], jog.id);
       if (!escolha) { e.dado = null; e.fim = { motivo: 'monte', vencedor: lider(e) }; return e; }
       e.aberta = { cartaId: escolha.cartaId, jogadorId: jog.id, voltou: escolha.voltou, tipo: d.tipo, dado: d.valor, escudo: escolha.escudo };
+      // J5: o duelo, que os dois alunos respondem
+      if (d.tipo === 'duelo') e.aberta.duelistas = alunosDaPartida(e.jogadores, e.professora).slice(0, 2).map(function (j) { return j.id; });
+      /* J5: a ajuda. A carta que um aluno errou, na PRIMEIRA vez que ela
+       * reaparece para outro jogador, vale a ajuda: se esse outro for aluno e
+       * acertar, os dois andam 1 casa a mais. A vez da professora gasta a
+       * chance sem dar ajuda (ela nunca entra), e o duelo também a gasta. A
+       * carta que volta para quem errou não gasta nada. */
+      var pendente = e.ajudas && Object.prototype.hasOwnProperty.call(e.ajudas, escolha.cartaId) ? e.ajudas[escolha.cartaId] : null;
+      if (pendente !== null && (pendente !== jog.id || d.tipo === 'duelo')) {
+        delete e.ajudas[escolha.cartaId];
+        if (d.tipo !== 'duelo' && jog.id !== e.professora && e.posicoes[pendente] !== undefined) e.aberta.ajudaDe = pendente;
+      }
       return e;
     }
     if (acao.tipo === 'andar') {
@@ -1021,11 +1178,13 @@
       e.dado = null;
       return fimOuProxima(e, jog.id, s.maisUma);
     }
+    if (acao.tipo === 'responder' && e.aberta && e.aberta.tipo === 'duelo') return responderDuelo(e, jog, pos, acao);
     if (acao.tipo === 'responder') {
       if (!e.aberta) throw erroDeJogada('SEM_CARTA', 'nenhuma carta aberta');
       if (RESULTADOS.indexOf(acao.resultado) < 0) throw erroDeJogada('RESULTADO', 'resultado inválido');
       var a = e.aberta, dado = a.dado, res = acao.resultado, dica = !!acao.dica;
       var ajuda = res === 'certo' && temAjuda(e, jog.id);
+      var ajudou = res === 'certo' && a.ajudaDe && a.ajudaDe !== jog.id && jog.id !== e.professora ? a.ajudaDe : null;
       var cam = [], larg = 0, ponte = false;
       if (res === 'certo') {
         if (a.tipo === 'atalho' && !dica) {
@@ -1040,27 +1199,83 @@
           larg += andarAte(e, jog.id, alvo, cam, false);
         }
         if (ajuda) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
+        // J5: a ajuda entre alunos: quem acertou a carta que o outro errou anda 1 a mais
+        if (ajudou) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
       } else if (res === 'em_parte') {
         // em parte nunca completa as voltas: para na casa antes da chegada
         larg += andarAte(e, jog.id, Math.min(e.meta - 1, pos + dado), cam, false);
       }
       var sp = aplicarSurpresas(e, jog.id, larg, cam);
+      /* J5: e quem errou a carta antes também anda 1, fora da vez dele: sem
+       * surpresa da largada e sem completar as voltas (para na casa antes). */
+      var outros = [];
+      if (ajudou) outros.push(andarForaDaVez(e, ajudou, 1, 'ajuda'));
+      // J5: a carta errada por um aluno guarda quem errou, para a ajuda de quem acertar depois
+      if (res === 'errado' && e.ajuda && jog.id !== e.professora) e.ajudas[a.cartaId] = jog.id;
+      else if (e.ajudas) delete e.ajudas[a.cartaId];
       var reg = { cartaId: a.cartaId, jogadorId: jog.id, resultado: res, dica: dica, andou: e.posicoes[jog.id] - pos, rodada: e.rodada,
         dado: dado, casa: a.tipo };
       if (ponte) reg.ponte = true;
       if (ajuda) reg.ajuda = true;
+      if (ajudou) reg.ajudou = ajudou;
       if (sp.feitas.length) reg.surpresas = sp.feitas;
       if (acao.resposta !== undefined) reg.resposta = acao.resposta;
       if (acao.em) reg.em = acao.em;
       e.registros.push(reg);
       if (res === 'errado') e.voltam.push({ cartaId: a.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
       e.lance = { jogadorId: jog.id, de: pos, caminho: cam, surpresas: sp.feitas, casa: a.tipo, dado: dado, ponte: ponte };
+      if (outros.length) { e.lance.outros = outros; e.lance.ajuda = { errou: ajudou, acertou: jog.id }; }
       if (sp.feitas.length) e.surpresa = { tipo: sp.feitas[sp.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
       e.aberta = null;
       e.dado = null;
       return fimOuProxima(e, jog.id, sp.maisUma);
     }
     throw erroDeJogada('ACAO', 'ação desconhecida: ' + acao.tipo);
+  }
+  /* J5: o jogador anda `n` casas fora da vez dele (o +1 da ajuda e o acerto no
+   * duelo de quem não rolou): sem surpresa da largada e sem completar as
+   * voltas, porque só acertar na própria vez completa. Nunca volta. */
+  function andarForaDaVez(e, id, n, porque) {
+    var de = e.posicoes[id], caminho = [];
+    andarAte(e, id, Math.max(de, Math.min(e.meta - 1, de + n)), caminho, false);
+    return { jogadorId: id, de: de, caminho: caminho, porque: porque };
+  }
+  /* J5: o duelo. Quem rolou chega à casa do duelo (anda o dado, como numa
+   * casa sem carta: a carta é dos dois). Os dois alunos respondem a mesma
+   * carta, cada um escondido do outro (a tela guarda até os dois
+   * responderem), e a ação traz os dois resultados: { tipo: 'responder',
+   * resultados: { <id>: 'certo' | 'em_parte' | 'errado' }, respostas: {...} }.
+   * Cada acerto anda 1; ninguém volta. Se um dos dois errou, a carta volta 3
+   * rodadas depois, como sempre. */
+  function responderDuelo(e, jog, pos, acao) {
+    var a = e.aberta, d = e.dado, rs = ehObjeto(acao.resultados) ? acao.resultados : {}, respostas = ehObjeto(acao.respostas) ? acao.respostas : {};
+    var duelistas = Array.isArray(a.duelistas) ? a.duelistas : [];
+    if (duelistas.length < 2) throw erroDeJogada('DUELO', 'o duelo precisa de dois alunos');
+    duelistas.forEach(function (id) { if (RESULTADOS.indexOf(rs[id]) < 0) throw erroDeJogada('RESULTADO', 'falta o resultado de ' + id); });
+    var antes = {};
+    e.jogadores.forEach(function (j) { antes[j.id] = e.posicoes[j.id]; });
+    var cam = [];
+    var larg = andarAte(e, jog.id, d.destino, cam, false);
+    var outros = [];
+    duelistas.forEach(function (id) {
+      if (rs[id] !== 'certo') return;
+      if (id === jog.id) larg += andarAte(e, id, Math.min(e.meta - 1, e.posicoes[id] + 1), cam, false);
+      else outros.push(andarForaDaVez(e, id, 1, 'duelo'));
+    });
+    var sp = aplicarSurpresas(e, jog.id, larg, cam);
+    duelistas.forEach(function (id) {
+      var reg = { cartaId: a.cartaId, jogadorId: id, resultado: rs[id], dica: false, andou: e.posicoes[id] - antes[id], rodada: e.rodada, dado: id === jog.id ? a.dado : null,
+        casa: 'duelo', duelo: true };
+      if (respostas[id] !== undefined) reg.resposta = respostas[id];
+      if (acao.em) reg.em = acao.em;
+      e.registros.push(reg);
+    });
+    if (duelistas.some(function (id) { return rs[id] === 'errado'; })) e.voltam.push({ cartaId: a.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
+    e.lance = { jogadorId: jog.id, de: pos, caminho: cam, surpresas: sp.feitas, casa: 'duelo', dado: a.dado, ponte: false, outros: outros, duelo: { resultados: rs, duelistas: duelistas.slice() } };
+    if (sp.feitas.length) e.surpresa = { tipo: sp.feitas[sp.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
+    e.aberta = null;
+    e.dado = null;
+    return fimOuProxima(e, jog.id, sp.maisUma);
   }
 
   // ------------------------------------------------------------------ o resumo da partida
@@ -1427,6 +1642,10 @@
     FOLGA_DA_PROFESSORA: FOLGA_DA_PROFESSORA, PERTO_DA_PROFESSORA: PERTO_DA_PROFESSORA,
     casasDoCircuito: casasDoCircuito, tipoNaPosicao: tipoNaPosicao, casaDaPosicao: casaDaPosicao, voltaDaPosicao: voltaDaPosicao,
     facesPossiveis: facesPossiveis, temAjuda: temAjuda, alunoMaisAtrasado: alunoMaisAtrasado,
+    // J5: as figurinhas, a ajuda entre jogadores e o duelo
+    CARTAS_DA_FIGURINHA: CARTAS_DA_FIGURINHA, CARTAS_DA_DOURADA: CARTAS_DA_DOURADA, DUELOS_DO_TAMANHO: DUELOS_DO_TAMANHO,
+    MINIMO_DE_DUELOS: MINIMO_DE_DUELOS, MAXIMO_DE_DUELOS: MAXIMO_DE_DUELOS, TIPOS_DO_DUELO: TIPOS_DO_DUELO,
+    figurinhas: figurinhas, figurinhasNovas: figurinhasNovas, desenharFigurinha: desenharFigurinha, quandoAcertou: quandoAcertou, alunosDaPartida: alunosDaPartida,
     // J3: o boneco e o visual
     VISUAIS: VISUAIS, VISUAL_SEM_ANO: VISUAL_SEM_ANO, PELES: PELES, CORTES: CORTES, CORES_DO_CABELO: CORES_DO_CABELO, CORES_DA_ROUPA: CORES_DA_ROUPA,
     OCULOS: OCULOS, ACESSORIOS: ACESSORIOS,

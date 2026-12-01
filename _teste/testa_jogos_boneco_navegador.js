@@ -55,7 +55,7 @@ const VENENOS = {
   '--envenenado-visual-nao-segue-ano': [['jogos', "  function visualPadraoDoAno(ano) { return VISUAL_DO_ANO[String(ano || '')] || null; }",
     "  function visualPadraoDoAno(ano) { return VISUAL_DO_ANO[String(ano || '')] ? 'ludico' : null; }"]],
   '--envenenado-escala-vaza': [
-    ['css', '#modal-jogo-trilha, #modal-jogo-comecar, #modal-jogo-fim, #modal-jogo-boneco {\n  --jogo-letra-16:', ':root, #modal-jogo-trilha, #modal-jogo-comecar, #modal-jogo-fim, #modal-jogo-boneco {\n  --jogo-letra-16:'],
+    ['css', '#modal-jogo-trilha, #modal-jogo-comecar, #modal-jogo-fim, #modal-jogo-boneco, #modal-jogo-album {\n  --jogo-letra-16:', ':root, #modal-jogo-trilha, #modal-jogo-comecar, #modal-jogo-fim, #modal-jogo-boneco, #modal-jogo-album {\n  --jogo-letra-16:'],
     ['css', '.ja-titulo { font-weight: var(--peso-forte); color: var(--navy); }', '.ja-titulo { font-weight: var(--peso-forte); color: var(--navy); font-size: var(--jogo-l-comando); }']]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';

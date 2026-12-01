@@ -432,6 +432,11 @@ for v in desafio-nao-dobra ponte-para-tras sorte-tira-casa erro-anda largada-sem
          em-parte-vence surpresa-vence figura-1e17; do
   roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
 done
+# J5: as figurinhas pelo historico (3 e 8 cartas diferentes), a ajuda entre
+# alunos e a casa de duelo, com a particao das casas e 600 partidas
+for v in carta-conta-duas figurinha-sem-3 professora-ganha-ajuda duelo-com-1-aluno duelo-tira-casa; do
+  roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
+done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
@@ -1107,6 +1112,14 @@ roda "jogos --envenenado-escala-vaza"               node "_teste/testa_jogos_bon
 roda "jogos (J4, dado e circuito)"                  node "_teste/testa_jogos_circuito_navegador.js"
 roda "jogos --envenenado-tela-mostra-outro"         node "_teste/testa_jogos_circuito_navegador.js" --envenenado-tela-mostra-outro
 roda "jogos --envenenado-figura-entrega-resposta (tela)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-figura-entrega-resposta
+# Os jogos (J5), sem nuvem, com a Ana sintetica, o Convidado e um baralho de 18 cartas: o album
+# pela janela de comecar (uma conquistada e as silhuetas), a casa de duelo no tabuleiro, a ajuda
+# (a Ana erra, o Convidado acerta a mesma carta, os dois andam 1), o duelo com a resposta escondida
+# ate os dois responderem (e depois de fechar e abrir), a figurinha nova no fim, o album pela ficha
+# no tablet e no celular; o transbordo do album e do fim nos tres visuais (1280 x 800, 800 x 1280,
+# 360, 390 e 412 px, letra a 100% e 130%). Porta 9193.
+roda "jogos (J5, figurinhas, ajuda e duelo)"        node "_teste/testa_jogos_j5_navegador.js"
+roda "jogos --envenenado-resposta-a-vista"          node "_teste/testa_jogos_j5_navegador.js" --envenenado-resposta-a-vista
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.
