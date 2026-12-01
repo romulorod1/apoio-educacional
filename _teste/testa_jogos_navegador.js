@@ -355,8 +355,11 @@ const transbordos = pag => pag.evaluate(() => {
   const aj = chegou.valor || {};
   conf('o registro malformado também chegou ao banco (a sincronia não quebrou por ele)', !!aj['jogo:baralho:quebrado'], true);
   conf('o baralho chegou inteiro, com os pares de volta em listas', JSON.stringify((aj['jogo:baralho:ana-fracoes'] || { cartas: [] }).cartas[4].pares), JSON.stringify(ana.cartas[4].pares));
-  // o redesenho depois do recebimento já passa pelos baralhos: o malformado não pode dar erro de página
-  prop('a página não deu erro ao receber o registro malformado', !pag.errosDePagina.length, '--envenenado-app-aceita-malformado');
+  /* O redesenho depois do recebimento já passa pelos baralhos: o malformado não dá erro de página.
+   * Desde as correções da lente B (B2), as chamadas dos jogos nas telas antigas estão em try/catch:
+   * nem com o veneno (a lista aceitando o malformado) a página dá erro, então quem vê o veneno é a
+   * propriedade do atalho, logo abaixo. */
+  conf('a página não deu erro ao receber o registro malformado', !pag.errosDePagina.length, true);
 
   // ================================================================
   secao('3. A tela Jogos');
