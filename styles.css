@@ -4937,6 +4937,18 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-caminho: #F2DDA9; --jogo-caminho-largura: 58px; --jogo-caminho-ponto: #FFFFFF; --jogo-ponto: transparent;
   --jogo-palco: #FFD15C; --jogo-palco-borda: #F2C04A; --jogo-aba: #FFFFFF; --jogo-aba-ativa: #8B6CF0; --jogo-aba-ativa-texto: #FFFFFF;
   --jogo-opcao: #FFF9EA; --jogo-marca: #FF7A59; --jogo-raio: 22px;
+  /* J4: o circuito (as casas por tipo, a ponte, o dado e a meta) */
+  --jogo-a0: #FF7A59; --jogo-a1: #4DA8FF; --jogo-a2: #2DBE8F; --jogo-a3: #F06292;
+  --jogo-a0-forma: #FFFFFF; --jogo-a1-forma: #FFFFFF; --jogo-a2-forma: #FFFFFF; --jogo-a3-forma: #FFFFFF; --jogo-a-borda: #FFFFFF;
+  --jogo-desafio: #5B3FC4; --jogo-desafio-forma: #FFC533; --jogo-desafio-borda: #FFFFFF;
+  --jogo-atalho: #FFC533; --jogo-atalho-forma: #5A3D00; --jogo-atalho-borda: #FFFFFF;
+  --jogo-sorte: #FFFFFF; --jogo-sorte-forma: #FF7A59; --jogo-sorte-borda: #FFB300;
+  --jogo-descanso: #E6DDF7; --jogo-descanso-forma: #7A5BD0; --jogo-descanso-borda: #FFFFFF; --jogo-descanso-traco: none;
+  --jogo-largada: #3B2A4A; --jogo-largada-forma: #FFC533; --jogo-largada-borda: #FFC533;
+  --jogo-acesa: #FFC533; --jogo-num-fundo: #3B2A4A; --jogo-num-texto: #FFFFFF;
+  --jogo-ponte: #B9773D; --jogo-ponte-tabua: #E2A766; --jogo-ponte-corrimao: #7A4A22; --jogo-ponte-seta: #FFFFFF; --jogo-agua: #BFE6F7;
+  --jogo-dado-frente: #FFFFFF; --jogo-dado-topo: #F6F1FF; --jogo-dado-lado: #E4DAF8; --jogo-dado-contorno: #3B2A4A; --jogo-dado-pinta: #3B2A4A;
+  --jogo-dado-anel: #FFC533; --jogo-dado-sombra: rgba(40,25,60,.18); --jogo-meta-icone: #B07A00;
 }
 /* O do meio (6º ao 8º ano): a estrutura do sóbrio com fundo claro, casas em
    cores suaves e sem mascote; a letra do sistema. */
@@ -4965,6 +4977,17 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-caminho: #DDD5C4; --jogo-caminho-largura: 14px; --jogo-caminho-ponto: transparent; --jogo-ponto: #E4DDCD;
   --jogo-palco: #F1ECDF; --jogo-palco-borda: #E8623C; --jogo-aba: #FFFFFF; --jogo-aba-ativa: #FFFFFF; --jogo-aba-ativa-texto: #0F8F7C;
   --jogo-opcao: #FFFFFF; --jogo-marca: #0F8F7C; --jogo-raio: 14px;
+  --jogo-a0: #FFE1D6; --jogo-a1: #DCEBFF; --jogo-a2: #D8F3E6; --jogo-a3: #FCE4EF;
+  --jogo-a0-forma: #E8623C; --jogo-a1-forma: #2F7FD1; --jogo-a2-forma: #1E9E5A; --jogo-a3-forma: #C2185B; --jogo-a-borda: #CFC7B6;
+  --jogo-desafio: #FFFFFF; --jogo-desafio-forma: #7A5BD0; --jogo-desafio-borda: #7A5BD0;
+  --jogo-atalho: #FFFFFF; --jogo-atalho-forma: #0F8F7C; --jogo-atalho-borda: #0F8F7C;
+  --jogo-sorte: #FFFFFF; --jogo-sorte-forma: #B26A00; --jogo-sorte-borda: #B26A00;
+  --jogo-descanso: #EFEADF; --jogo-descanso-forma: #7D8796; --jogo-descanso-borda: #7D8796; --jogo-descanso-traco: 6 5;
+  --jogo-largada: #FFFFFF; --jogo-largada-forma: #0F8F7C; --jogo-largada-borda: #0F8F7C;
+  --jogo-acesa: #B26A00; --jogo-num-fundo: #1E2530; --jogo-num-texto: #FFFFFF;
+  --jogo-ponte: #C8BBA0; --jogo-ponte-tabua: #E9E0CC; --jogo-ponte-corrimao: #8C7F66; --jogo-ponte-seta: #0F8F7C; --jogo-agua: #DCEBF2;
+  --jogo-dado-frente: #FFFFFF; --jogo-dado-topo: #F4F0E6; --jogo-dado-lado: #E2DACA; --jogo-dado-contorno: #1E2530; --jogo-dado-pinta: #1E2530;
+  --jogo-dado-anel: #0F8F7C; --jogo-dado-sombra: rgba(30,37,48,.14); --jogo-meta-icone: #0F8F7C;
 }
 /* O sóbrio (9º ao médio): fundo escuro, casas de contorno, sem mascote. */
 #modal-jogo-trilha[data-visual="sobrio"], #modal-jogo-boneco[data-visual="sobrio"] {
@@ -4992,6 +5015,17 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-caminho: #263447; --jogo-caminho-largura: 14px; --jogo-caminho-ponto: transparent; --jogo-ponto: #1D2A3B;
   --jogo-palco: #1E2B3D; --jogo-palco-borda: #FF8A65; --jogo-aba: #172231; --jogo-aba-ativa: #172231; --jogo-aba-ativa-texto: #5EEAD4;
   --jogo-opcao: #172231; --jogo-marca: #5EEAD4; --jogo-raio: 14px;
+  --jogo-a0: rgba(255,138,101,.16); --jogo-a1: rgba(100,181,246,.16); --jogo-a2: rgba(129,199,132,.16); --jogo-a3: rgba(244,143,177,.16);
+  --jogo-a0-forma: #FF8A65; --jogo-a1-forma: #64B5F6; --jogo-a2-forma: #81C784; --jogo-a3-forma: #F48FB1; --jogo-a-borda: #3A4F69;
+  --jogo-desafio: rgba(179,157,219,.2); --jogo-desafio-forma: #B39DDB; --jogo-desafio-borda: #B39DDB;
+  --jogo-atalho: rgba(94,234,212,.14); --jogo-atalho-forma: #5EEAD4; --jogo-atalho-borda: #5EEAD4;
+  --jogo-sorte: rgba(255,200,87,.14); --jogo-sorte-forma: #FFC857; --jogo-sorte-borda: #FFC857;
+  --jogo-descanso: #172231; --jogo-descanso-forma: #8FA1B8; --jogo-descanso-borda: #6B7C93; --jogo-descanso-traco: 6 5;
+  --jogo-largada: #172231; --jogo-largada-forma: #5EEAD4; --jogo-largada-borda: #5EEAD4;
+  --jogo-acesa: #FFC857; --jogo-num-fundo: #EAF0F7; --jogo-num-texto: #0F1722;
+  --jogo-ponte: #2B3B51; --jogo-ponte-tabua: #3A4F69; --jogo-ponte-corrimao: #5EEAD4; --jogo-ponte-seta: #5EEAD4; --jogo-agua: rgba(100,181,246,.10);
+  --jogo-dado-frente: #EAF0F7; --jogo-dado-topo: #C9D5E3; --jogo-dado-lado: #9FB0C4; --jogo-dado-contorno: #0F1722; --jogo-dado-pinta: #0F1722;
+  --jogo-dado-anel: #5EEAD4; --jogo-dado-sombra: rgba(0,0,0,.35); --jogo-meta-icone: #5EEAD4;
 }
 /* As letras da Trilha (OFL 1.1; a licença está em letras/): só dentro do jogo. */
 @font-face { font-family: "Baloo 2"; src: url(letras/Baloo2-latin.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
@@ -5352,3 +5386,106 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   #modal-jogo-boneco .jb-pronto { flex: 1 1 100%; min-width: 0; }
   #modal-jogo-boneco .jb-leve { flex: 1 1 100%; }
 }
+
+/* ==================== jogos (J4): o circuito com dado, as pontes e o som ==================== */
+/* A opção da professora na janela de começar (só com ela na partida e o dado) */
+.jc-opcao-atras { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--alvo); margin-top: 10px; padding: 8px 12px; border: 1px solid var(--fio);
+  border-radius: var(--raio); background: var(--branco); color: var(--navy); text-align: left; font-size: var(--letra-16); cursor: pointer; overflow-wrap: anywhere; }
+.jc-chave { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--fio); }
+.jc-chave i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--branco); transition: transform 150ms ease-out; }
+.jc-opcao-atras[aria-checked="true"] .jc-chave { background: var(--navy); }
+.jc-opcao-atras[aria-checked="true"] .jc-chave i { transform: translateX(18px); }
+/* o botão de som, com o rótulo à vista */
+#modal-jogo-trilha .jt-som { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 18px; border-radius: 999px; background: var(--jogo-papel);
+  color: var(--jogo-apoio) !important; box-shadow: 0 3px 0 var(--jogo-fio); font: var(--jogo-peso-forte) var(--jogo-l-apoio)/1.1 var(--jogo-fonte-titulo) !important; }
+#modal-jogo-trilha .jt-som.ligado { background: var(--jogo-menta); color: var(--jogo-sobre) !important; box-shadow: 0 3px 0 var(--jogo-menta-sombra); }
+#modal-jogo-trilha .jt-som .jt-ic { font-size: var(--jogo-l-texto); }
+/* a mesa do circuito: o tabuleiro e a legenda embaixo */
+#modal-jogo-trilha .jt-com-circuito .jt-mesa { flex-direction: column; gap: 6px; }
+#modal-jogo-trilha .jt-com-circuito .jt-tabuleiro { flex: 1 1 0; min-height: 0; height: auto; }
+#modal-jogo-trilha .jt-legenda { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 18px; padding: 6px 14px; border-radius: 999px;
+  background: var(--jogo-papel); color: var(--jogo-tinta); font: var(--jogo-peso-forte) var(--jogo-l-apoio)/1.2 var(--jogo-fonte-texto); }
+#modal-jogo-trilha .jt-leg { display: inline-flex; align-items: center; gap: 6px; }
+#modal-jogo-trilha .jt-mini-casa { flex: none; width: 26px; height: 27px; }
+/* as casas por tipo (o CSS vence o atributo do SVG) */
+#modal-jogo-trilha .jt-t-c-assunto { stroke: var(--jogo-a-borda); }
+#modal-jogo-trilha .jt-t-a0 { fill: var(--jogo-a0); }
+#modal-jogo-trilha .jt-t-a1 { fill: var(--jogo-a1); }
+#modal-jogo-trilha .jt-t-a2 { fill: var(--jogo-a2); }
+#modal-jogo-trilha .jt-t-a3 { fill: var(--jogo-a3); }
+#modal-jogo-trilha .jt-t-s0 { fill: var(--jogo-a0-forma); }
+#modal-jogo-trilha .jt-t-s1 { fill: var(--jogo-a1-forma); }
+#modal-jogo-trilha .jt-t-s2 { fill: var(--jogo-a2-forma); }
+#modal-jogo-trilha .jt-t-s3 { fill: var(--jogo-a3-forma); }
+#modal-jogo-trilha .jt-t-c-desafio { fill: var(--jogo-desafio); stroke: var(--jogo-desafio-borda); }
+#modal-jogo-trilha .jt-t-cor-desafio { color: var(--jogo-desafio-forma); }
+#modal-jogo-trilha .jt-t-c-atalho { fill: var(--jogo-atalho); stroke: var(--jogo-atalho-borda); }
+#modal-jogo-trilha .jt-t-cor-atalho { color: var(--jogo-atalho-forma); }
+#modal-jogo-trilha .jt-t-c-sorte { fill: var(--jogo-sorte); stroke: var(--jogo-sorte-borda); stroke-width: 5; }
+#modal-jogo-trilha .jt-t-cor-sorte { color: var(--jogo-sorte-forma); }
+#modal-jogo-trilha .jt-t-c-descanso { fill: var(--jogo-descanso); stroke: var(--jogo-descanso-borda); stroke-dasharray: var(--jogo-descanso-traco); }
+#modal-jogo-trilha .jt-t-cor-descanso { color: var(--jogo-descanso-forma); }
+#modal-jogo-trilha .jt-t-c-largada { fill: var(--jogo-largada); stroke: var(--jogo-largada-borda); stroke-width: 5; }
+#modal-jogo-trilha .jt-t-cor-largada { color: var(--jogo-largada-forma); }
+#modal-jogo-trilha .jt-t-texto-largada { fill: var(--jogo-largada-forma); }
+/* a casa que acende e o número dos passos */
+#modal-jogo-trilha .jt-t-acesa { fill: var(--jogo-acesa); opacity: 0; transition: opacity 200ms ease-out; }
+#modal-jogo-trilha .jt-casa.jt-acesa .jt-t-acesa { opacity: .45; }
+#modal-jogo-trilha .jt-t-num-fundo { fill: var(--jogo-num-fundo); }
+#modal-jogo-trilha .jt-t-num-passo { fill: var(--jogo-num-texto); }
+/* a ponte: o tabuleiro de madeira em arco, o corrimão, a água e as setas */
+#modal-jogo-trilha .jt-t-agua { fill: var(--jogo-agua); }
+#modal-jogo-trilha .jt-t-ponte-deck { stroke: var(--jogo-ponte); }
+#modal-jogo-trilha .jt-t-ponte-tabua { stroke: var(--jogo-ponte-tabua); }
+#modal-jogo-trilha .jt-t-ponte-corrimao { stroke: var(--jogo-ponte-corrimao); }
+#modal-jogo-trilha .jt-t-ponte-poste { fill: var(--jogo-ponte-corrimao); }
+#modal-jogo-trilha .jt-t-ponte-seta { stroke: var(--jogo-ponte-seta); }
+/* a meta e o dado */
+#modal-jogo-trilha .jt-t-meta { fill: var(--jogo-papel); stroke: var(--jogo-fio); stroke-width: 2; }
+#modal-jogo-trilha .jt-t-cor-meta { color: var(--jogo-meta-icone); }
+#modal-jogo-trilha .jt-t-meta-tit { fill: var(--jogo-tinta); }
+#modal-jogo-trilha .jt-t-meta-sub { fill: var(--jogo-apoio); }
+#modal-jogo-trilha .jt-t-toque { fill: var(--jogo-uva); }
+#modal-jogo-trilha .jt-dado-alvo { cursor: pointer; outline: none; }
+#modal-jogo-trilha .jt-t-dado-anel { fill: var(--jogo-papel); fill-opacity: .55; stroke: var(--jogo-dado-anel); stroke-width: 5; }
+#modal-jogo-trilha .jt-dado-alvo:focus-visible .jt-t-dado-anel { stroke-width: 9; }
+#modal-jogo-trilha .jt-t-dado-frente { fill: var(--jogo-dado-frente); }
+#modal-jogo-trilha .jt-t-dado-topo { fill: var(--jogo-dado-topo); }
+#modal-jogo-trilha .jt-t-dado-lado { fill: var(--jogo-dado-lado); }
+#modal-jogo-trilha .jt-t-dado-corpo { fill: var(--jogo-dado-lado); stroke: var(--jogo-dado-contorno); }
+#modal-jogo-trilha .jt-t-dado-pinta { fill: var(--jogo-dado-pinta); }
+#modal-jogo-trilha .jt-t-dado-sombra { fill: var(--jogo-dado-sombra); }
+#modal-jogo-trilha .jt-dado-giro { transform-box: fill-box; transform-origin: center; }
+#modal-jogo-trilha .jt-dado-giro.jt-girando { animation: jt-gira 700ms ease-out; }
+@keyframes jt-gira {
+  0% { transform: rotate(0) translate(0, 0); }
+  25% { transform: rotate(-160deg) translate(-8px, -14px); }
+  50% { transform: rotate(-330deg) translate(6px, -6px); }
+  75% { transform: rotate(-400deg) translate(-3px, 2px); }
+  100% { transform: rotate(-360deg) translate(0, 0); }
+}
+/* o peão no circuito anda pela animação (Web Animations), sem a transição do J2 */
+#modal-jogo-trilha .jt-circuito .jt-peao { transition: none; }
+/* o painel do circuito */
+#modal-jogo-trilha .jt-tirou { display: flex; flex-direction: column; gap: 12px; border: 4px solid var(--jogo-sol); }
+#modal-jogo-trilha .jt-tirou-topo { display: flex; align-items: center; gap: 12px; }
+#modal-jogo-trilha .jt-dado-mini { flex: none; width: 76px; height: 76px; }
+#modal-jogo-trilha .jt-tirou-num { font: var(--jogo-peso-forte) var(--jogo-l-vez)/1.1 var(--jogo-fonte-titulo); }
+#modal-jogo-trilha .jt-tirou-casa { font-size: var(--jogo-l-texto); color: var(--jogo-apoio); overflow-wrap: anywhere; }
+#modal-jogo-trilha .jt-rolar { flex: none; }
+#modal-jogo-trilha .jt-regra { display: flex; flex-direction: column; gap: 6px; }
+#modal-jogo-trilha .jt-regra-linha { display: flex; align-items: center; gap: 10px; font-size: var(--jogo-l-texto); overflow-wrap: anywhere; }
+#modal-jogo-trilha .jt-regra-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--jogo-uva-clara); color: var(--jogo-uva-texto); }
+#modal-jogo-trilha .jt-regra-ic.ok { background: var(--jogo-menta-fundo); color: var(--jogo-verde); }
+#modal-jogo-trilha .jt-voltas { display: flex; gap: 6px; }
+#modal-jogo-trilha .jt-voltas .jt-trilho { flex: 1 1 0; }
+#modal-jogo-trilha .jt-tag-desafio { background: var(--jogo-desafio-forma); color: var(--jogo-sobre); display: inline-flex; align-items: center; gap: 6px; }
+#modal-jogo-trilha .jt-tag-atalho { background: var(--jogo-atalho); color: var(--jogo-atalho-forma); display: inline-flex; align-items: center; gap: 6px; }
+@media (orientation: portrait) {
+  #modal-jogo-trilha .jt-com-circuito .jt-lado .jt-fala { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #modal-jogo-trilha .jt-dado-giro.jt-girando { animation: none; }
+  #modal-jogo-trilha .jt-t-acesa { transition: none; }
+}
+#modal-jogo-trilha .jt-menos-movimento .jt-dado-giro.jt-girando { animation: none; }

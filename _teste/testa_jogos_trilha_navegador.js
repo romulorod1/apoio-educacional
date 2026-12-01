@@ -342,6 +342,8 @@ async function comecar(pag, opcoes) {
   await clicar(pag, '#aula-jogar-botao');
   const ok = await esperar('a janela de começar abriu', () => aberto(pag, 'modal-jogo-comecar'), Boolean, 8000);
   if (!ok.ok) throw new Error('a janela de começar não abriu');
+  // J4: esta prova é a da trilha linear, que segue como a regra "Só o prêmio da carta"
+  await clicar(pag, '#corpo-modal-jogo-comecar [data-regra="premio"]');
   if (opcoes.casas) await clicar(pag, '#corpo-modal-jogo-comecar [data-casas="' + opcoes.casas + '"]');
   if (opcoes.opcao) await clicar(pag, '#corpo-modal-jogo-comecar [data-opcao="' + opcoes.opcao + '"]');
 }

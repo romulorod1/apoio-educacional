@@ -208,6 +208,8 @@ async function abrirComecar(pag) {
   return (await esperar('a janela de começar abriu', () => aberto(pag, 'modal-jogo-comecar'), Boolean, 8000)).ok;
 }
 async function iniciar(pag) {
+  // J4: esta prova usa a trilha linear, que segue como a regra "Só o prêmio da carta"
+  await clicar(pag, '#corpo-modal-jogo-comecar [data-regra="premio"]');
   await clicar(pag, '#corpo-modal-jogo-comecar [data-casas="15"]');
   await clicar(pag, '#jogo-comecar');
   return (await esperar('a Trilha abriu', () => pag.evaluate(() => {

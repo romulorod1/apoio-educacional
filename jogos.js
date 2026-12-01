@@ -26,6 +26,10 @@
  *   - J3: o boneco do aluno (normalizarBoneco, mudarAvatar, sortearBoneco,
  *     desenharBoneco) e o visual por idade (visualPadraoDoAno, visualDoAluno),
  *     guardados em 'jogo:avatar:<alunoId>'.
+ *   - J4: a Trilha em circuito com dado (novaPartida com { circuito: true }):
+ *     28 casas de seis tipos fixos por tamanho, 1 a 3 voltas, o dado com
+ *     semente, a surpresa da sorte e da largada, a ponte do atalho e a
+ *     professora sempre atrás. A partida linear (J2 e J3) segue igual.
  *
  * Onde se guarda (app.js, padrão do planejamento): db.ajustes, nas chaves
  * 'jogo:baralho:<id>' (o JSON inteiro), 'jogo:aprovacao:<id>' (o que ela
@@ -634,6 +638,8 @@
   /* "Última volta": alguém entrou nas 5 últimas casas. */
   function naUltimaVolta(e) {
     if (!e || !e.jogadores) return false;
+    // J4: no circuito, alguém já está na última volta (com 1 volta só, nas 5 últimas casas)
+    if (e.modo === 'circuito') return e.jogadores.some(function (j) { var p = e.posicoes[j.id]; return p > 0 && p >= (e.voltas > 1 ? e.meta - CASAS_DO_CIRCUITO : e.meta - 5); });
     return e.jogadores.some(function (j) { return e.posicoes[j.id] > 0 && e.posicoes[j.id] >= e.casas - 5; });
   }
 
@@ -645,6 +651,7 @@
     opcoes = opcoes || {};
     var jogadores = (opcoes.jogadores || []).map(function (j) { return { id: String(j.id), nome: String(j.nome || '') }; });
     if (!jogadores.length) throw erroDeJogada('SEM_JOGADOR', 'a partida precisa de ao menos um jogador');
+    if (opcoes.circuito === true) return novoCircuito(opcoes, jogadores);
     var pos = {};
     jogadores.forEach(function (j) { pos[j.id] = 0; });
     var casas = [15, 30, 45].indexOf(opcoes.casas) >= 0 ? opcoes.casas : 30;
@@ -682,6 +689,7 @@
   function jogar(estado, acao) {
     if (!estado || !acao) throw erroDeJogada('SEM_ACAO', 'falta o estado ou a ação');
     if (estado.fim) throw erroDeJogada('ACABOU', 'a partida já acabou');
+    if (estado.modo === 'circuito') return jogarNoCircuito(estado, acao);
     var e = copiar(estado);
     var jog = e.jogadores[e.vez];
     // a surpresa é da jogada que acabou de acontecer: a próxima ação a apaga
@@ -738,6 +746,317 @@
       if (melhor === null || p > e.posicoes[melhor]) { melhor = j.id; empate = false; } else if (p === e.posicoes[melhor]) empate = true;
     });
     return empate ? null : melhor;
+  }
+
+  // ------------------------------------------------------------------ J4: o dado e o circuito
+  /* A Trilha em circuito (BRIEF_J4): um caminho fechado de 28 casas com a
+   * largada (a casa 0), percorrido 1, 2 ou 3 vezes (Curta, Média, Longa). A
+   * posição de cada jogador é o quanto ele já andou desde a largada (0 até a
+   * meta, voltas x 28): a casa é a posição módulo 28, e a volta, a divisão.
+   *
+   * A vez: o jogador rola o dado (1 a 6, sorteado com a semente da partida). A
+   * casa de destino (posição + dado) diz o que acontece:
+   *   assunto   a carta é desse assunto (se não houver, qualquer uma);
+   *   desafio   a carta é de aprofundamento (ou regular); acertou, anda o
+   *             dobro de (dado + 1);
+   *   atalho    qualquer carta; acertou, o peão vai até o atalho e cruza a
+   *             ponte (a ponte vale no lugar do bônus); com a dica, anda o dado
+   *             e não cruza;
+   *   sorte     sem carta: anda o dado e ganha uma surpresa boa;
+   *   descanso  sem carta: anda o dado e a vez passa ("um respiro");
+   *   largada   sem carta: anda o dado (e passar pela largada dá a surpresa);
+   *   chegada   o dado passa da meta: qualquer carta; acertou, completa as voltas.
+   * Acertou anda o dado + 1 (a dica tira 1); em parte anda o dado; errou fica
+   * onde está, sem voltar, e a carta volta 3 rodadas depois. Passar pela
+   * largada (sem ser a chegada) dá uma surpresa. A surpresa é só coisa boa:
+   * avançar 1 ou 2, mais uma rolada, escudo (a próxima casa de desafio traz
+   * carta regular, e ainda vale o dobro).
+   *
+   * A professora sempre atrás (pedido do dono, 01/12/2026), com a opção
+   * `professoraAtras` ligada e a professora na partida: o dado dela é sorteado
+   * só entre os valores que, no MELHOR caso (acertar, desafio, ponte), a deixam
+   * pelo menos 2 casas atrás do aluno mais atrasado; sem valor que sirva, ela
+   * "tira um cochilo" e a vez passa. A surpresa dela nunca anda. O dado que a
+   * tela mostra é o que ela anda. E o aluno com a professora a 3 casas ou menos
+   * atrás dele ganha 1 casa a mais no acerto, e a surpresa dele tende às
+   * melhores. Desligada, a professora joga como todos. */
+  var CASAS_DO_CIRCUITO = 28;
+  var VOLTAS_DO_TAMANHO = { curta: 1, media: 2, longa: 3 };
+  var TAMANHO_PADRAO = 'media';
+  var TIPOS_DE_CASA = ['largada', 'assunto', 'desafio', 'atalho', 'sorte', 'descanso'];
+  var MINIMO_DO_TIPO = { largada: 1, assunto: 12, desafio: 2, atalho: 2, sorte: 2, descanso: 1 };
+  /* As pontes saem do atalho e chegam numa casa de assunto mais à frente, na
+   * mesma volta (nunca cruzam a largada). */
+  var PONTES = { 4: 11, 18: 25 };
+  /* As casas especiais de cada tamanho; o resto é casa de assunto. */
+  var ESPECIAIS_DA_MEDIA = { 3: 'sorte', 4: 'atalho', 6: 'desafio', 9: 'descanso', 12: 'sorte', 15: 'desafio', 17: 'sorte', 18: 'atalho',
+    21: 'desafio', 23: 'descanso', 26: 'sorte' };
+  function especiaisDoTamanho(tamanho) {
+    var esp = Object.assign({}, ESPECIAIS_DA_MEDIA);
+    if (tamanho === 'curta') delete esp[23];      // partida curta: um descanso só
+    else if (tamanho === 'longa') delete esp[17]; // partida longa: uma sorte a menos
+    return esp;
+  }
+  /* As 28 casas de um tamanho: { tipo, ponte (a casa de chegada do atalho),
+   * vaga (a ordem entre as casas de assunto, para dar a cor do assunto) }. */
+  function casasDoCircuito(tamanho) {
+    var esp = especiaisDoTamanho(VOLTAS_DO_TAMANHO[tamanho] ? tamanho : TAMANHO_PADRAO);
+    var casas = [], vaga = 0;
+    for (var i = 0; i < CASAS_DO_CIRCUITO; i++) {
+      var tipo = i === 0 ? 'largada' : (esp[i] || 'assunto');
+      var c = { tipo: tipo };
+      if (tipo === 'atalho') c.ponte = PONTES[i];
+      if (tipo === 'assunto') c.vaga = vaga++;
+      casas.push(c);
+    }
+    return casas;
+  }
+  var FACES_DO_DADO = [1, 2, 3, 4, 5, 6];
+  var SURPRESAS_DO_CIRCUITO = ['avanca1', 'avanca2', 'mais_uma', 'escudo'];
+  var ANDA_DA_SURPRESA = { avanca1: 1, avanca2: 2, mais_uma: 0, escudo: 0 };
+  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 3, mais_uma: 2, escudo: 1 };
+  var FOLGA_DA_PROFESSORA = 2, PERTO_DA_PROFESSORA = 3;
+  var MAX_ASSUNTOS_NO_CIRCUITO = 4;
+
+  function novoCircuito(opcoes, jogadores) {
+    var tam = VOLTAS_DO_TAMANHO[opcoes.tamanho] ? opcoes.tamanho : TAMANHO_PADRAO;
+    var voltas = VOLTAS_DO_TAMANHO[tam];
+    var assuntos = (Array.isArray(opcoes.assuntos) ? opcoes.assuntos : []).map(String);
+    var nCores = Math.min(assuntos.length, MAX_ASSUNTOS_NO_CIRCUITO);
+    var circuito = casasDoCircuito(tam).map(function (c) {
+      if (c.tipo === 'assunto') c.assunto = nCores ? c.vaga % nCores : null;
+      return c;
+    });
+    var cartas = {};
+    Object.keys(opcoes.cartas || {}).forEach(function (id) {
+      var c = opcoes.cartas[id] || {};
+      cartas[id] = { a: assuntos.indexOf(String(c.assunto)), n: NIVEIS.indexOf(c.nivel) >= 0 ? c.nivel : 'regular' };
+    });
+    var pos = {};
+    jogadores.forEach(function (j) { pos[j.id] = 0; });
+    var prof = opcoes.professora && jogadores.some(function (j) { return j.id === String(opcoes.professora); }) ? String(opcoes.professora) : null;
+    return {
+      versao: 2, modo: 'circuito', jogadores: jogadores, posicoes: pos, vez: 0, rodada: 1,
+      casas: CASAS_DO_CIRCUITO, tamanho: tam, voltas: voltas, meta: voltas * CASAS_DO_CIRCUITO, circuito: circuito, assuntos: assuntos,
+      cartas: cartas, monte: (opcoes.monte || []).slice(), premios: Object.assign({}, opcoes.premios || {}),
+      voltam: [], aberta: null, dado: null, lance: null, registros: [], fim: null, inicio: opcoes.inicio || null,
+      semente: String(opcoes.semente === undefined ? '0' : opcoes.semente), sorteios: 0, escudos: {},
+      professora: prof, professoraAtras: !!prof && opcoes.professoraAtras === true,
+      estrelas: [], surpresa: null, ultimaVolta: null
+    };
+  }
+  /* O sorteio da partida: cada sorteio tem o seu gerador (a semente e a conta
+   * dos sorteios), então a partida guardada e retomada sorteia igual. */
+  function sorteio(e) {
+    e.sorteios = (e.sorteios || 0) + 1;
+    return gerador(e.semente + '|' + e.sorteios);
+  }
+  function tipoNaPosicao(e, abs) {
+    if (abs >= e.meta) return 'chegada';
+    return e.circuito[abs % CASAS_DO_CIRCUITO].tipo;
+  }
+  function casaDaPosicao(e, abs) { return abs >= e.meta ? 0 : abs % CASAS_DO_CIRCUITO; }
+  /* A volta em que o jogador está (1 até as voltas) e a casa do circuito. */
+  function voltaDaPosicao(e, abs) { return Math.min(e.voltas, Math.floor(abs / CASAS_DO_CIRCUITO) + 1); }
+  function ehProfessoraSegura(e, id) {
+    return !!(e.professoraAtras && e.professora && id === e.professora && e.jogadores.length > 1);
+  }
+  /* O aluno mais atrasado (todos menos a professora). */
+  function alunoMaisAtrasado(e) {
+    var menor = null;
+    e.jogadores.forEach(function (j) { if (j.id !== e.professora && (menor === null || e.posicoes[j.id] < menor)) menor = e.posicoes[j.id]; });
+    return menor === null ? e.meta : menor;
+  }
+  function limiteDaProfessora(e) { return alunoMaisAtrasado(e) - FOLGA_DA_PROFESSORA; }
+  /* A ajuda ao aluno: a professora (com a opção) está atrás dele, a 3 casas ou
+   * menos. Na largada, todos juntos, ninguém está atrás. */
+  function temAjuda(e, id) {
+    if (!e.professoraAtras || !e.professora || id === e.professora || e.posicoes[e.professora] === undefined) return false;
+    var distancia = e.posicoes[id] - e.posicoes[e.professora];
+    return distancia > 0 && distancia <= PERTO_DA_PROFESSORA;
+  }
+  /* Quanto o jogador andaria no melhor caso com o dado d (acertar sem dica). */
+  function andarNoMelhorCaso(e, pos, d) {
+    var destino = Math.min(e.meta, pos + d), tipo = tipoNaPosicao(e, destino);
+    if (tipo === 'chegada') return e.meta - pos;
+    if (tipo === 'desafio') return Math.min(e.meta - pos, 2 * (d + 1));
+    if (tipo === 'atalho') { var c = e.circuito[destino % CASAS_DO_CIRCUITO]; return d + (c.ponte - destino % CASAS_DO_CIRCUITO); }
+    if (tipo === 'assunto') return Math.min(e.meta - pos, d + 1);
+    return d;   // sorte (a surpresa dela não anda), descanso, largada
+  }
+  /* As faces que o dado deste jogador pode mostrar agora. */
+  function facesPossiveis(e, id) {
+    if (!ehProfessoraSegura(e, id)) return FACES_DO_DADO.slice();
+    var pos = e.posicoes[id], limite = limiteDaProfessora(e);
+    return FACES_DO_DADO.filter(function (d) { return pos + andarNoMelhorCaso(e, pos, d) <= limite; });
+  }
+  /* A surpresa: sorteada entre as boas; a da professora nunca anda; com a
+   * ajuda, as que andam mais pesam mais. */
+  function sortearSurpresa(e, id) {
+    var opcoes = SURPRESAS_DO_CIRCUITO.filter(function (s) {
+      if (ehProfessoraSegura(e, id) && ANDA_DA_SURPRESA[s] !== 0) return false;
+      return !(s === 'escudo' && e.escudos[id]);
+    });
+    if (!opcoes.length) return null;
+    var ajuda = temAjuda(e, id);
+    var pesos = opcoes.map(function (s) { return ajuda ? PESO_DA_AJUDA[s] : 1; });
+    var total = pesos.reduce(function (a, b) { return a + b; }, 0), x = sorteio(e)() * total;
+    for (var i = 0; i < opcoes.length; i++) { x -= pesos[i]; if (x < 0) return opcoes[i]; }
+    return opcoes[opcoes.length - 1];
+  }
+  /* Anda do lugar de agora até `ate`, casa a casa, guardando o caminho; passar
+   * pela largada (sem ser a chegada) conta para a surpresa. */
+  function andarAte(e, id, ate, caminho, voa) {
+    var de = e.posicoes[id], largadas = 0;
+    ate = Math.min(e.meta, ate);
+    if (voa) caminho.push({ casa: ate, voa: true });
+    else for (var p = de + 1; p <= ate; p++) {
+      caminho.push({ casa: p });
+      if (p % CASAS_DO_CIRCUITO === 0 && p < e.meta) largadas++;
+    }
+    if (ate > de) e.posicoes[id] = ate;
+    return largadas;
+  }
+  /* As surpresas que o jogador ganhou (na sorte e em cada passagem pela
+   * largada), aplicadas em ordem. Devolve a lista e se ele rola de novo. */
+  function aplicarSurpresas(e, id, quantas, caminho) {
+    var feitas = [], maisUma = false, guarda = 0;
+    while (quantas > 0 && guarda++ < 4 && e.posicoes[id] < e.meta) {
+      quantas--;
+      var s = sortearSurpresa(e, id);
+      if (!s) continue;
+      feitas.push(s);
+      var n = ANDA_DA_SURPRESA[s];
+      if (n) quantas += andarAte(e, id, Math.min(e.meta, e.posicoes[id] + n), caminho, false);
+      if (s === 'mais_uma') maisUma = true;
+      if (s === 'escudo') e.escudos[id] = true;
+    }
+    return { feitas: feitas, maisUma: maisUma };
+  }
+  /* A carta da casa: primeiro as que voltam (já na hora), depois o monte; a
+   * que casa com a casa (o assunto, o nível do desafio) vem antes. */
+  function escolherCarta(e, tipo, casa, id) {
+    var devidas = e.voltam.filter(function (v) { return v.naRodada <= e.rodada; }).map(function (v) { return v.cartaId; });
+    var lista = devidas.concat(e.monte);
+    if (!lista.length && e.voltam.length) lista = [e.voltam[0].cartaId];
+    if (!lista.length) return null;
+    var info = function (x) { return e.cartas[x] || { a: -1, n: 'regular' }; };
+    var achar = function (f) { return lista.filter(f)[0]; };
+    var escolhida, escudo = false;
+    if (tipo === 'desafio') {
+      escudo = !!e.escudos[id];
+      escolhida = achar(function (x) { return info(x).n === (escudo ? 'regular' : 'aprofundamento'); }) || achar(function (x) { return info(x).n === 'regular'; });
+    } else if (tipo === 'assunto' && casa && casa.assunto !== null && casa.assunto !== undefined) {
+      escolhida = achar(function (x) { return info(x).a === casa.assunto; });
+    }
+    if (escolhida === undefined) escolhida = lista[0];
+    var iv = -1;
+    e.voltam.forEach(function (v, i) { if (iv < 0 && v.cartaId === escolhida) iv = i; });
+    var voltou = iv >= 0;
+    if (voltou) e.voltam.splice(iv, 1); else e.monte.splice(e.monte.indexOf(escolhida), 1);
+    if (escudo) delete e.escudos[id];
+    return { cartaId: escolhida, voltou: voltou, escudo: escudo };
+  }
+  function fimOuProxima(e, jogId, maisUma) {
+    if (!e.ultimaVolta && naUltimaVolta(e)) e.ultimaVolta = { jogadorId: jogId, rodada: e.rodada };
+    if (e.posicoes[jogId] >= e.meta) { e.fim = { motivo: 'chegada', vencedor: jogId }; return e; }
+    if (!maisUma) passarAVez(e);
+    if (!proximaCarta(e)) e.fim = { motivo: 'monte', vencedor: lider(e) };
+    return e;
+  }
+  /* Uma jogada no circuito. Ações: { tipo: 'rolar' } (o jogador da vez rola o
+   * dado), { tipo: 'virar' } (abre a carta da casa de destino), { tipo:
+   * 'responder', resultado, dica, resposta, em }, { tipo: 'andar' } (casa sem
+   * carta: sorte, descanso, largada), { tipo: 'tempo' } e { tipo: 'encerrar' }.
+   * `e.lance` conta o que a última ação fez, para a tela animar: { jogadorId,
+   * de, caminho: [{ casa, voa }], surpresas, cochilo }. */
+  function jogarNoCircuito(estado, acao) {
+    var e = copiar(estado);
+    var jog = e.jogadores[e.vez];
+    e.surpresa = null;
+    e.lance = null;
+    if (acao.tipo === 'tempo' || acao.tipo === 'encerrar') {
+      e.aberta = null; e.dado = null;
+      e.fim = { motivo: acao.tipo === 'tempo' ? 'tempo' : 'encerrada', vencedor: lider(e) };
+      return e;
+    }
+    var pos = e.posicoes[jog.id];
+    if (acao.tipo === 'rolar') {
+      if (e.aberta || e.dado) throw erroDeJogada('JA_ROLOU', 'o dado já foi rolado nesta vez');
+      if (!proximaCarta(e)) { e.fim = { motivo: 'monte', vencedor: lider(e) }; return e; }
+      var faces = facesPossiveis(e, jog.id);
+      var r = sorteio(e);
+      if (!faces.length) {
+        // a professora tirou um cochilo: sem valor que a deixe atrás, a vez passa
+        e.lance = { jogadorId: jog.id, de: pos, caminho: [], surpresas: [], cochilo: true };
+        passarAVez(e);
+        return e;
+      }
+      var valor = faces[Math.floor(r() * faces.length)];
+      var destino = Math.min(e.meta, pos + valor);
+      e.dado = { valor: valor, jogadorId: jog.id, de: pos, destino: destino, tipo: tipoNaPosicao(e, destino), casa: casaDaPosicao(e, destino) };
+      return e;
+    }
+    var d = e.dado;
+    if (acao.tipo === 'virar') {
+      if (e.aberta) throw erroDeJogada('CARTA_ABERTA', 'já há uma carta aberta');
+      if (!d) throw erroDeJogada('SEM_DADO', 'role o dado antes');
+      if (['assunto', 'desafio', 'atalho', 'chegada'].indexOf(d.tipo) < 0) throw erroDeJogada('SEM_CARTA_NA_CASA', 'esta casa não tem carta');
+      var escolha = escolherCarta(e, d.tipo, e.circuito[d.casa], jog.id);
+      if (!escolha) { e.dado = null; e.fim = { motivo: 'monte', vencedor: lider(e) }; return e; }
+      e.aberta = { cartaId: escolha.cartaId, jogadorId: jog.id, voltou: escolha.voltou, tipo: d.tipo, dado: d.valor, escudo: escolha.escudo };
+      return e;
+    }
+    if (acao.tipo === 'andar') {
+      if (!d) throw erroDeJogada('SEM_DADO', 'role o dado antes');
+      if (['sorte', 'descanso', 'largada'].indexOf(d.tipo) < 0) throw erroDeJogada('CASA_COM_CARTA', 'esta casa tem carta');
+      var caminho = [];
+      var largadas = andarAte(e, jog.id, d.destino, caminho, false);
+      var s = aplicarSurpresas(e, jog.id, largadas + (d.tipo === 'sorte' ? 1 : 0), caminho);
+      e.lance = { jogadorId: jog.id, de: pos, caminho: caminho, surpresas: s.feitas, casa: d.tipo, dado: d.valor };
+      if (s.feitas.length) e.surpresa = { tipo: s.feitas[s.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
+      e.dado = null;
+      return fimOuProxima(e, jog.id, s.maisUma);
+    }
+    if (acao.tipo === 'responder') {
+      if (!e.aberta) throw erroDeJogada('SEM_CARTA', 'nenhuma carta aberta');
+      if (RESULTADOS.indexOf(acao.resultado) < 0) throw erroDeJogada('RESULTADO', 'resultado inválido');
+      var a = e.aberta, dado = a.dado, res = acao.resultado, dica = !!acao.dica;
+      var ajuda = res === 'certo' && temAjuda(e, jog.id);
+      var cam = [], larg = 0, ponte = false;
+      if (res === 'certo') {
+        if (a.tipo === 'atalho' && !dica) {
+          larg += andarAte(e, jog.id, d.destino, cam, false);
+          var h = d.destino % CASAS_DO_CIRCUITO, outra = d.destino + (e.circuito[h].ponte - h);
+          // a professora (com a opção) nunca cruza a ponte para perto do aluno
+          if (!(ehProfessoraSegura(e, jog.id) && outra > limiteDaProfessora(e))) { andarAte(e, jog.id, outra, cam, true); ponte = true; }
+        } else {
+          var anda = a.tipo === 'desafio' ? 2 * (dado + 1) - (dica ? 1 : 0) : a.tipo === 'atalho' ? dado : dado + 1 - (dica ? 1 : 0);
+          var alvo = pos + anda;
+          if (ehProfessoraSegura(e, jog.id)) alvo = Math.max(pos, Math.min(alvo, limiteDaProfessora(e)));
+          larg += andarAte(e, jog.id, alvo, cam, false);
+        }
+        if (ajuda) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
+      } else if (res === 'em_parte') {
+        larg += andarAte(e, jog.id, pos + dado, cam, false);
+      }
+      var sp = aplicarSurpresas(e, jog.id, larg, cam);
+      var reg = { cartaId: a.cartaId, jogadorId: jog.id, resultado: res, dica: dica, andou: e.posicoes[jog.id] - pos, rodada: e.rodada,
+        dado: dado, casa: a.tipo };
+      if (ponte) reg.ponte = true;
+      if (ajuda) reg.ajuda = true;
+      if (sp.feitas.length) reg.surpresas = sp.feitas;
+      if (acao.resposta !== undefined) reg.resposta = acao.resposta;
+      if (acao.em) reg.em = acao.em;
+      e.registros.push(reg);
+      if (res === 'errado') e.voltam.push({ cartaId: a.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
+      e.lance = { jogadorId: jog.id, de: pos, caminho: cam, surpresas: sp.feitas, casa: a.tipo, dado: dado, ponte: ponte };
+      if (sp.feitas.length) e.surpresa = { tipo: sp.feitas[sp.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
+      e.aberta = null;
+      e.dado = null;
+      return fimOuProxima(e, jog.id, sp.maisUma);
+    }
+    throw erroDeJogada('ACAO', 'ação desconhecida: ' + acao.tipo);
   }
 
   // ------------------------------------------------------------------ o resumo da partida
@@ -1034,6 +1353,12 @@
     novaPartida: novaPartida, jogar: jogar, resumoDaPartida: resumoDaPartida,
     casasDeEstrela: casasDeEstrela, surpresaDaEstrela: surpresaDaEstrela, naUltimaVolta: naUltimaVolta,
     alunoDoBaralho: alunoDoBaralho, chavesDoAluno: chavesDoAluno,
+    // J4: o dado e o circuito
+    CASAS_DO_CIRCUITO: CASAS_DO_CIRCUITO, VOLTAS_DO_TAMANHO: VOLTAS_DO_TAMANHO, TAMANHO_PADRAO: TAMANHO_PADRAO, TIPOS_DE_CASA: TIPOS_DE_CASA,
+    MINIMO_DO_TIPO: MINIMO_DO_TIPO, SURPRESAS_DO_CIRCUITO: SURPRESAS_DO_CIRCUITO, ANDA_DA_SURPRESA: ANDA_DA_SURPRESA,
+    FOLGA_DA_PROFESSORA: FOLGA_DA_PROFESSORA, PERTO_DA_PROFESSORA: PERTO_DA_PROFESSORA,
+    casasDoCircuito: casasDoCircuito, tipoNaPosicao: tipoNaPosicao, casaDaPosicao: casaDaPosicao, voltaDaPosicao: voltaDaPosicao,
+    facesPossiveis: facesPossiveis, temAjuda: temAjuda, alunoMaisAtrasado: alunoMaisAtrasado,
     // J3: o boneco e o visual
     VISUAIS: VISUAIS, VISUAL_SEM_ANO: VISUAL_SEM_ANO, PELES: PELES, CORTES: CORTES, CORES_DO_CABELO: CORES_DO_CABELO, CORES_DA_ROUPA: CORES_DA_ROUPA,
     OCULOS: OCULOS, ACESSORIOS: ACESSORIOS,
