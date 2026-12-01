@@ -164,7 +164,15 @@ const foraNoPe = pag => pag.evaluate(() => {
   }
   return { olhados, achados };
 });
+/* O aviso de uma ação de antes pode estar no meio da transição de fechar (uns
+ * 200 ms descendo pelo pé da tela): a medida é do aviso parado, aberto ou
+ * fechado. Sem isso, o CI pegou o aviso de passagem (J4, fatia 3). */
+const avisoParado = pag => pag.waitForFunction(() => {
+  const a = document.getElementById('aviso');
+  return !a || !a.getAnimations || a.getAnimations({ subtree: true }).every(x => x.playState !== 'running');
+}, { timeout: 4000 }).catch(() => null);
 async function nadaDeForaNoPe(pag, rotulo) {
+  await avisoParado(pag);
   const v = await foraNoPe(pag);
   conf(rotulo + ': nada de fora do jogo aparece no pé da tela (' + v.olhados + ' elementos fixos de fora olhados; achados: ' + v.achados.join(', ') + ')', v.olhados > 0 && v.achados.length === 0, true);
 }
@@ -208,6 +216,8 @@ async function abrirComecar(pag) {
   return (await esperar('a janela de começar abriu', () => aberto(pag, 'modal-jogo-comecar'), Boolean, 8000)).ok;
 }
 async function iniciar(pag) {
+  // J4: esta prova usa a trilha linear, que segue como a regra "Só o prêmio da carta"
+  await clicar(pag, '#corpo-modal-jogo-comecar [data-regra="premio"]');
   await clicar(pag, '#corpo-modal-jogo-comecar [data-casas="15"]');
   await clicar(pag, '#jogo-comecar');
   return (await esperar('a Trilha abriu', () => pag.evaluate(() => {

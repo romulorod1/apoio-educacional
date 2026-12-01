@@ -425,6 +425,13 @@ roda "jogos --envenenado-partida-dobra"          node _teste/testa_jogos.js --en
 # J3: o boneco so com as cores das listas, e o visual pelo ano escolar
 roda "jogos --envenenado-boneco-cor-livre"       node _teste/testa_jogos.js --envenenado-boneco-cor-livre
 roda "jogos --envenenado-visual-nao-segue-ano"  node _teste/testa_jogos.js --envenenado-visual-nao-segue-ano
+# J4: o circuito com dado (a particao das casas, a conta refeita do zero em 800
+# partidas) e a professora sempre atras, com os venenos dos dois lados
+for v in desafio-nao-dobra ponte-para-tras sorte-tira-casa erro-anda largada-sem-surpresa dado-fora \
+         professora-passa dado-mostra-outro desligada-segura figura-entrega-resposta \
+         em-parte-vence surpresa-vence figura-1e17; do
+  roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
+done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
@@ -1090,6 +1097,16 @@ roda "jogos --envenenado-boneco-nao-grava"          node "_teste/testa_jogos_bon
 roda "jogos --envenenado-convidado-grava"           node "_teste/testa_jogos_boneco_navegador.js" --envenenado-convidado-grava
 roda "jogos --envenenado-visual-nao-segue-ano (J3)" node "_teste/testa_jogos_boneco_navegador.js" --envenenado-visual-nao-segue-ano
 roda "jogos --envenenado-escala-vaza"               node "_teste/testa_jogos_boneco_navegador.js" --envenenado-escala-vaza
+# Os jogos (J4), sem nuvem, com a Ana sintetica e um baralho de 30 cartas: o dado e o circuito sao
+# o padrao, a regra de antes fica como opcao, a professora sempre atras (ligada so com Voce); a
+# partida media inteira com a semente fixa prova-j4-4 passa pelo desafio, pelo atalho com a ponte,
+# pela sorte, pelo descanso, pela surpresa da largada e pelo cochilo, ate o relato; o numero do
+# dado na tela e o do motor; um toque pula o pulo e o movimento reduzido vai direto; o som
+# desligado nao toca e ligado toca, guardado so no aparelho; o peao fora do desenho da ponte; o
+# transbordo nos tres visuais; a partida linear guardada continua. Porta 9185.
+roda "jogos (J4, dado e circuito)"                  node "_teste/testa_jogos_circuito_navegador.js"
+roda "jogos --envenenado-tela-mostra-outro"         node "_teste/testa_jogos_circuito_navegador.js" --envenenado-tela-mostra-outro
+roda "jogos --envenenado-figura-entrega-resposta (tela)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-figura-entrega-resposta
 # IA, fase 3: o assistente no app (tablet e celular), com o /api/ia falso num roteiro
 # de tool_use: quem ve o botao, os cartoes que so abrem com o toque, o teto de 5
 # voltas, os erros, nada grava e o transbordo a 360, 390 e 412 px e 130%.

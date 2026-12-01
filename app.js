@@ -35909,33 +35909,29 @@
     if (ultimo < s.length) partes.push(document.createTextNode(s.slice(ultimo)));
     return partes;
   }
-  /* A figura da carta: o relógio de ponteiros ou o termômetro, pequenos. */
+  /* A figura da carta: o relógio de ponteiros ou o termômetro, desenhados no
+   * motor (Jogos.desenharFigura), para a criança LER: a figura nunca escreve
+   * a resposta (J4, defeito visto pelo dono na carta do termômetro). */
   function figuraDaCarta(f) {
-    if (!f || typeof f !== 'object') return null;
-    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
-    s.setAttribute('class', 'jg-figura');
-    s.setAttribute('viewBox', '0 0 64 64');
+    var d = Jogos.desenharFigura(f);
+    if (!d) return null;
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'jg-figura jg-figura-' + d.tipo);
+    s.setAttribute('viewBox', d.viewBox);
     s.setAttribute('role', 'img');
-    if (f.tipo === 'relogio') {
-      var h = Number(f.h) % 12, mi = Number(f.m);
-      s.setAttribute('aria-label', 'Relógio marcando ' + f.h + ' h ' + (mi < 10 ? '0' : '') + mi);
-      var ah = (h + mi / 60) * 30 * Math.PI / 180, am = mi * 6 * Math.PI / 180;
-      s.innerHTML = '<circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { var a = i * 30 * Math.PI / 180; return '<line x1="' + (32 + 24 * Math.sin(a)).toFixed(1) + '" y1="' + (32 - 24 * Math.cos(a)).toFixed(1) + '" x2="' + (32 + 27 * Math.sin(a)).toFixed(1) + '" y2="' + (32 - 27 * Math.cos(a)).toFixed(1) + '" stroke="currentColor" stroke-width="2"/>'; }).join('') +
-        '<line x1="32" y1="32" x2="' + (32 + 14 * Math.sin(ah)).toFixed(1) + '" y2="' + (32 - 14 * Math.cos(ah)).toFixed(1) + '" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' +
-        '<line x1="32" y1="32" x2="' + (32 + 21 * Math.sin(am)).toFixed(1) + '" y2="' + (32 - 21 * Math.cos(am)).toFixed(1) + '" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<circle cx="32" cy="32" r="2.5" fill="currentColor"/>';
-      return s;
-    }
-    if (f.tipo === 'termometro') {
-      var g = Math.max(-10, Math.min(50, Number(f.graus))), y = 46 - (g + 10) * 38 / 60;
-      s.setAttribute('aria-label', 'Termômetro marcando ' + f.graus + ' °C');
-      s.innerHTML = '<rect x="27" y="6" width="10" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
-        '<circle cx="32" cy="52" r="8" fill="currentColor"/><rect x="30" y="' + y.toFixed(1) + '" width="4" height="' + (52 - y).toFixed(1) + '" fill="currentColor"/>' +
-        '<text x="44" y="' + (y + 4).toFixed(1) + '" font-size="10" fill="currentColor">' + String(f.graus).replace(/[<&]/g, '') + '°</text>';
-      return s;
-    }
-    return null;
+    s.setAttribute('aria-label', d.rotulo);
+    s.innerHTML = d.svg;
+    return s;
+  }
+  /* J4 (lente B): na conferência (tela da professora), o valor da figura numa
+   * legenda discreta, para ela conferir sem ler a escala. Só ali: na carta da
+   * criança, a figura segue sem o valor. */
+  function legendaDaFigura(f) {
+    if (!f || typeof f !== 'object') return null;
+    var t = null;
+    if (f.tipo === 'termometro' && typeof f.graus === 'number' && isFinite(f.graus)) t = 'Figura: termômetro em ' + String(f.graus).replace('.', ',') + ' °C';
+    else if (f.tipo === 'relogio' && isFinite(Number(f.h)) && isFinite(Number(f.m))) t = 'Figura: relógio às ' + Number(f.h) + 'h' + (Number(f.m) < 10 ? '0' : '') + Number(f.m);
+    return t ? el('p', { class: 'jg-apoio jg-figura-legenda', texto: t }) : null;
   }
   function respostaDaCarta(c) {
     if (c.tipo === 'alternativas') {
@@ -35994,6 +35990,7 @@
       ]),
       c.enunciado ? el('p', { class: 'jg-enunciado' }, textoComFracoes(c.enunciado)) : null,
       figuraDaCarta(c.figura),
+      legendaDaFigura(c.figura),
       respostaDaCarta(c),
       c.dica ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Dica: ' })].concat(textoComFracoes(c.dica))) : null,
       c.explicacao ? el('p', { class: 'jg-apoio' }, [el('span', { class: 'jg-forte', texto: 'Por quê: ' })].concat(textoComFracoes(c.explicacao))) : null,
@@ -36186,6 +36183,12 @@
   var TAMANHOS_DA_TRILHA = [[15, 'Curta'], [30, 'Média'], [45, 'Longa']];
   var OPCOES_DO_MONTE = [['novas', 'Só as novas'], ['novas_e_erradas', 'Novas e as que errou'], ['repetir', 'Pode repetir']];
   var PASSO_DO_PEAO_MS = 190, COMEMORACAO_MS = 1200;
+  /* J4: a Trilha em circuito com dado (o padrão) ou a regra antiga, só o
+   * prêmio da carta, na trilha linear do J2. O tamanho do circuito é em voltas. */
+  var REGRAS_DA_TRILHA = [['dado', 'Com dado'], ['premio', 'Só o prêmio da carta']];
+  var TAMANHOS_DO_CIRCUITO = [['curta', 'Curta', '1 volta'], ['media', 'Média', '2 voltas'], ['longa', 'Longa', '3 voltas']];
+  var PULO_DO_PEAO_MS = 200, VOO_DA_PONTE_MS = 640, GIRO_DO_DADO_MS = 700;
+  var CHAVE_DO_SOM = 'jogo-som';   // no aparelho, fora da sincronia
   var jogoComecar = null;   // a janela de começar
   var jogoTrilha = null;        // a partida aberta na Trilha
   var jogoFim = null;       // a janela do resultado
@@ -36202,7 +36205,15 @@
     volta: '<path d="M6 8h9a5 5 0 010 10H8M6 8l4-4M6 8l4 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
     apagar: '<path d="M8 6h12v12H8l-5-6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 9.5l5 5M16 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
     // J3: o dado do "Sortear um visual" (o da maquete)
-    dado: '<rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/><circle cx="15" cy="15" r="1.6" fill="currentColor"/><circle cx="15" cy="9" r="1.6" fill="currentColor"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/>'
+    dado: '<rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/><circle cx="15" cy="15" r="1.6" fill="currentColor"/><circle cx="15" cy="9" r="1.6" fill="currentColor"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/>',
+    // J4: as casas do circuito, o som e a meta (das maquetes j4)
+    raio: '<path d="M13.5 1.5L4 13.5h6.5L9 22.5l10-12.5h-6.6z" fill="currentColor"/>',
+    ponte: '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 16.5h21M3 16.5v3.5M21 16.5v3.5M2 13C6 6.5 18 6.5 22 13"/><path d="M7.5 16.5v-6M12 16.5V8.8M16.5 16.5v-6"/></g>',
+    presente: '<g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><rect x="4.2" y="11" width="15.6" height="9.8" rx="1.6"/><rect x="3" y="7.4" width="18" height="3.8" rx="1.2"/><path d="M12 7.4v13.4M12 7.4C10.2 3.4 5.8 3.8 7 7.4M12 7.4c1.8-4 6.2-3.6 5 0"/></g>',
+    lua: '<path d="M12.5 4.2a8 8 0 1 0 7.6 11.2A6.6 6.6 0 0 1 12.5 4.2z" fill="currentColor"/><path d="M16 3.2h4.6L16 8.2h4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+    bandeira: '<path d="M5 21.5V3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 3.5h14l-3.2 4.4 3.2 4.4H5z" fill="currentColor"/>',
+    som: '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    semSom: '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'
   };
   function iconeDoJogo(nome, rotulo) {
     var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -36311,7 +36322,10 @@
   function lerPartidaGuardada(aulaId) {
     try {
       var p = JSON.parse(localStorage.getItem(PREFIXO_PARTIDA + aulaId) || 'null');
-      if (!p || p.versao !== 1 || !p.estado || !p.baralhoId || !p.alunoId || !Array.isArray(p.estado.jogadores)) return null;
+      /* versão 1: a trilha linear do J2 e do J3 (segue igual até o fim, e é a da
+       * regra só o prêmio); versão 2 (J4): o circuito com dado. */
+      if (!p || !p.estado || !p.baralhoId || !p.alunoId || !Array.isArray(p.estado.jogadores)) return null;
+      if (!(p.versao === 1 && p.estado.modo === undefined) && !(p.versao === 2 && p.estado.modo === 'circuito')) return null;
       // a identidade da partida (as antigas, sem id, ganham uma estável)
       if (typeof p.id !== 'string' || !p.id) p.id = 'p:' + p.aulaId + ':' + (p.estado.inicio || '');
       // o baralho saiu do aparelho: a partida não segue, mas não some calada (o bloco oferece guardar o histórico)
@@ -36356,7 +36370,8 @@
       acao = function () { abrirFimDoJogo(lerPartidaGuardada(aula.id)); };
     } else if (guardada) {
       var e = guardada.estado, j0 = e.jogadores[0];
-      sub = 'Partida pela metade: ' + j0.nome + ' na casa ' + e.posicoes[j0.id] + ' de ' + e.casas + '.';
+      sub = e.modo === 'circuito' ? 'Partida pela metade: ' + j0.nome + ' na volta ' + Jogos.voltaDaPosicao(e, e.posicoes[j0.id]) + ' de ' + e.voltas + '.' :
+        'Partida pela metade: ' + j0.nome + ' na casa ' + e.posicoes[j0.id] + ' de ' + e.casas + '.';
       rotulo = 'Continuar';
       acao = function () { abrirTrilha(lerPartidaGuardada(aula.id)); };
     } else {
@@ -36392,9 +36407,21 @@
     var prontos = baralhosProntosDoAluno(aluno.id);
     if (!prontos.length) { avisar('Nenhum baralho com cartas aprovadas para ' + primeiroNome(aluno.nome) + '.'); atualizarBlocoJogar(); return; }
     jogoComecar = { aulaId: aula.id, alunoId: aluno.id, baralhoId: prontos[0].id, convidado: false, professora: false,
-      casas: 30, opcao: Jogos.OPCAO_PADRAO, trocando: false, visual: visualDoAlunoNoJogo(aluno), bonecoConvidado: null };
+      casas: 30, opcao: Jogos.OPCAO_PADRAO, trocando: false, visual: visualDoAlunoNoJogo(aluno), bonecoConvidado: null,
+      // J4: o dado e o circuito são o padrão; a professora fica atrás do aluno (ligado)
+      regra: regraGuardada(aluno.id), tamanho: Jogos.TAMANHO_PADRAO, professoraAtras: true };
     desenharComecarJogo();
     abrirModal('modal-jogo-comecar');
+  }
+  /* J4 (lente B): a última regra escolhida (Com dado ou Só o prêmio da carta),
+   * por aluno, só neste aparelho (localStorage 'jogo-regra:<alunoId>', fora
+   * da sincronia). Sem nada guardado, o dado. */
+  var PREFIXO_REGRA = 'jogo-regra:';
+  function regraGuardada(alunoId) {
+    try { return localStorage.getItem(PREFIXO_REGRA + alunoId) === 'premio' ? 'premio' : 'dado'; } catch (e) { return 'dado'; }
+  }
+  function guardarRegra(alunoId, regra) {
+    try { localStorage.setItem(PREFIXO_REGRA + alunoId, regra === 'premio' ? 'premio' : 'dado'); } catch (e) { /* sem armazenamento: vale só agora */ }
   }
   function monteDaEscolha(c) {
     var b = baralhoDeJogoPorId(c.baralhoId);
@@ -36424,9 +36451,16 @@
     var m = monteDaEscolha(c);
     var esq = el('div', { class: 'jc-col' }), dir = el('div', { class: 'jc-col' });
     // Jogo: só a Trilha nesta fase (as outras não aparecem)
+    var comDado = c.regra !== 'premio';
     esq.appendChild(blocoDaEscolha('Jogo', [el('div', { class: 'jc-jogo', id: 'jogo-escolhido' }, [desenhoDaTrilha('jc-desenho'),
       el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', texto: 'Trilha de Cartas' }),
-        el('span', { class: 'jc-apoio', texto: 'Peões, casas e estrelas. Cada acerto anda as casas da carta; errar não volta casa.' })])])]));
+        el('span', { class: 'jc-apoio', id: 'jogo-regra-texto', texto: comDado ? 'Rola o dado, anda no circuito e responde a carta da casa. Acertou, anda o dado e mais 1; errar não volta casa.' :
+          'Peões, casas e estrelas. Cada acerto anda as casas da carta; errar não volta casa.' })])]),
+      // J4: a regra (o dado é o padrão; só o prêmio é a regra de antes)
+      el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Regra' }, REGRAS_DA_TRILHA.map(function (r) {
+        return el('button', { type: 'button', class: 'opcao-seg' + (c.regra === r[0] ? ' ativa' : ''), 'data-regra': r[0], 'aria-pressed': c.regra === r[0] ? 'true' : 'false',
+          texto: r[1], aoClick: function () { c.regra = r[0]; guardarRegra(c.alunoId, r[0]); desenharComecarJogo(); } });
+      }))]));
     // J3: o boneco de cada jogador aluno (e o do convidado, só nesta partida) e o visual
     esq.appendChild(blocoDaEscolha('Boneco', bonecosDoComecar(c, aluno, nome)));
     esq.appendChild(blocoDaEscolha('Visual', visualDoComecar(c, aluno)));
@@ -36459,10 +36493,22 @@
         aoClick: function () { c[q[0]] = !c[q[0]]; desenharComecarJogo(); } },
         [on ? el('span', { class: 'jc-bolinha', style: 'background:' + CORES_DOS_PAPEIS[q[0]], 'aria-hidden': 'true' }) : icone('plus'), q[1]]));
     });
-    dir.appendChild(blocoDaEscolha('Quem joga', [quem]));
-    // Tamanho
+    var filhosQuem = [quem];
+    /* J4 (pedido do dono): com ela na partida e o dado, a professora fica sempre
+     * atrás do aluno. Ligado por padrão; desligado, o jogo é igual para todos. */
+    if (c.professora && comDado) {
+      filhosQuem.push(el('button', { type: 'button', class: 'jc-opcao-atras', id: 'jogo-professora-atras', role: 'switch', 'aria-checked': c.professoraAtras ? 'true' : 'false',
+        aoClick: function () { c.professoraAtras = !c.professoraAtras; desenharComecarJogo(); } },
+        [el('span', { class: 'jc-chave', 'aria-hidden': 'true' }, [el('i')]), el('span', { texto: 'Você fica sempre atrás do aluno' })]));
+    }
+    dir.appendChild(blocoDaEscolha('Quem joga', filhosQuem));
+    // Tamanho: em voltas no circuito, em casas na regra de antes
     var tam = el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Tamanho' });
-    TAMANHOS_DA_TRILHA.forEach(function (t) {
+    if (comDado) TAMANHOS_DO_CIRCUITO.forEach(function (t) {
+      tam.appendChild(el('button', { type: 'button', class: 'opcao-seg' + (c.tamanho === t[0] ? ' ativa' : ''), 'data-tamanho': t[0], 'aria-pressed': c.tamanho === t[0] ? 'true' : 'false',
+        texto: t[1] + ' · ' + t[2], aoClick: function () { c.tamanho = t[0]; desenharComecarJogo(); } }));
+    });
+    else TAMANHOS_DA_TRILHA.forEach(function (t) {
       tam.appendChild(el('button', { type: 'button', class: 'opcao-seg' + (c.casas === t[0] ? ' ativa' : ''), 'data-casas': t[0], 'aria-pressed': c.casas === t[0] ? 'true' : 'false',
         texto: t[1] + ' · ' + t[0] + ' casas', aoClick: function () { c.casas = t[0]; desenharComecarJogo(); } }));
     });
@@ -36695,11 +36741,23 @@
       premios[it.cartaId] = it.carta.premio;
       itens[it.cartaId] = { ordem: it.ordem || null, versos: it.versos || null };
     });
+    var idDaPartida = 'p:' + c.aulaId + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var monteIds = m.cartas.map(function (it) { return it.cartaId; });
+    var estado;
+    if (c.regra === 'premio') {
+      estado = Jogos.novaPartida({ jogadores: jogadores, monte: monteIds, premios: premios, casas: c.casas, inicio: new Date().toISOString(), estrelas: true });
+    } else {
+      // J4: o circuito com dado; a carta da casa precisa do assunto e do nível de cada carta
+      var infoDasCartas = {};
+      m.cartas.forEach(function (it) { infoDasCartas[it.cartaId] = { assunto: it.carta.assunto, nivel: it.carta.nivel }; });
+      estado = Jogos.novaPartida({ circuito: true, tamanho: c.tamanho, jogadores: jogadores, monte: monteIds, premios: premios, cartas: infoDasCartas,
+        assuntos: item.dado.baralho.assuntos || [], semente: idDaPartida + '|' + Math.random().toString(36).slice(2), inicio: new Date().toISOString(),
+        professora: c.professora ? 'professora' : null, professoraAtras: !!(c.professora && c.professoraAtras) });
+    }
     var partida = {
-      versao: 1, id: 'p:' + c.aulaId + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      versao: estado.modo === 'circuito' ? 2 : 1, id: idDaPartida,
       aulaId: c.aulaId, alunoId: c.alunoId, baralhoId: item.id, opcao: c.opcao, papeis: papeis, itens: itens,
-      estado: Jogos.novaPartida({ jogadores: jogadores, monte: m.cartas.map(function (it) { return it.cartaId; }), premios: premios,
-        casas: c.casas, inicio: new Date().toISOString(), estrelas: true }),
+      estado: estado,
       dica: false, menosMovimento: false,
       // J3: o visual da partida e o boneco do convidado (só aqui, no aparelho; nunca no banco)
       visual: c.visual, bonecos: c.convidado && c.bonecoConvidado ? { convidado: c.bonecoConvidado } : {}
@@ -36768,6 +36826,7 @@
     /* A comemoração e o peão andando: um toque em qualquer lugar pula, e esse
      * toque não vale como clique (não pega carta sem querer). */
     raiz.addEventListener('pointerdown', function () {
+      acordarSom();   // J4: o toque é o gesto que o navegador pede para o som
       if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.engolir = Date.now(); jogoTrilha.anim.fim(); }
     }, true);
     raiz.addEventListener('click', function (ev) {
@@ -36782,6 +36841,13 @@
       clearTimeout(espera);
       espera = setTimeout(function () {
         if (!jogoTrilha || !$('#modal-jogo-trilha').classList.contains('aberto')) return;
+        // J4: o circuito vira de 9 por 7 para 7 por 9 quando o tablet gira
+        if (ehCircuito()) {
+          if (jogoTrilha.geo && geometriaDoCircuito().deitado === jogoTrilha.geo.deitado) return;
+          if (jogoTrilha.anim) jogoTrilha.anim.fim();
+          if (jogoTrilha) desenharJogoTrilha();
+          return;
+        }
         var cols = colunasDaTrilha(jogoTrilha.partida.estado.casas), mesa = $('#jt-mesa');
         if (cols === jogoTrilha.colunas || !mesa) return;
         if (jogoTrilha.anim) jogoTrilha.anim.fim();
@@ -36905,6 +36971,7 @@
    * está andando (o da animação) não é mexido aqui. */
   function posicionarPeoes(menos) {
     if (!jogoTrilha) return;
+    if (ehCircuito()) { posicionarPeoesNoCircuito(menos); return; }
     var e = jogoTrilha.partida.estado, g = geometriaDaPartida(), porCasa = {};
     e.jogadores.forEach(function (j) { (porCasa[e.posicoes[j.id]] = porCasa[e.posicoes[j.id]] || []).push(j.id); });
     e.jogadores.forEach(function (j, k) {
@@ -36928,6 +36995,546 @@
     });
   }
 
+  // ---------- J4: o som (Web Audio, gerado no aparelho) ----------
+  /* Sons curtos sintetizados na hora: sem arquivo, sem licença, sem internet.
+   * Desligado por padrão; a escolha fica neste aparelho (localStorage), fora da
+   * sincronia. O navegador só deixa tocar depois de um gesto: o contexto nasce
+   * (ou acorda) no toque, e antes disso nada toca. */
+  var somDoJogo = { ctx: null, ligado: null };
+  function somLigado() {
+    if (somDoJogo.ligado === null) { try { somDoJogo.ligado = localStorage.getItem(CHAVE_DO_SOM) === 'ligado'; } catch (e) { somDoJogo.ligado = false; } }
+    return somDoJogo.ligado;
+  }
+  function acordarSom() {
+    if (!somLigado()) return null;
+    var C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    try { if (!somDoJogo.ctx) somDoJogo.ctx = new C(); } catch (e) { return null; }
+    if (somDoJogo.ctx.state === 'suspended') { try { somDoJogo.ctx.resume(); } catch (e) { /* sem gesto ainda */ } }
+    return somDoJogo.ctx;
+  }
+  function trocarSom() {
+    somDoJogo.ligado = !somLigado();
+    try { localStorage.setItem(CHAVE_DO_SOM, somDoJogo.ligado ? 'ligado' : 'desligado'); } catch (e) { /* sem armazenamento: vale só agora */ }
+    if (somDoJogo.ligado) { acordarSom(); tocarSom('acerto'); }
+    var b = $('#jt-som');
+    if (b) b.replaceWith(botaoDoSom());
+  }
+  function botaoDoSom() {
+    var on = somLigado();
+    return el('button', { type: 'button', class: 'jt-som' + (on ? ' ligado' : ''), id: 'jt-som', 'aria-pressed': on ? 'true' : 'false', aoClick: trocarSom },
+      [iconeDoJogo(on ? 'som' : 'semSom'), on ? 'Som ligado' : 'Som desligado']);
+  }
+  /* Uma nota: frequência, início (s), duração (s), forma e volume. */
+  function nota(ctx, f, t0, dur, forma, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + t0;
+    o.type = forma || 'sine';
+    o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.08, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  var SONS_DO_JOGO = {
+    dado: function (ctx) { [0, .09, .19, .3, .42, .55].forEach(function (t, i) { nota(ctx, 260 + (i * 97) % 240, t, .05, 'square', .035); }); },
+    passo: function (ctx) { nota(ctx, 560, 0, .07, 'sine', .05); },
+    acerto: function (ctx) { nota(ctx, 660, 0, .12, 'triangle', .08); nota(ctx, 880, .11, .18, 'triangle', .08); },
+    ainda: function (ctx) { nota(ctx, 392, 0, .22, 'sine', .045); nota(ctx, 349, .18, .3, 'sine', .04); },
+    sorte: function (ctx) { [523, 659, 784, 1047].forEach(function (f, i) { nota(ctx, f, i * .07, .12, 'triangle', .06); }); },
+    chegada: function (ctx) { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { nota(ctx, f, i * .13, i === 5 ? .45 : .16, 'triangle', .07); }); }
+  };
+  function tocarSom(nome) {
+    if (!somLigado() || !somDoJogo.ctx || somDoJogo.ctx.state !== 'running' || !SONS_DO_JOGO[nome]) return;
+    try { SONS_DO_JOGO[nome](somDoJogo.ctx); } catch (e) { /* o som nunca atrapalha o jogo */ }
+  }
+
+  // ---------- J4: o circuito com dado ----------
+  /* O circuito (Jogos.casasDoCircuito): 28 casas em volta do tabuleiro, 9 por 7
+   * com o tablet deitado e 7 por 9 em pé, a largada no canto de baixo à
+   * esquerda. As pontes do atalho ficam POR BAIXO das casas e dos peões, com a
+   * ponta recuada da casa, e o peão parado na ponta de uma ponte sai de lado. O
+   * dado e a meta ficam no meio. As cores saem dos tokens do visual. */
+  function ehCircuito() { return !!(jogoTrilha && jogoTrilha.partida.estado.modo === 'circuito'); }
+  var CELULA = 112, MARGEM_DO_CIRCUITO = 74, LADO_DA_CASA = 88, AFASTA_DO_PEAO = 78, DESVIO_DA_PONTE = 46;
+  function geometriaDoCircuito() {
+    var W = window.innerWidth || 1280, H = window.innerHeight || 800, deitado = W >= H;
+    var C = deitado ? 9 : 7, R = deitado ? 7 : 9;
+    return { C: C, R: R, deitado: deitado, larg: (C - 1) * CELULA + 2 * MARGEM_DO_CIRCUITO, alt: (R - 1) * CELULA + 2 * MARGEM_DO_CIRCUITO };
+  }
+  function centroDaCasa(i, g) {
+    var C = g.C, R = g.R, col, lin;
+    i = ((i % Jogos.CASAS_DO_CIRCUITO) + Jogos.CASAS_DO_CIRCUITO) % Jogos.CASAS_DO_CIRCUITO;
+    if (i <= C - 1) { col = i; lin = R - 1; }
+    else if (i <= C + R - 3) { col = C - 1; lin = R - 1 - (i - (C - 1)); }
+    else if (i <= 2 * C + R - 3) { col = C - 1 - (i - (C + R - 2)); lin = 0; }
+    else { col = 0; lin = i - (2 * C + R - 3); }
+    return { x: MARGEM_DO_CIRCUITO + col * CELULA, y: MARGEM_DO_CIRCUITO + lin * CELULA, col: col, lin: lin };
+  }
+  function paraDentro(p, g) {
+    return { x: p.col === 0 ? 1 : p.col === g.C - 1 ? -1 : 0, y: p.lin === 0 ? 1 : p.lin === g.R - 1 ? -1 : 0 };
+  }
+  function outraPontaDaPonte(e, casa) {
+    var outra = null;
+    e.circuito.forEach(function (c, i) { if (c.tipo === 'atalho') { if (i === casa) outra = c.ponte; else if (c.ponte === casa) outra = i; } });
+    return outra;
+  }
+  /* Onde o peão fica: do lado de dentro, apontando para a casa. Na ponta de uma
+   * ponte, ele vai para o lado oposto ao da ponte, para nunca ficar em cima dela. */
+  function ancoraNoCircuito(e, casa, g) {
+    var p = centroDaCasa(casa, g), d = paraDentro(p, g), canto = d.x !== 0 && d.y !== 0, k = canto ? AFASTA_DO_PEAO * 0.8 : AFASTA_DO_PEAO;
+    var a = { x: p.x + d.x * k, y: p.y + d.y * k };
+    var t = canto ? { x: 1, y: 0 } : { x: -d.y, y: d.x };
+    var outra = outraPontaDaPonte(e, casa % Jogos.CASAS_DO_CIRCUITO);
+    if (outra !== null && !canto) {
+      var q = centroDaCasa(outra, g), lado = (q.x - p.x) * t.x + (q.y - p.y) * t.y > 0 ? -1 : 1;
+      a.x += t.x * lado * DESVIO_DA_PONTE; a.y += t.y * lado * DESVIO_DA_PONTE;
+    }
+    a.angulo = Math.round(Math.atan2(-(p.x - a.x), p.y - a.y) * 180 / Math.PI);
+    a.t = t;
+    return a;
+  }
+  function curvaDaPonte(e, de, para, g) {
+    var a = centroDaCasa(de, g), b = centroDaCasa(para, g), da = paraDentro(a, g), db = paraDentro(b, g), r = LADO_DA_CASA / 2 + 12;
+    /* a ponta da ponte sai da casa um pouco para o lado da outra ponta; o peão
+     * parado ali vai para o lado oposto (ancoraNoCircuito) */
+    var ponta = function (p, d, outra) {
+      var t = { x: -d.y, y: d.x }, lado = (outra.x - p.x) * t.x + (outra.y - p.y) * t.y > 0 ? 1 : -1;
+      return { x: p.x + d.x * r + t.x * lado * 18, y: p.y + d.y * r + t.y * lado * 18 };
+    };
+    var p0 = ponta(a, da, b), p1 = ponta(b, db, a);
+    var mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
+    return { p0: p0, p1: p1, c: { x: mx + (g.larg / 2 - mx) * 0.25, y: my + (g.alt / 2 - my) * 0.25 } };
+  }
+  function pontoNaCurva(q, t) {
+    var u = 1 - t;
+    return { x: u * u * q.p0.x + 2 * u * t * q.c.x + t * t * q.p1.x, y: u * u * q.p0.y + 2 * u * t * q.c.y + t * t * q.p1.y };
+  }
+  function n1(v) { return Math.round(v * 10) / 10; }
+  /* A ponte: um tabuleiro de madeira em arco, com as tábuas, o corrimão dos
+   * dois lados com os postes, a água por baixo e as setas para a frente. */
+  function desenhoDaPonte(q) {
+    var d = function (k, nx, ny) { return 'M' + n1(q.p0.x + nx * k) + ' ' + n1(q.p0.y + ny * k) + ' Q' + n1(q.c.x + nx * k) + ' ' + n1(q.c.y + ny * k) + ' ' + n1(q.p1.x + nx * k) + ' ' + n1(q.p1.y + ny * k); };
+    var dx = q.p1.x - q.p0.x, dy = q.p1.y - q.p0.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    var meio = pontoNaCurva(q, 0.5), ang = Math.round(Math.atan2(dy, dx) * 180 / Math.PI);
+    var s = '<g class="jt-ponte" aria-hidden="true">';
+    s += '<ellipse class="jt-t-agua" cx="' + n1(meio.x) + '" cy="' + n1(meio.y) + '" rx="' + n1(len * 0.3) + '" ry="40" transform="rotate(' + ang + ' ' + n1(meio.x) + ' ' + n1(meio.y) + ')"/>';
+    s += '<path class="jt-t-ponte-deck" d="' + d(0, 0, 0) + '" fill="none" stroke-width="40" stroke-linecap="round"/>';
+    s += '<path class="jt-t-ponte-tabua" d="' + d(0, 0, 0) + '" fill="none" stroke-width="30" stroke-dasharray="7 5"/>';
+    [1, -1].forEach(function (lado) {
+      s += '<path class="jt-t-ponte-corrimao" d="' + d(21 * lado, nx, ny) + '" fill="none" stroke-width="5" stroke-linecap="round"/>';
+      [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (t) {
+        var p = pontoNaCurva(q, t);
+        s += '<circle class="jt-t-ponte-poste" cx="' + n1(p.x + nx * 21 * lado) + '" cy="' + n1(p.y + ny * 21 * lado) + '" r="5.5"/>';
+      });
+    });
+    [0.36, 0.62].forEach(function (t) {
+      var p = pontoNaCurva(q, t), u = 1 - t;
+      var tx = 2 * u * (q.c.x - q.p0.x) + 2 * t * (q.p1.x - q.c.x), ty = 2 * u * (q.c.y - q.p0.y) + 2 * t * (q.p1.y - q.c.y), tl = Math.hypot(tx, ty) || 1;
+      tx /= tl; ty /= tl;
+      s += '<path class="jt-t-ponte-seta" d="M' + n1(p.x - tx * 7 - ty * 10) + ' ' + n1(p.y - ty * 7 + tx * 10) + ' L' + n1(p.x + tx * 8) + ' ' + n1(p.y + ty * 8) + ' L' +
+        n1(p.x - tx * 7 + ty * 10) + ' ' + n1(p.y - ty * 7 - tx * 10) + '" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+    return s + '</g>';
+  }
+  function iconeNoTabuleiro(nome, x, y, tam, classe) {
+    return '<g class="' + classe + '" transform="translate(' + n1(x - tam / 2) + ' ' + n1(y - tam / 2) + ') scale(' + n1(tam / 24 * 100) / 100 + ')">' + ICONES_DO_JOGO[nome] + '</g>';
+  }
+  /* A forma de cada assunto (a cor vem do token): círculo, triângulo, quadrado e losango. */
+  function formaDoAssunto(k, x, y, tam) {
+    var r = tam / 2, cl = 'jt-t-simbolo jt-t-s' + k;
+    if (k === 1) return '<path class="' + cl + '" d="M' + n1(x) + ' ' + n1(y - r) + ' L' + n1(x + r * 1.1) + ' ' + n1(y + r * 0.8) + ' L' + n1(x - r * 1.1) + ' ' + n1(y + r * 0.8) + ' Z"/>';
+    if (k === 2) return '<rect class="' + cl + '" x="' + n1(x - r * 0.8) + '" y="' + n1(y - r * 0.8) + '" width="' + n1(r * 1.6) + '" height="' + n1(r * 1.6) + '" rx="' + n1(r * 0.25) + '"/>';
+    if (k === 3) return '<path class="' + cl + '" d="M' + n1(x) + ' ' + n1(y - r) + ' L' + n1(x + r) + ' ' + n1(y) + ' L' + n1(x) + ' ' + n1(y + r) + ' L' + n1(x - r) + ' ' + n1(y) + ' Z"/>';
+    return '<circle class="' + cl + '" cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(r * 0.85) + '"/>';
+  }
+  /* Uma casa de um tipo, centrada em (x, y): no tabuleiro e na legenda. */
+  function desenhoDaCasa(tipo, assunto, x, y) {
+    var w = LADO_DA_CASA, s = '';
+    s += '<rect class="jt-t-acesa" x="' + (x - w / 2 - 14) + '" y="' + (y - w / 2 - 14) + '" width="' + (w + 28) + '" height="' + (w + 28) + '" rx="32"/>';
+    s += '<rect class="jt-t-sombra" x="' + (x - w / 2) + '" y="' + (y - w / 2 + 6) + '" width="' + w + '" height="' + w + '" rx="22"/>';
+    var k = tipo === 'assunto' ? (assunto > 0 ? assunto : 0) % 4 : 0;
+    s += '<rect class="jt-t-c-' + tipo + (tipo === 'assunto' ? ' jt-t-a' + k : '') + '" x="' + (x - w / 2) + '" y="' + (y - w / 2) + '" width="' + w + '" height="' + w + '" rx="22" stroke-width="4"/>';
+    if (tipo === 'largada') {
+      s += iconeNoTabuleiro('bandeira', x, y - 12, 34, 'jt-t-cor-largada');
+      s += '<text class="jt-t-texto-largada" x="' + x + '" y="' + (y + 30) + '" text-anchor="middle" font-size="15" letter-spacing="1">LARGADA</text>';
+    } else if (tipo === 'assunto') s += formaDoAssunto(k, x, y, 40);
+    else if (tipo === 'desafio') s += iconeNoTabuleiro('raio', x, y, 46, 'jt-t-cor-desafio');
+    else if (tipo === 'atalho') s += iconeNoTabuleiro('ponte', x, y + 1, 50, 'jt-t-cor-atalho');
+    else if (tipo === 'sorte') s += iconeNoTabuleiro('presente', x, y, 46, 'jt-t-cor-sorte');
+    else if (tipo === 'descanso') s += iconeNoTabuleiro('lua', x, y, 40, 'jt-t-cor-descanso');
+    return s;
+  }
+  function miniCasa(tipo, assunto) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'jt-mini-casa');
+    s.setAttribute('viewBox', '-52 -52 104 110');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = desenhoDaCasa(tipo, assunto, 0, 0);
+    return s;
+  }
+  /* O dado: um cubo em perspectiva (frente, topo e lado), como na maquete. */
+  var PINTAS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  var TOPO_DO_DADO = { 1: 2, 2: 1, 3: 1, 4: 1, 5: 1, 6: 2 }, LADO_DO_DADO = { 1: 3, 2: 3, 3: 2, 4: 2, 5: 3, 6: 3 };
+  function faceDoDado(n, classe) {
+    var s = '<rect class="' + classe + '" x="-.43" y="-.43" width=".86" height=".86" rx=".2"/>';
+    (PINTAS[n] || []).forEach(function (p) { s += '<circle class="jt-t-dado-pinta" cx="' + (p[0] * 0.25) + '" cy="' + (p[1] * 0.25) + '" r=".088"/>'; });
+    return s;
+  }
+  function cuboDoDado(v, s) {
+    var u = [s * 0.86, s * 0.14], vv = [0, s * 0.9], w = [s * 0.36, -s * 0.34];
+    var P = function (a, b, c) { return [a * u[0] / 2 + b * vv[0] / 2 + c * w[0] / 2, a * u[1] / 2 + b * vv[1] / 2 + c * w[1] / 2]; };
+    var mtx = function (a, b, c) { return 'matrix(' + [a[0], a[1], b[0], b[1], c[0], c[1]].map(function (x) { return n1(x); }).join(' ') + ')'; };
+    var sil = [P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), P(-1, -1, 1), P(-1, -1, -1)];
+    var g = '<ellipse class="jt-t-dado-sombra" cx="' + n1(s * 0.08) + '" cy="' + n1(s * 0.62) + '" rx="' + n1(s * 0.62) + '" ry="' + n1(s * 0.12) + '"/>';
+    g += '<path class="jt-t-dado-corpo" d="M' + sil.map(function (p) { return n1(p[0]) + ' ' + n1(p[1]); }).join(' L') + ' Z" stroke-width="' + n1(s * 0.045) + '" stroke-linejoin="round"/>';
+    g += '<g transform="' + mtx(u, w, P(0, -1, 0)) + '">' + faceDoDado(TOPO_DO_DADO[v] || 1, 'jt-t-dado-topo') + '</g>';
+    g += '<g transform="' + mtx(w, vv, P(1, 0, 0)) + '">' + faceDoDado(LADO_DO_DADO[v] || 2, 'jt-t-dado-lado') + '</g>';
+    g += '<g transform="' + mtx(u, vv, P(0, 0, -1)) + '">' + faceDoDado(v, 'jt-t-dado-frente') + '</g>';
+    return g;
+  }
+  function textoSvg(t) { return String(t).replace(/[<>&"]/g, ''); }
+  function tabuleiroDoCircuito(e) {
+    var g = geometriaDoCircuito(), s = '', i;
+    jogoTrilha.geo = g;
+    var visual = visualDaTrilha(), partida = jogoTrilha.partida;
+    // o caminho por baixo das casas
+    s += '<rect class="jt-t-caminho" x="' + MARGEM_DO_CIRCUITO + '" y="' + MARGEM_DO_CIRCUITO + '" width="' + (g.larg - 2 * MARGEM_DO_CIRCUITO) + '" height="' + (g.alt - 2 * MARGEM_DO_CIRCUITO) +
+      '" rx="34" fill="none"/>';
+    // as pontes, por baixo das casas e dos peões
+    e.circuito.forEach(function (c, k) { if (c.tipo === 'atalho') s += desenhoDaPonte(curvaDaPonte(e, k, c.ponte, g)); });
+    for (i = 0; i < Jogos.CASAS_DO_CIRCUITO; i++) {
+      var c = e.circuito[i], p = centroDaCasa(i, g);
+      s += '<g class="jt-casa" data-casa="' + i + '" data-tipo="' + c.tipo + '"' + (c.tipo === 'assunto' ? ' data-assunto="' + c.assunto + '"' : '') + '>' + desenhoDaCasa(c.tipo, c.assunto, p.x, p.y) + '</g>';
+    }
+    // a meta, no meio (num canto sem ponte)
+    var mw = g.deitado ? 330 : 300, mx = g.deitado ? g.larg * 0.66 : g.larg * 0.56, my = MARGEM_DO_CIRCUITO + CELULA * (g.deitado ? 1.15 : 1.35);
+    s += '<g class="jt-meta" id="jt-meta"><rect class="jt-t-meta" x="' + n1(mx - mw / 2) + '" y="' + n1(my) + '" width="' + mw + '" height="92" rx="22"/>';
+    s += iconeNoTabuleiro('bandeira', mx - mw / 2 + 34, my + 32, 30, 'jt-t-cor-meta');
+    s += '<text class="jt-t-meta-tit" x="' + n1(mx - mw / 2 + 58) + '" y="' + n1(my + 43) + '" font-size="30">Meta: ' + plural(e.voltas, 'volta', 'voltas') + '</text>';
+    s += '<text class="jt-t-meta-sub" x="' + n1(mx - mw / 2 + 20) + '" y="' + n1(my + 75) + '" font-size="18">Passou pela largada: surpresa!</text></g>';
+    // o dado, no meio: toque para rolar
+    var cx = g.larg / 2, cy = g.alt / 2 + (g.deitado ? 18 : 0);
+    var valor = e.dado ? e.dado.valor : (jogoTrilha.ultimoDado || 5);
+    s += '<g class="jt-dado-alvo" id="jt-dado" role="button" tabindex="0" aria-label="Rolar o dado" transform="translate(' + n1(cx) + ' ' + n1(cy) + ')">' +
+      '<circle class="jt-t-dado-anel" r="84"/><g class="jt-dado-giro" id="jt-dado-giro">' + cuboDoDado(valor, 110) + '</g></g>';
+    if (visual === 'ludico') s += '<text class="jt-t-toque" x="' + n1(cx) + '" y="' + n1(cy + 128) + '" text-anchor="middle" font-size="26">Toque no dado</text>';
+    s += '<g id="jt-contagem"></g>';
+    // os peões (o boneco, as iniciais ou a inicial), com a ponta que aponta para a casa
+    e.jogadores.forEach(function (j, k) {
+      var cor = corDoJogador(j.id);
+      var fig = Jogos.figuraDoJogador(avatarDoJogador(partida, j.id), visual);
+      var dentro;
+      if (fig.tipo === 'boneco') {
+        var corpo = Jogos.desenharBoneco(fig.boneco, { id: 'jt-pb' + k, classe: 'jb-av' }).replace('<svg ', '<svg x="-26" y="-23" width="52" height="57.2" ');
+        dentro = '<clipPath id="jt-pc-' + k + '"><circle r="24"/></clipPath><g clip-path="url(#jt-pc-' + k + ')">' + corpo + '</g>';
+      } else {
+        var letras = fig.tipo === 'iniciais' ? Jogos.iniciaisDe(nomeInteiroDoJogador(partida, j)) : inicialDe(j.nome);
+        dentro = '<text y="10" text-anchor="middle" font-size="' + (letras.length > 1 ? 24 : 30) + '" fill="' + cor + '">' + textoSvg(letras) + '</text>';
+      }
+      s += '<g class="jt-peao" id="jt-peao-' + k + '" data-k="' + k + '" data-figura="' + fig.tipo + '" data-jogador="' + String(j.id).replace(/[^A-Za-z0-9_:-]/g, '') + '">' +
+        '<circle class="jt-peao-halo" r="42" fill="' + cor + '" opacity=".22"/>' +
+        '<g class="jt-peao-ponta"><path d="M-10 22 L0 42 L10 22 Z" fill="' + cor + '"/></g>' +
+        '<circle class="jt-t-peao" r="30" stroke="' + cor + '" stroke-width="6"/>' + dentro + '</g>';
+    });
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'jt-tabuleiro jt-circuito');
+    svg.setAttribute('viewBox', '0 0 ' + g.larg + ' ' + g.alt);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Circuito da Trilha, ' + Jogos.CASAS_DO_CIRCUITO + ' casas, meta de ' + plural(e.voltas, 'volta', 'voltas'));
+    svg.innerHTML = s;
+    svg.addEventListener('click', function (ev) {
+      var alvo = ev.target && ev.target.closest ? ev.target.closest('.jt-peao, .jt-dado-alvo') : null;
+      if (!alvo) return;
+      if (alvo.classList.contains('jt-dado-alvo')) rolarDado();
+      else tocarNoPeao(Number(alvo.getAttribute('data-k')));
+    });
+    svg.addEventListener('keydown', function (ev) {
+      if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.id === 'jt-dado') { ev.preventDefault(); rolarDado(); }
+    });
+    return svg;
+  }
+  /* A legenda dos tipos de casa, embaixo do tabuleiro, com o nome dos assuntos. */
+  function legendaDoCircuito(e) {
+    var lg = el('div', { class: 'jt-legenda', id: 'jt-legenda' });
+    var nCores = Math.min(e.assuntos.length, 4);
+    for (var k = 0; k < nCores; k++) lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), e.assuntos[k]]));
+    [['desafio', 'desafio: vale o dobro'], ['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']].forEach(function (t) {
+      lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa(t[0], 0), t[1]]));
+    });
+    return lg;
+  }
+  /* Os peões na casa de cada um; dois na mesma casa ficam lado a lado. */
+  function posicionarPeoesNoCircuito(menos) {
+    var e = jogoTrilha.partida.estado, g = jogoTrilha.geo || geometriaDoCircuito(), porCasa = {};
+    var casaDe = function (j) { return Jogos.casaDaPosicao(e, e.posicoes[j.id]); };
+    e.jogadores.forEach(function (j) { var c = casaDe(j); (porCasa[c] = porCasa[c] || []).push(j.id); });
+    e.jogadores.forEach(function (j, k) {
+      if (menos && menos === j.id) return;
+      var no = $('#jt-peao-' + k);
+      if (!no) return;
+      var c = casaDe(j), grupo = porCasa[c], n = grupo.length, idx = grupo.indexOf(j.id);
+      var a = ancoraNoCircuito(e, c, g), desvio = n > 1 ? (idx - (n - 1) / 2) * 54 : 0;
+      colocarPeao(no, { x: a.x + a.t.x * desvio, y: a.y + a.t.y * desvio, angulo: a.angulo });
+      var daVez = !e.fim && e.jogadores[e.vez].id === j.id;
+      no.classList.toggle('jt-da-vez', daVez);
+      if (daVez && no.parentNode && no.parentNode.lastChild !== no) no.parentNode.appendChild(no);
+    });
+  }
+  function transformDoPeao(a, sobe) { return 'translate(' + n1(a.x) + 'px, ' + n1(a.y - (sobe || 0)) + 'px)'; }
+  function colocarPeao(no, a) {
+    no.style.transform = transformDoPeao(a);
+    var ponta = no.querySelector('.jt-peao-ponta');
+    if (ponta) ponta.setAttribute('transform', 'rotate(' + a.angulo + ')');
+  }
+  /* A casa de destino acende, e as casas do caminho ganham o número (1, 2, 3...). */
+  function acenderDestino() {
+    var e = jogoTrilha.partida.estado, camada = $('#jt-contagem');
+    document.querySelectorAll('#jogo-trilha .jt-casa.jt-acesa').forEach(function (n) { n.classList.remove('jt-acesa'); });
+    if (camada) camada.innerHTML = '';
+    if (!e.dado || e.aberta) return;
+    var g = jogoTrilha.geo, casa = $('#jogo-trilha .jt-casa[data-casa="' + e.dado.casa + '"]');
+    if (casa) casa.classList.add('jt-acesa');
+    var s = '';
+    for (var n = 1; n <= e.dado.valor && e.dado.de + n <= e.meta; n++) {
+      var p = centroDaCasa(e.dado.de + n, g);
+      s += '<g class="jt-num-passo"><circle class="jt-t-num-fundo" cx="' + (p.x + 38) + '" cy="' + (p.y - 38) + '" r="17"/><text class="jt-t-num-passo" x="' + (p.x + 38) + '" y="' + (p.y - 31) +
+        '" text-anchor="middle" font-size="20">' + n + '</text></g>';
+    }
+    if (camada) camada.innerHTML = s;
+  }
+  function trocarFaceDoDado(v) {
+    var giro = $('#jt-dado-giro');
+    if (giro) giro.innerHTML = cuboDoDado(v, 110);
+  }
+  /* Rolar: o motor sorteia (com a semente da partida) e a partida guarda o
+   * resultado na hora; o dado gira cerca de 700 ms e para no número. Um toque
+   * pula o giro. A professora sem dado que sirva tira um cochilo. */
+  function rolarDado() {
+    if (!jogoTrilha || !ehCircuito() || jogoTrilha.anim || jogoTrilha.retorno || jogoTrilha.pausa) return;
+    var e = jogoTrilha.partida.estado;
+    if (e.dado || e.aberta || e.fim) return;
+    var depois;
+    try { depois = Jogos.jogar(e, { tipo: 'rolar' }); } catch (x) { return; }
+    jogoTrilha.partida.estado = depois;
+    jogoTrilha.partida.dica = false;
+    jogoTrilha.ultimoRetorno = null;
+    jogoTrilha.ultimoLance = depois.lance && depois.lance.cochilo ? depois.lance : null;
+    guardarPartida(jogoTrilha.partida);
+    if (depois.fim) { irParaOFim(); return; }
+    if (!depois.dado) { tocarSom('ainda'); desenharLadoDaTrilha(); return; }
+    var valor = depois.dado.valor;
+    jogoTrilha.ultimoDado = valor;
+    if (menosMovimento()) { trocarFaceDoDado(valor); acenderDestino(); desenharLadoDaTrilha(); return; }
+    var anim = { timers: [], jogadorId: null, girando: true, fim: null };
+    jogoTrilha.anim = anim;
+    var giro = $('#jt-dado-giro');
+    if (giro) giro.classList.add('jt-girando');
+    tocarSom('dado');
+    var faces = [3, 6, 2, 5, 1, 4, 6, 2];
+    faces.forEach(function (f, i) { anim.timers.push(setTimeout(function () { trocarFaceDoDado(f === valor ? (f % 6) + 1 : f); }, i * 85)); });
+    anim.fim = function () {
+      if (!jogoTrilha || jogoTrilha.anim !== anim) return;
+      anim.timers.forEach(clearTimeout);
+      jogoTrilha.anim = null;
+      var gg = $('#jt-dado-giro');
+      if (gg) gg.classList.remove('jt-girando');
+      trocarFaceDoDado(valor);
+      acenderDestino();
+      desenharLadoDaTrilha();
+    };
+    anim.timers.push(setTimeout(anim.fim, GIRO_DO_DADO_MS));
+    desenharLadoDaTrilha();
+  }
+  function abrirCartaDaCasa() {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
+    var e = jogoTrilha.partida.estado;
+    if (!e.dado || e.aberta || e.fim) return;
+    var depois;
+    try { depois = Jogos.jogar(e, { tipo: 'virar' }); } catch (x) { return; }
+    jogoTrilha.partida.estado = depois;
+    guardarPartida(jogoTrilha.partida);
+    if (depois.fim) { irParaOFim(); return; }
+    jogoTrilha.resposta = respostaVazia(jogoTrilha.porId[depois.aberta.cartaId]);
+    acenderDestino();
+    desenharLadoDaTrilha();
+    desenharCamadaDaTrilha();
+  }
+  /* A casa sem carta (sorte, descanso, largada): o peão anda o dado. */
+  function andarSemCarta() {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
+    var e = jogoTrilha.partida.estado;
+    if (!e.dado || e.aberta || e.fim) return;
+    var depois;
+    try { depois = Jogos.jogar(e, { tipo: 'andar' }); } catch (x) { return; }
+    jogoTrilha.partida.estado = depois;
+    guardarPartida(jogoTrilha.partida);
+    acenderDestino();
+    animarLance(depois.lance, false);
+  }
+  /* O peão pula casa a casa (200 ms por casa, num arco, só com transform) e
+   * voa pela ponte. Um toque pula tudo; com menos movimento, ele vai direto. */
+  function animarLance(lance, festejar) {
+    var e = jogoTrilha.partida.estado, g = jogoTrilha.geo;
+    var reduzir = menosMovimento();
+    var anim = { timers: [], movendo: [], jogadorId: reduzir ? null : lance.jogadorId, fim: null };
+    jogoTrilha.anim = anim;
+    jogoTrilha.ultimoLance = lance;
+    desenharCamadaDaTrilha();
+    desenharLadoDaTrilha();
+    if (festejar && !reduzir) soltarConfete();
+    if (festejar) tocarSom('acerto');
+    var k = -1;
+    e.jogadores.forEach(function (j, i) { if (j.id === lance.jogadorId) k = i; });
+    var no = $('#jt-peao-' + k), t = 0;
+    var antes = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, lance.de), g);
+    if (!reduzir && no && typeof no.animate === 'function') {
+      (lance.caminho || []).forEach(function (passo) {
+        var depois = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), de = antes;
+        if (passo.voa) {
+          var q = { p0: de, p1: depois, c: { x: (de.x + depois.x) / 2 + (g.larg / 2 - (de.x + depois.x) / 2) * 0.25, y: (de.y + depois.y) / 2 + (g.alt / 2 - (de.y + depois.y) / 2) * 0.25 - 70 } };
+          anim.timers.push(setTimeout(function () {
+            var quadros = [];
+            for (var s = 0; s <= 10; s++) { var p = pontoNaCurva(q, s / 10); quadros.push({ transform: transformDoPeao(p) }); }
+            anim.movendo.push(no.animate(quadros, { duration: VOO_DA_PONTE_MS, easing: 'ease-in-out' }));
+            colocarPeao(no, depois);
+            tocarSom('sorte');
+          }, t));
+          t += VOO_DA_PONTE_MS;
+        } else {
+          anim.timers.push(setTimeout(function () {
+            var meio = { x: (de.x + depois.x) / 2, y: (de.y + depois.y) / 2 };
+            anim.movendo.push(no.animate([{ transform: transformDoPeao(de) }, { transform: transformDoPeao(meio, 34), offset: 0.5 }, { transform: transformDoPeao(depois) }],
+              { duration: PULO_DO_PEAO_MS, easing: 'ease-in-out' }));
+            colocarPeao(no, depois);
+            tocarSom('passo');
+          }, t));
+          t += PULO_DO_PEAO_MS;
+        }
+        antes = depois;
+      });
+    }
+    anim.fim = function () {
+      if (!jogoTrilha || jogoTrilha.anim !== anim) return;
+      anim.timers.forEach(clearTimeout);
+      anim.movendo.forEach(function (a) { try { a.cancel(); } catch (x) { /* já acabou */ } });
+      jogoTrilha.anim = null;
+      tirarConfete();
+      jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
+      jogoTrilha.retorno = null;
+      if (lance.surpresas && lance.surpresas.length) tocarSom('sorte');
+      desenharLadoDaTrilha();
+      var fim = jogoTrilha.partida.estado.fim;
+      if (fim) { if (fim.motivo === 'chegada') tocarSom('chegada'); irParaOFim(); }
+    };
+    var dura = Math.max(festejar && !reduzir ? COMEMORACAO_MS : 0, t + 120);
+    anim.timers.push(setTimeout(anim.fim, reduzir ? 0 : dura));
+  }
+  var NOMES_DAS_CASAS = { assunto: 'uma casa de assunto', desafio: 'o desafio', atalho: 'o atalho', sorte: 'a sorte', descanso: 'o descanso', largada: 'a largada', chegada: 'a chegada' };
+  var ACOES_DAS_CASAS = { sorte: 'Ir para a sorte', descanso: 'Ir descansar', largada: 'Ir para a largada' };
+  var FRASES_DAS_SURPRESAS = { avanca1: 'avança 1 casa', avanca2: 'avança 2 casas', mais_uma: 'rola o dado de novo', escudo: 'ganhou um escudo: o próximo desafio vem mais leve' };
+  function nomeDaCasaDoDado(e) {
+    if (e.dado.tipo === 'assunto') { var c = e.circuito[e.dado.casa]; var a = e.assuntos[c.assunto]; return a ? 'uma casa de ' + a : NOMES_DAS_CASAS.assunto; }
+    return NOMES_DAS_CASAS[e.dado.tipo] || 'a casa';
+  }
+  function fraseDoCircuito() {
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, lance = jogoTrilha.ultimoLance, vez = e.jogadores[e.vez];
+    if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
+    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
+    if (ret && ret.resultado === 'errado') return 'Essa carta volta daqui a 3 rodadas.';
+    var partes = [];
+    if (lance && lance.cochilo) partes.push('A professora tirou um cochilo.');
+    else if (lance && !jogoTrilha.anim) {
+      var quem = jogadorDaTrilha(lance.jogadorId).nome;
+      var passou = (lance.caminho || []).some(function (p) { return !p.voa && p.casa % Jogos.CASAS_DO_CIRCUITO === 0 && p.casa < e.meta; });
+      (lance.surpresas || []).forEach(function (s, i) {
+        var deOnde = i === 0 && passou ? 'Passou pela largada! ' : i === 0 && lance.casa === 'sorte' ? 'Sorte! ' : '';
+        partes.push(deOnde + 'Surpresa: ' + quem + ' ' + FRASES_DAS_SURPRESAS[s] + '.');
+      });
+      if (lance.casa === 'descanso') partes.push('Um respiro para ' + quem + '.');
+    }
+    if (jogoTrilha.ultimoRetorno && jogoTrilha.ultimoRetorno.ultimaVoltaAgora && e.ultimaVolta) partes.push('Última volta! ' + jogadorDaTrilha(e.ultimaVolta.jogadorId).nome + ' entrou na volta final.');
+    if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
+    else if (e.dado) {
+      partes.push('Tirou ' + e.dado.valor + '! Vai para ' + nomeDaCasaDoDado(e) + '.');
+      if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dobro.');
+    } else partes.push(partes.length ? 'Agora é a vez de ' + vez.nome + '.' : comPipa() ? 'Sua vez, ' + vez.nome + '! Toque no dado para rolar.' : 'Vez de ' + vez.nome + '. Toque no dado ou no botão.');
+    return partes.join(' ');
+  }
+  function desenharLadoDoCircuito(lado) {
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, anim = jogoTrilha.anim;
+    var vez = e.jogadores[e.vez];
+    var festa = anim && !anim.girando && ret && ret.resultado === 'certo';
+    if (festa) {
+      var jr = jogadorDaTrilha(ret.jogadorId);
+      lado.appendChild(el('div', { class: 'jt-cartao jt-festa', id: 'jt-festa', role: 'status' }, [
+        peaoPequeno(jr, 'jt-peao-grande', 'feliz'),
+        el('div', { class: 'jt-festa-tit', texto: comPipa() ? 'Mandou bem, ' + jr.nome + '!' : 'Boa, ' + jr.nome + '.' }),
+        el('span', { class: 'jt-mais' }, [iconeDoJogo(ret.andou ? 'estrela' : 'ponte'), ret.andou ? '+ ' + plural(ret.andou, 'casa', 'casas') : 'Cruzou a ponte'])
+      ]));
+    } else if (e.dado && !e.aberta && !(anim && anim.girando)) {
+      // o dado parou: o número, a casa de destino e o que fazer
+      var temCarta = ['assunto', 'desafio', 'atalho', 'chegada'].indexOf(e.dado.tipo) >= 0;
+      var mini = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      mini.setAttribute('class', 'jt-dado-mini');
+      mini.setAttribute('viewBox', '-70 -70 140 140');
+      mini.setAttribute('aria-hidden', 'true');
+      mini.innerHTML = cuboDoDado(e.dado.valor, 96);
+      lado.appendChild(el('div', { class: 'jt-cartao jt-tirou', id: 'jt-tirou', role: 'status' }, [
+        el('div', { class: 'jt-tirou-topo' }, [mini, el('div', { class: 'jt-vez-texto' }, [
+          el('div', { class: 'jt-tirou-num', id: 'jt-tirou-num', texto: 'Tirou ' + e.dado.valor + '!' }),
+          el('div', { class: 'jt-tirou-casa', texto: 'Vai para ' + nomeDaCasaDoDado(e) + '.' })])]),
+        el('button', { type: 'button', class: 'jt-principal', id: temCarta ? 'jt-abrir-carta' : 'jt-andar', 'data-casa': e.dado.tipo, aoClick: temCarta ? abrirCartaDaCasa : andarSemCarta },
+          [iconeDoJogo(temCarta ? 'cartas' : e.dado.tipo === 'descanso' ? 'lua' : e.dado.tipo === 'sorte' ? 'presente' : 'bandeira'), temCarta ? 'Abrir a carta' : ACOES_DAS_CASAS[e.dado.tipo]])
+      ]));
+    } else {
+      lado.appendChild(el('div', { class: 'jt-cartao jt-vez', id: 'jt-vez' }, [
+        peaoPequeno(vez, 'jt-peao-grande'),
+        el('div', { class: 'jt-vez-texto' }, [el('small', { texto: 'Agora é a vez de' }), el('div', { class: 'jt-vez-nome', id: 'jt-vez-nome', texto: vez.nome })])
+      ]));
+      var podeRolar = !e.aberta && !anim && !ret && !e.fim && !e.dado;
+      lado.appendChild(el('button', { type: 'button', class: 'jt-principal jt-rolar', id: 'jt-rolar', disabled: !podeRolar, aoClick: rolarDado },
+        [iconeDoJogo('dado'), anim && anim.girando ? 'Rolando...' : 'Rolar o dado']));
+    }
+    lado.appendChild(el('div', { class: 'jt-cartao jt-regra' }, [
+      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic ok' }, [iconeDoJogo('certo')]), el('span', {}, [el('b', { texto: 'Acertou: ' }), 'anda o dado e mais 1'])]),
+      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic' }, [iconeDoJogo('volta')]), el('span', {}, [el('b', { texto: 'Errou: ' }), 'fica na casa, não volta'])])
+    ]));
+    var placar = el('div', { class: 'jt-cartao jt-placar', id: 'jt-placar' });
+    e.jogadores.forEach(function (j) {
+      var pos = e.posicoes[j.id], volta = Jogos.voltaDaPosicao(e, pos), casa = Jogos.casaDaPosicao(e, pos);
+      var barras = el('div', { class: 'jt-voltas', 'aria-hidden': 'true' });
+      for (var v = 0; v < e.voltas; v++) {
+        var cheio = Math.max(0, Math.min(1, (pos - v * Jogos.CASAS_DO_CIRCUITO) / Jogos.CASAS_DO_CIRCUITO));
+        barras.appendChild(el('div', { class: 'jt-trilho' }, [el('b', { style: 'width:' + Math.round(cheio * 100) + '%;background:' + corDoJogador(j.id) })]));
+      }
+      placar.appendChild(el('div', { class: 'jt-jog', 'data-jogador': j.id }, [
+        peaoPequeno(j),
+        el('div', { class: 'jt-jog-texto' }, [
+          el('div', { class: 'jt-jog-nome', texto: j.nome }),
+          el('div', { class: 'jt-jog-onde', texto: pos >= e.meta ? 'Completou ' + plural(e.voltas, 'volta', 'voltas') : 'Volta ' + volta + ' de ' + e.voltas + ', casa ' + casa }),
+          barras
+        ])
+      ]));
+    });
+    placar.appendChild(el('span', { class: 'jt-monte-conta', id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }));
+    lado.appendChild(placar);
+    lado.appendChild(el('div', { class: 'jt-fala' }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: fraseDoCircuito() })]));
+    var ultima = $('#jt-ultima-volta');
+    if (ultima) ultima.hidden = !Jogos.naUltimaVolta(e);
+    posicionarPeoesNoCircuito(anim && !anim.girando ? anim.jogadorId : null);
+  }
+  /* O que a carta vale no circuito: o dado + 1 (a dica tira 1), o dobro no
+   * desafio, a ponte no atalho; sem nunca passar da meta. */
+  function valeNoCircuito(e, dica) {
+    var a = e.aberta, d = a.dado, pos = e.posicoes[a.jogadorId], extra = Jogos.temAjuda(e, a.jogadorId) ? 1 : 0;
+    if (a.tipo === 'atalho' && !dica) return { ponte: true, extra: extra };
+    var casas = a.tipo === 'desafio' ? 2 * (d + 1) - (dica ? 1 : 0) : a.tipo === 'atalho' ? d : d + 1 - (dica ? 1 : 0);
+    return { casas: Math.max(0, Math.min(e.meta - pos, casas + extra)) };
+  }
+
   function desenharJogoTrilha() {
     var raiz = $('#jogo-trilha');
     if (!raiz || !jogoTrilha) return;
@@ -36938,19 +37545,24 @@
     raiz.classList.toggle('jt-menos-movimento', !!jogoTrilha.partida.menosMovimento);
     // J3: o visual (lúdico, do meio ou sóbrio) muda só os tokens da janela
     $('#modal-jogo-trilha').setAttribute('data-visual', visualDaTrilha());
+    var circuito = e.modo === 'circuito';
+    raiz.classList.toggle('jt-com-circuito', circuito);
     raiz.appendChild(el('div', { class: 'jt-barra' }, [
       el('button', { type: 'button', class: 'jt-redondo', id: 'jt-sair', 'aria-label': 'Sair', aoClick: pausarTrilha }, [iconeDoJogo('sair')]),
       el('h2', { class: 'jt-titulo', texto: 'Trilha de Cartas' }),
       el('span', { class: 'jt-ultima', id: 'jt-ultima-volta', role: 'status', hidden: !Jogos.naUltimaVolta(e) }, [iconeDoJogo('estrela'), 'Última volta']),
+      // J4: o som, com o rótulo à vista
+      botaoDoSom(),
       el('button', { type: 'button', class: 'jt-redondo', id: 'jt-pausar', 'aria-label': 'Pausar', aoClick: pausarTrilha }, [iconeDoJogo('pausa')])
     ]));
     raiz.appendChild(el('div', { class: 'jt-jogo' }, [
-      el('div', { class: 'jt-mesa', id: 'jt-mesa' }, [tabuleiroDaTrilha(e)]),
+      el('div', { class: 'jt-mesa', id: 'jt-mesa' }, circuito ? [tabuleiroDoCircuito(e), legendaDoCircuito(e)] : [tabuleiroDaTrilha(e)]),
       el('div', { class: 'jt-lado', id: 'jt-lado' })
     ]));
     raiz.appendChild(el('div', { class: 'jt-camada', id: 'jt-camada' }));
     desenharLadoDaTrilha();
     posicionarPeoes();
+    if (circuito) acenderDestino();
     desenharCamadaDaTrilha();
   }
   function peaoPequeno(j, classe, expr) {
@@ -36996,6 +37608,7 @@
     if (!lado || !jogoTrilha) return;
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, anim = jogoTrilha.anim;
     lado.innerHTML = '';
+    if (e.modo === 'circuito') { desenharLadoDoCircuito(lado); return; }
     var vez = e.jogadores[e.vez];
     var festa = anim && ret && ret.resultado === 'certo';
     if (festa) {
@@ -37093,18 +37706,34 @@
     var bb = jogoTrilha.baralho.baralho;
     var vale = Math.max(0, (c.premio || 2) - (jogoTrilha.partida.dica ? 1 : 0));
     var caixa = el('div', { class: 'jt-carta jt-tipo-' + c.tipo + (ret ? ' jt-com-retorno' : ''), id: 'jt-carta', 'data-carta': c.id, role: 'dialog', 'aria-label': 'Carta: ' + c.comando });
+    /* J4: no circuito, a carta vale o que a casa diz (o dado + 1, o dobro no
+     * desafio, a ponte no atalho), e o selo diz de que casa ela veio. */
+    var premio = [iconeDoJogo('estrela'), 'Vale ' + plural(vale, 'casa', 'casas')], selo = null;
+    if (e.modo === 'circuito' && !ret && e.aberta) {
+      var v = valeNoCircuito(e, !!jogoTrilha.partida.dica);
+      premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais 1' : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
+      if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dobro']);
+      else if (e.aberta.tipo === 'atalho') selo = el('span', { class: 'jt-tag jt-tag-atalho', id: 'jt-selo-atalho' }, [iconeDoJogo('ponte'), 'Atalho']);
+    }
     caixa.appendChild(el('div', { class: 'jt-carta-topo' }, [
+      selo,
       bb.materia ? el('span', { class: 'jt-tag jt-tag-mat', texto: bb.materia }) : null,
       c.assunto ? el('span', { class: 'jt-tag', texto: c.assunto }) : null,
       bb.ano ? el('span', { class: 'jt-tag', texto: bb.ano }) : null,
-      el('span', { class: 'jt-premio', id: 'jt-premio' }, [iconeDoJogo('estrela'), 'Vale ' + plural(vale, 'casa', 'casas')])
+      el('span', { class: 'jt-premio', id: 'jt-premio' }, premio)
     ]));
     caixa.appendChild(el('h3', { class: 'jt-comando', texto: c.comando }));
     if (c.enunciado) caixa.appendChild(el('p', { class: 'jt-enunciado' }, textoComFracoes(c.enunciado)));
-    var fig = figuraDaCarta(c.figura);
-    if (fig) { fig.setAttribute('class', 'jg-figura jt-figura'); caixa.appendChild(fig); }
-    if (ret) { caixa.appendChild(retornoDaCarta(c, it, ret, jog)); return caixa; }
-    caixa.appendChild(respostaNaCarta(c, it));
+    /* A figura fica ao lado da resposta (grande o bastante para ler a escala),
+     * e não em cima dela, para a carta caber sem rolar. */
+    var fig = figuraDaCarta(c.figura), lugar = caixa;
+    if (fig) {
+      fig.setAttribute('class', fig.getAttribute('class') + ' jt-figura');
+      lugar = el('div', { class: 'jt-miolo-figura' });
+      caixa.appendChild(el('div', { class: 'jt-com-figura' }, [fig, lugar]));
+    }
+    if (ret) { lugar.appendChild(retornoDaCarta(c, it, ret, jog)); return caixa; }
+    lugar.appendChild(respostaNaCarta(c, it));
     var apoios = el('div', { class: 'jt-apoios' });
     if (c.dica) {
       if (jogoTrilha.partida.dica) apoios.appendChild(el('p', { class: 'jt-dica', id: 'jt-dica-texto' }, [iconeDoJogo('lampada')].concat(textoComFracoes(c.dica))));
@@ -37112,7 +37741,7 @@
         apoios.appendChild(el('button', { type: 'button', class: 'jt-leve', id: 'jt-quero-dica', aoClick: function () {
           jogoTrilha.partida.dica = true; guardarPartida(jogoTrilha.partida); desenharCamadaDaTrilha();
         } }, [iconeDoJogo('lampada'), 'Quero uma dica']));
-        apoios.appendChild(el('span', { class: 'jt-dica-custo', texto: 'a dica vale 1 casa a menos' }));
+        apoios.appendChild(el('span', { class: 'jt-dica-custo', texto: e.modo === 'circuito' && e.aberta && e.aberta.tipo === 'atalho' ? 'com a dica, anda o dado e não cruza a ponte' : 'a dica vale 1 casa a menos' }));
       }
     }
     apoios.appendChild(el('span', { class: 'jt-de-quem' }, ['Carta de ' + jog.nome, peaoPequeno(jog)]));
@@ -37309,7 +37938,17 @@
     jogoTrilha.resposta = null;
     jogoTrilha.retorno = { cartaId: antes.aberta.cartaId, jogadorId: jogId, resultado: resultado, resposta: respostaTexto, detalhe: detalhe || {},
       andou: reg.andou, surpresa: depois.surpresa, ultimaVoltaAgora: !antes.ultimaVolta && !!depois.ultimaVolta };
-    if (resultado === 'errado') { desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
+    if (depois.modo === 'circuito') {
+      // J4: o erro mostra a resposta (o "ainda não", suave); o acerto e o em parte pulam casa a casa
+      jogoTrilha.ultimoLance = depois.lance;
+      if (resultado === 'errado') { tocarSom('ainda'); acenderDestino(); desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
+      acenderDestino();
+      animarLance(depois.lance, resultado === 'certo');
+      return;
+    }
+    // J4 (lente B): o som também na trilha linear
+    if (resultado === 'errado') { tocarSom('ainda'); desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
+    if (resultado === 'certo') tocarSom('acerto');
     andarPeao(jogId, antes.posicoes[jogId], depois.posicoes[jogId], resultado === 'certo');
   }
   function continuarDepoisDoErro() {
@@ -37338,10 +37977,13 @@
       tirarConfete();
       jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
       jogoTrilha.retorno = null;
+      if (jogoTrilha.ultimoRetorno && jogoTrilha.ultimoRetorno.surpresa) tocarSom('sorte');
       desenharLadoDaTrilha();
-      if (jogoTrilha.partida.estado.fim) irParaOFim();
+      var fimLinear = jogoTrilha.partida.estado.fim;
+      if (fimLinear) { if (fimLinear.motivo === 'chegada') tocarSom('chegada'); irParaOFim(); }
     };
-    if (!reduzir) passos.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); }, i * PASSO_DO_PEAO_MS)); });
+    if (!reduzir) passos.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); tocarSom('passo'); }, i * PASSO_DO_PEAO_MS)); });
+    else if (passos.length) tocarSom('passo');
     var dura = Math.max(festejar ? COMEMORACAO_MS : 0, passos.length * PASSO_DO_PEAO_MS + 80);
     anim.timers.push(setTimeout(anim.fim, dura));
   }
@@ -37429,7 +38071,8 @@
     (f.baralho.cartas || []).forEach(function (c) { porId[c.id] = c; });
     var titulo;
     var motivo = e.fim ? e.fim.motivo : 'encerrada';
-    if (motivo === 'chegada') titulo = e.fim.vencedor === p.alunoId ? aluno.nome + ' chegou ao fim da Trilha' : jogadorDoEstado(e, e.fim.vencedor).nome + ' chegou primeiro ao fim da Trilha';
+    if (motivo === 'chegada' && e.modo === 'circuito') titulo = (e.fim.vencedor === p.alunoId ? aluno.nome : jogadorDoEstado(e, e.fim.vencedor).nome) + ' completou ' + (e.voltas > 1 ? 'as ' + e.voltas + ' voltas' : 'a volta');
+    else if (motivo === 'chegada') titulo = e.fim.vencedor === p.alunoId ? aluno.nome + ' chegou ao fim da Trilha' : jogadorDoEstado(e, e.fim.vencedor).nome + ' chegou primeiro ao fim da Trilha';
     else if (motivo === 'monte') titulo = 'As cartas acabaram';
     else titulo = 'Partida encerrada';
     var min = minutosDaPartida(e);
