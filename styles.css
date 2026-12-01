@@ -4911,9 +4911,9 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-sombra-pilha: rgba(59,42,74,.25); --jogo-sombra-carta-1: rgba(0,0,0,.18); --jogo-sombra-carta-2: rgba(40, 20, 60, .35);
   --jogo-anel: rgba(139,108,240,.18);
 }
-/* As letras da Trilha (OFL 1.1; a licença está em fontes/): só dentro do jogo. */
-@font-face { font-family: "Baloo 2"; src: url(fontes/Baloo2-latin.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
-@font-face { font-family: "Nunito"; src: url(fontes/Nunito-latin.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+/* As letras da Trilha (OFL 1.1; a licença está em letras/): só dentro do jogo. */
+@font-face { font-family: "Baloo 2"; src: url(letras/Baloo2-latin.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(letras/Nunito-latin.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
 
 /* 1. o bloco Jogar na janela da aula (o lugar vazio não ocupa nada) */
 .ja-lugar:empty { display: none; }

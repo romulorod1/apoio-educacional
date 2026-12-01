@@ -1623,7 +1623,7 @@
       fecharLadoALado();
       return;
     }
-    if (topo.id === 'modal-jogo-trilha' && trilha && !trilha.pausa) {
+    if (topo.id === 'modal-jogo-trilha' && jogoTrilha && !jogoTrilha.pausa) {
       // os jogos (J2): o Voltar na Trilha abre a pausa; o segundo Voltar fecha (a partida fica guardada)
       history.pushState({ apoioModal: topo.token }, '');
       pausarTrilha();
@@ -36183,7 +36183,7 @@
   var OPCOES_DO_MONTE = [['novas', 'Só as novas'], ['novas_e_erradas', 'Novas e as que errou'], ['repetir', 'Pode repetir']];
   var PASSO_DO_PEAO_MS = 190, COMEMORACAO_MS = 1200;
   var jogoComecar = null;   // a janela de começar
-  var trilha = null;        // a partida aberta na Trilha
+  var jogoTrilha = null;        // a partida aberta na Trilha
   var jogoFim = null;       // a janela do resultado
 
   /* Os desenhos só do jogo, no traço do maquete aprovado (não são do sistema). */
@@ -36443,14 +36443,14 @@
 
   // ---------- 3. a Trilha ----------
   function corDoJogador(id) {
-    var papel = trilha && trilha.partida.papeis ? trilha.partida.papeis[id] : null;
-    return CORES_DOS_PAPEIS[papel] || (trilha && id === trilha.partida.alunoId ? CORES_DOS_PAPEIS.aluno : '#3B2A4A');
+    var papel = jogoTrilha && jogoTrilha.partida.papeis ? jogoTrilha.partida.papeis[id] : null;
+    return CORES_DOS_PAPEIS[papel] || (jogoTrilha && id === jogoTrilha.partida.alunoId ? CORES_DOS_PAPEIS.aluno : '#3B2A4A');
   }
   function jogadorDaTrilha(id) {
-    return (trilha.partida.estado.jogadores.filter(function (j) { return j.id === id; })[0]) || { id: id, nome: '?' };
+    return (jogoTrilha.partida.estado.jogadores.filter(function (j) { return j.id === id; })[0]) || { id: id, nome: '?' };
   }
   function menosMovimento() {
-    if (trilha && trilha.partida.menosMovimento) return true;
+    if (jogoTrilha && jogoTrilha.partida.menosMovimento) return true;
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
   function abrirTrilha(partida) {
@@ -36465,18 +36465,18 @@
     e.voltam = e.voltam.filter(function (v) { return porId[v.cartaId]; });
     if (e.aberta && !porId[e.aberta.cartaId]) e.aberta = null;
     if (e.fim) { abrirFimDoJogo(partida); return; }
-    trilha = { partida: partida, baralho: item.dado, porId: porId, resposta: null, retorno: null, ultimoRetorno: null, anim: null, pausa: false, engolir: false };
-    if (e.aberta) trilha.resposta = respostaVazia(porId[e.aberta.cartaId]);
-    desenharTrilha();
+    jogoTrilha = { partida: partida, baralho: item.dado, porId: porId, resposta: null, retorno: null, ultimoRetorno: null, anim: null, pausa: false, engolir: false };
+    if (e.aberta) jogoTrilha.resposta = respostaVazia(porId[e.aberta.cartaId]);
+    desenharJogoTrilha();
     abrirModal('modal-jogo-trilha');
   }
   /* Fechada por qualquer caminho (Continuar depois, o Voltar do aparelho): a
    * partida já está guardada a cada jogada; a animação termina e o bloco Jogar
    * da aula passa a dizer Continuar. */
   function trilhaFechou() {
-    if (trilha && trilha.anim) { trilha.anim.timers.forEach(clearTimeout); trilha.anim = null; }
-    if (trilha) guardarPartida(trilha.partida);
-    trilha = null;
+    if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.anim.timers.forEach(clearTimeout); jogoTrilha.anim = null; }
+    if (jogoTrilha) guardarPartida(jogoTrilha.partida);
+    jogoTrilha = null;
     tirarConfete();
     setTimeout(atualizarBlocoJogar, 0);
   }
@@ -36487,10 +36487,10 @@
     /* A comemoração e o peão andando: um toque em qualquer lugar pula, e esse
      * toque não vale como clique (não pega carta sem querer). */
     raiz.addEventListener('pointerdown', function () {
-      if (trilha && trilha.anim) { trilha.engolir = true; trilha.anim.fim(); }
+      if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.engolir = true; jogoTrilha.anim.fim(); }
     }, true);
     raiz.addEventListener('click', function (ev) {
-      if (trilha && trilha.engolir) { trilha.engolir = false; ev.stopPropagation(); ev.preventDefault(); }
+      if (jogoTrilha && jogoTrilha.engolir) { jogoTrilha.engolir = false; ev.stopPropagation(); ev.preventDefault(); }
     }, true);
     /* O tablet girou: o tabuleiro escolhe de novo quantas casas por linha (só o
      * desenho; a partida não muda). */
@@ -36498,14 +36498,14 @@
     window.addEventListener('resize', function () {
       clearTimeout(espera);
       espera = setTimeout(function () {
-        if (!trilha || !$('#modal-jogo-trilha').classList.contains('aberto')) return;
-        var cols = colunasDaTrilha(trilha.partida.estado.casas), mesa = $('#jt-mesa');
-        if (cols === trilha.colunas || !mesa) return;
-        if (trilha.anim) trilha.anim.fim();
-        if (!trilha) return;
-        trilha.colunas = cols;
+        if (!jogoTrilha || !$('#modal-jogo-trilha').classList.contains('aberto')) return;
+        var cols = colunasDaTrilha(jogoTrilha.partida.estado.casas), mesa = $('#jt-mesa');
+        if (cols === jogoTrilha.colunas || !mesa) return;
+        if (jogoTrilha.anim) jogoTrilha.anim.fim();
+        if (!jogoTrilha) return;
+        jogoTrilha.colunas = cols;
         mesa.innerHTML = '';
-        mesa.appendChild(tabuleiroDaTrilha(trilha.partida.estado));
+        mesa.appendChild(tabuleiroDaTrilha(jogoTrilha.partida.estado));
         posicionarPeoes();
       }, 150);
     });
@@ -36530,7 +36530,7 @@
     }
     return melhor;
   }
-  function geometriaDaPartida() { return geometriaDaTrilha(trilha.partida.estado.casas, trilha.colunas); }
+  function geometriaDaPartida() { return geometriaDaTrilha(jogoTrilha.partida.estado.casas, jogoTrilha.colunas); }
   function pontoDaCasa(i, g) {
     var linha = Math.floor(i / g.cols), col = i % g.cols;
     if (linha % 2 === 1) col = g.cols - 1 - col;
@@ -36600,8 +36600,8 @@
   /* Os peões na casa de cada um; dois na mesma casa ficam lado a lado. O que
    * está andando (o da animação) não é mexido aqui. */
   function posicionarPeoes(menos) {
-    if (!trilha) return;
-    var e = trilha.partida.estado, g = geometriaDaPartida(), porCasa = {};
+    if (!jogoTrilha) return;
+    var e = jogoTrilha.partida.estado, g = geometriaDaPartida(), porCasa = {};
     e.jogadores.forEach(function (j) { (porCasa[e.posicoes[j.id]] = porCasa[e.posicoes[j.id]] || []).push(j.id); });
     e.jogadores.forEach(function (j, k) {
       if (menos && menos === j.id) return;
@@ -36616,7 +36616,7 @@
     });
   }
   function moverPeaoPara(jogadorId, casa) {
-    var e = trilha.partida.estado, g = geometriaDaPartida();
+    var e = jogoTrilha.partida.estado, g = geometriaDaPartida();
     e.jogadores.forEach(function (j, k) {
       if (j.id !== jogadorId) return;
       var no = $('#jt-peao-' + k);
@@ -36624,14 +36624,14 @@
     });
   }
 
-  function desenharTrilha() {
+  function desenharJogoTrilha() {
     var raiz = $('#jogo-trilha');
-    if (!raiz || !trilha) return;
+    if (!raiz || !jogoTrilha) return;
     ligarTrilha();
-    var e = trilha.partida.estado;
-    trilha.colunas = colunasDaTrilha(e.casas);
+    var e = jogoTrilha.partida.estado;
+    jogoTrilha.colunas = colunasDaTrilha(e.casas);
     raiz.innerHTML = '';
-    raiz.classList.toggle('jt-menos-movimento', !!trilha.partida.menosMovimento);
+    raiz.classList.toggle('jt-menos-movimento', !!jogoTrilha.partida.menosMovimento);
     raiz.appendChild(el('div', { class: 'jt-barra' }, [
       el('button', { type: 'button', class: 'jt-redondo', id: 'jt-sair', 'aria-label': 'Sair', aoClick: pausarTrilha }, [iconeDoJogo('sair')]),
       el('h2', { class: 'jt-titulo', texto: 'Trilha de Cartas' }),
@@ -36652,7 +36652,7 @@
     return el('span', { class: 'jt-peao-mini ' + (classe || ''), style: 'border-color:' + cor + ';color:' + cor, 'aria-hidden': 'true', texto: inicialDe(j.nome) });
   }
   function fraseDaPipa() {
-    var e = trilha.partida.estado, ret = trilha.retorno, ult = trilha.ultimoRetorno;
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, ult = jogoTrilha.ultimoRetorno;
     var vez = e.jogadores[e.vez];
     if (ret && ret.resultado === 'certo') return 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
     if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda 1 casa.';
@@ -36669,8 +36669,8 @@
   }
   function desenharLadoDaTrilha() {
     var lado = $('#jt-lado');
-    if (!lado || !trilha) return;
-    var e = trilha.partida.estado, ret = trilha.retorno, anim = trilha.anim;
+    if (!lado || !jogoTrilha) return;
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, anim = jogoTrilha.anim;
     lado.innerHTML = '';
     var vez = e.jogadores[e.vez];
     var festa = anim && ret && ret.resultado === 'certo';
@@ -36700,7 +36700,7 @@
     e.jogadores.forEach(function (j) {
       var ultimo = null;
       e.registros.forEach(function (r) { if (r.jogadorId === j.id) ultimo = r; });
-      var assunto = ultimo && trilha.porId[ultimo.cartaId] ? trilha.porId[ultimo.cartaId].assunto : '';
+      var assunto = ultimo && jogoTrilha.porId[ultimo.cartaId] ? jogoTrilha.porId[ultimo.cartaId].assunto : '';
       var pos = e.posicoes[j.id];
       placar.appendChild(el('div', { class: 'jt-jog', 'data-jogador': j.id }, [
         peaoPequeno(j),
@@ -36730,30 +36730,30 @@
     return {};
   }
   function pegarCarta() {
-    if (!trilha || trilha.anim || trilha.retorno) return;
-    var e = trilha.partida.estado;
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
+    var e = jogoTrilha.partida.estado;
     if (e.aberta || e.fim) return;
     var depois;
     try { depois = Jogos.jogar(e, { tipo: 'virar' }); } catch (x) { return; }
-    trilha.partida.estado = depois;
-    trilha.partida.dica = false;
-    trilha.ultimoRetorno = null;
-    guardarPartida(trilha.partida);
+    jogoTrilha.partida.estado = depois;
+    jogoTrilha.partida.dica = false;
+    jogoTrilha.ultimoRetorno = null;
+    guardarPartida(jogoTrilha.partida);
     if (depois.fim) { irParaOFim(); return; }
-    trilha.resposta = respostaVazia(trilha.porId[depois.aberta.cartaId]);
+    jogoTrilha.resposta = respostaVazia(jogoTrilha.porId[depois.aberta.cartaId]);
     desenharLadoDaTrilha();
     desenharCamadaDaTrilha();
   }
   function desenharCamadaDaTrilha() {
     var camada = $('#jt-camada');
-    if (!camada || !trilha) return;
+    if (!camada || !jogoTrilha) return;
     camada.innerHTML = '';
-    var e = trilha.partida.estado, ret = trilha.retorno;
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno;
     /* A entrada (220 ms) é só de quem abre agora: redesenhar a mesma carta (uma
      * tecla, a dica, o erro) não a repete. */
-    var chave = trilha.pausa ? 'pausa' : ((ret && ret.resultado === 'errado') || (!ret && e.aberta)) ? 'carta:' + (ret ? ret.cartaId : e.aberta.cartaId) : null;
-    var jaEstava = chave !== null && chave === trilha.camada;
-    trilha.camada = chave;
+    var chave = jogoTrilha.pausa ? 'pausa' : ((ret && ret.resultado === 'errado') || (!ret && e.aberta)) ? 'carta:' + (ret ? ret.cartaId : e.aberta.cartaId) : null;
+    var jaEstava = chave !== null && chave === jogoTrilha.camada;
+    jogoTrilha.camada = chave;
     if (!chave) return;
     var miolo = chave === 'pausa' ? pausaDaTrilha() : cartaDaTrilha();
     if (jaEstava) miolo.classList.add('jt-ja-aberta');
@@ -36761,12 +36761,12 @@
     camada.appendChild(miolo);
   }
   function cartaDaTrilha() {
-    var e = trilha.partida.estado, ret = trilha.retorno;
+    var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno;
     var cartaId = ret ? ret.cartaId : e.aberta.cartaId;
-    var c = trilha.porId[cartaId], it = trilha.partida.itens[cartaId] || {};
+    var c = jogoTrilha.porId[cartaId], it = jogoTrilha.partida.itens[cartaId] || {};
     var jog = jogadorDaTrilha(ret ? ret.jogadorId : e.aberta.jogadorId);
-    var bb = trilha.baralho.baralho;
-    var vale = Math.max(0, (c.premio || 2) - (trilha.partida.dica ? 1 : 0));
+    var bb = jogoTrilha.baralho.baralho;
+    var vale = Math.max(0, (c.premio || 2) - (jogoTrilha.partida.dica ? 1 : 0));
     var caixa = el('div', { class: 'jt-carta jt-tipo-' + c.tipo + (ret ? ' jt-com-retorno' : ''), id: 'jt-carta', 'data-carta': c.id, role: 'dialog', 'aria-label': 'Carta: ' + c.comando });
     caixa.appendChild(el('div', { class: 'jt-carta-topo' }, [
       bb.materia ? el('span', { class: 'jt-tag jt-tag-mat', texto: bb.materia }) : null,
@@ -36782,10 +36782,10 @@
     caixa.appendChild(respostaNaCarta(c, it));
     var apoios = el('div', { class: 'jt-apoios' });
     if (c.dica) {
-      if (trilha.partida.dica) apoios.appendChild(el('p', { class: 'jt-dica', id: 'jt-dica-texto' }, [iconeDoJogo('lampada')].concat(textoComFracoes(c.dica))));
+      if (jogoTrilha.partida.dica) apoios.appendChild(el('p', { class: 'jt-dica', id: 'jt-dica-texto' }, [iconeDoJogo('lampada')].concat(textoComFracoes(c.dica))));
       else {
         apoios.appendChild(el('button', { type: 'button', class: 'jt-leve', id: 'jt-quero-dica', aoClick: function () {
-          trilha.partida.dica = true; guardarPartida(trilha.partida); desenharCamadaDaTrilha();
+          jogoTrilha.partida.dica = true; guardarPartida(jogoTrilha.partida); desenharCamadaDaTrilha();
         } }, [iconeDoJogo('lampada'), 'Quero uma dica']));
         apoios.appendChild(el('span', { class: 'jt-dica-custo', texto: 'a dica vale 1 casa a menos' }));
       }
@@ -36796,7 +36796,7 @@
   }
   var LETRAS = ['A', 'B', 'C', 'D'];
   function respostaNaCarta(c, it) {
-    var r = trilha.resposta || (trilha.resposta = respostaVazia(c));
+    var r = jogoTrilha.resposta || (jogoTrilha.resposta = respostaVazia(c));
     if (c.tipo === 'alternativas') {
       var ordem = Array.isArray(it.ordem) ? it.ordem : (c.alternativas || []).map(function (_, i) { return i; });
       var grade = el('div', { class: 'jt-alts' });
@@ -36968,53 +36968,53 @@
   }
 
   function responderCarta(resultado, respostaTexto, detalhe) {
-    if (!trilha || trilha.anim || trilha.retorno) return;
-    var antes = trilha.partida.estado;
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
+    var antes = jogoTrilha.partida.estado;
     if (!antes.aberta) return;
     var depois;
     try {
-      depois = Jogos.jogar(antes, { tipo: 'responder', resultado: resultado, dica: !!trilha.partida.dica,
+      depois = Jogos.jogar(antes, { tipo: 'responder', resultado: resultado, dica: !!jogoTrilha.partida.dica,
         resposta: respostaTexto === null || respostaTexto === undefined ? undefined : respostaTexto, em: new Date().toISOString() });
     } catch (x) { return; }
     var jogId = antes.aberta.jogadorId;
     var reg = depois.registros[depois.registros.length - 1];
-    trilha.partida.estado = depois;
-    trilha.partida.dica = false;
-    guardarPartida(trilha.partida);
-    trilha.resposta = null;
-    trilha.retorno = { cartaId: antes.aberta.cartaId, jogadorId: jogId, resultado: resultado, resposta: respostaTexto, detalhe: detalhe || {},
+    jogoTrilha.partida.estado = depois;
+    jogoTrilha.partida.dica = false;
+    guardarPartida(jogoTrilha.partida);
+    jogoTrilha.resposta = null;
+    jogoTrilha.retorno = { cartaId: antes.aberta.cartaId, jogadorId: jogId, resultado: resultado, resposta: respostaTexto, detalhe: detalhe || {},
       andou: reg.andou, surpresa: depois.surpresa, ultimaVoltaAgora: !antes.ultimaVolta && !!depois.ultimaVolta };
     if (resultado === 'errado') { desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
     andarPeao(jogId, antes.posicoes[jogId], depois.posicoes[jogId], resultado === 'certo');
   }
   function continuarDepoisDoErro() {
-    if (!trilha || !trilha.retorno) return;
-    trilha.ultimoRetorno = trilha.retorno;
-    trilha.retorno = null;
+    if (!jogoTrilha || !jogoTrilha.retorno) return;
+    jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
+    jogoTrilha.retorno = null;
     desenharCamadaDaTrilha();
     desenharLadoDaTrilha();
-    if (trilha.partida.estado.fim) irParaOFim();
+    if (jogoTrilha.partida.estado.fim) irParaOFim();
   }
   /* O peão anda casa a casa (190 ms cada); no acerto inteiro, a comemoração
    * (até 1,2 s, com confete). Um toque pula tudo. */
   function andarPeao(jogId, de, ate, festejar) {
     var reduzir = menosMovimento();
     var anim = { timers: [], jogadorId: reduzir ? null : jogId, fim: null };
-    trilha.anim = anim;
+    jogoTrilha.anim = anim;
     desenharCamadaDaTrilha();
     desenharLadoDaTrilha();
     if (festejar && !reduzir) soltarConfete();
     var passos = [];
     for (var p = de + 1; p <= ate; p++) passos.push(p);
     anim.fim = function () {
-      if (!trilha || trilha.anim !== anim) return;
+      if (!jogoTrilha || jogoTrilha.anim !== anim) return;
       anim.timers.forEach(clearTimeout);
-      trilha.anim = null;
+      jogoTrilha.anim = null;
       tirarConfete();
-      trilha.ultimoRetorno = trilha.retorno;
-      trilha.retorno = null;
+      jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
+      jogoTrilha.retorno = null;
       desenharLadoDaTrilha();
-      if (trilha.partida.estado.fim) irParaOFim();
+      if (jogoTrilha.partida.estado.fim) irParaOFim();
     };
     if (!reduzir) passos.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); }, i * PASSO_DO_PEAO_MS)); });
     var dura = Math.max(festejar ? COMEMORACAO_MS : 0, passos.length * PASSO_DO_PEAO_MS + 80);
@@ -37036,39 +37036,39 @@
 
   // a pausa: Voltar ao jogo, Continuar depois, Encerrar, e a chave Menos movimento
   function pausarTrilha() {
-    if (!trilha) return;
-    if (trilha.anim) trilha.anim.fim();
-    if (!trilha) return;
-    trilha.pausa = true;
+    if (!jogoTrilha) return;
+    if (jogoTrilha.anim) jogoTrilha.anim.fim();
+    if (!jogoTrilha) return;
+    jogoTrilha.pausa = true;
     desenharCamadaDaTrilha();
   }
   function pausaDaTrilha() {
-    var menos = !!trilha.partida.menosMovimento;
+    var menos = !!jogoTrilha.partida.menosMovimento;
     return el('div', { class: 'jt-pausa', id: 'jt-pausa', role: 'dialog', 'aria-label': 'Pausado' }, [
       el('h3', { class: 'jt-pausa-tit', texto: 'Pausado' }),
       el('p', { class: 'jt-pausa-texto', texto: 'A partida fica guardada neste tablet. Dá para continuar depois, nesta mesma aula.' }),
-      el('button', { type: 'button', class: 'jt-principal', id: 'jt-voltar-ao-jogo', texto: 'Voltar ao jogo', aoClick: function () { trilha.pausa = false; desenharCamadaDaTrilha(); } }),
+      el('button', { type: 'button', class: 'jt-principal', id: 'jt-voltar-ao-jogo', texto: 'Voltar ao jogo', aoClick: function () { jogoTrilha.pausa = false; desenharCamadaDaTrilha(); } }),
       el('button', { type: 'button', class: 'jt-leve', id: 'jt-continuar-depois', texto: 'Continuar depois', aoClick: function () {
         fecharModal('modal-jogo-trilha', function () { avisar('A partida ficou guardada neste tablet. Para seguir, toque em Continuar, no Jogar da aula.'); });
       } }),
       el('button', { type: 'button', class: 'jt-leve', id: 'jt-encerrar', texto: 'Encerrar e ver o resultado', aoClick: function () {
-        try { trilha.partida.estado = Jogos.jogar(trilha.partida.estado, { tipo: 'encerrar' }); } catch (x) { /* já acabou */ }
-        guardarPartida(trilha.partida);
+        try { jogoTrilha.partida.estado = Jogos.jogar(jogoTrilha.partida.estado, { tipo: 'encerrar' }); } catch (x) { /* já acabou */ }
+        guardarPartida(jogoTrilha.partida);
         irParaOFim();
       } }),
       el('button', { type: 'button', class: 'jt-leve jt-chave', id: 'jt-menos-movimento', 'aria-pressed': menos ? 'true' : 'false',
         texto: 'Menos movimento: ' + (menos ? 'ligado' : 'desligado'), aoClick: function () {
-          trilha.partida.menosMovimento = !menos; guardarPartida(trilha.partida);
+          jogoTrilha.partida.menosMovimento = !menos; guardarPartida(jogoTrilha.partida);
           $('#jogo-trilha').classList.toggle('jt-menos-movimento', !menos);
           desenharCamadaDaTrilha();
         } })
     ]);
   }
   function irParaOFim() {
-    if (!trilha) return;
-    var p = trilha.partida;
+    if (!jogoTrilha) return;
+    var p = jogoTrilha.partida;
     guardarPartida(p);
-    trilha = null;
+    jogoTrilha = null;
     tirarConfete();
     fecharModal('modal-jogo-trilha', function () { abrirFimDoJogo(p); });
   }

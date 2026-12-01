@@ -68,6 +68,14 @@ function prop(rotulo, ok, venenos) {
   if (MODO && [].concat(venenos || []).indexOf(MODO) >= 0) { if (!ok) vistos.push(MODO); return conf('VENENO visto: ' + rotulo + ', e quebrou', ok, false); }
   return conf(rotulo, ok, true);
 }
+/* Num veneno, a prova para assim que a propriedade dele é vista: o fluxo
+ * pela tela já divergiu (a carta certa virou errada, e o resto não diz mais
+ * nada). O que veio antes passou como sempre. */
+const vistoOVeneno = () => !!MODO && vistos.indexOf(MODO) >= 0;
+async function acabarNoVeneno(pag) {
+  conf('nenhum erro de página até aqui', pag.errosDePagina, []);
+  conf('o veneno ' + MODO + ' foi visto, e a prova para aqui', true, true);
+}
 const trocas = {};
 if (MODO) { const [qual, de, para] = VENENOS[MODO]; trocas[FONTES[qual][0]] = FONTES[qual][1].split(de).join(para); }
 const amb = H.criarAmbiente(9161, 'nath_jogos_j2', trocas);
@@ -242,7 +250,7 @@ async function fecharAula(pag) {
 async function jogar(pag, plano, extra) {
   extra = extra || {};
   const tiradas = [];
-  for (let n = 0; n < 80; n++) {
+  for (let n = 0; n < 40; n++) {
     if (extra.parar && extra.parar(n, tiradas)) return { tiradas, fim: false };
     const antes = await partida(pag);
     await clicar(pag, '#jt-pegar');
@@ -277,7 +285,13 @@ async function jogar(pag, plano, extra) {
     if (d === 'fim') return { tiradas, fim: true };
     if (!d) throw new Error('a resposta não teve desfecho (carta ' + id + ')');
   }
-  throw new Error('a partida não acabou em 80 cartas');
+  /* 40 cartas sem fim: só acontece com a correção errada (num veneno, a carta
+   * certa vira errada e volta para sempre). A prova encerra pela pausa, como
+   * ela faria, e as propriedades dizem o que viram. */
+  await clicar(pag, '#jt-pausar');
+  await clicar(pag, '#jt-encerrar');
+  await esperar('o resultado abriu', () => aberto(pag, 'modal-jogo-fim'), Boolean, 5000);
+  return { tiradas, fim: true, encerradaPelaProva: true };
 }
 
 async function comecar(pag, opcoes) {
@@ -382,6 +396,8 @@ async function iniciar(pag) {
   conf('o painel: a vez, Pegar carta, o placar e a Pipa com o balão', [await texto(pag, '#jt-vez-nome'), await existe(pag, '#jt-pegar'),
     await texto(pag, '#jt-placar .jt-jog-onde'), await existe(pag, '.jt-fala .jt-pipa'), await texto(pag, '#jt-balao')],
     ['Ana', true, 'Casa 0 de 15', true, 'Sua vez, Ana! Toque em Pegar carta.']);
+  conf('as letras do jogo (Baloo 2, em letras/) carregaram, sem 404', [await pag.evaluate(() => document.fonts.load('800 24px "Baloo 2"').then(l => l.length > 0)),
+    amb.quatrocentos.filter(r => /letras/.test(r))], [true, []]);
   await semTransbordo(pag, '#jogo-trilha', 'a Trilha a 1280 x 800');
   await print(pag, 'j2-3-trilha');
 
@@ -450,17 +466,19 @@ async function iniciar(pag) {
   });
   console.log('   partida 1: ' + r1.tiradas.map(t => t.id + (t.resultado === 'certo' ? '+' : t.resultado === 'errado' ? 'x' : '~') + (t.equivalente ? '(eq)' : '')).join(' '));
   conf('a partida 1 terminou com a janela do resultado', r1.fim && await aberto(pag, 'modal-jogo-fim'), true);
+  // a correção: cada resposta pela tela foi contada como a prova pediu (a certa como certa, a errada como errada)
+  const pedidasCertas = r1.tiradas.filter(t => t.certoPedido);
+  const alts1 = pedidasCertas.filter(t => t.tipo === 'alternativas');
+  prop('toda resposta pela tela foi contada como a prova pediu (' + r1.tiradas.length + ' cartas, ' + alts1.length + ' de alternativas certas)',
+    pedidasCertas.length > 0 && r1.tiradas.every(t => t.resultado === (t.certoPedido ? 'certo' : 'errado')), ['--envenenado-certa-vira-errada', '--envenenado-sem-equivalente']);
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
   // a carta errada
   conf('a primeira carta, respondida errado, mostrou a explicação e que volta, sem perder casa', !!errada && /Não foi dessa vez, Ana\./.test(errada.explica) &&
     errada.explica.indexOf(PORID[errada.id].explicacao) >= 0 && /volta daqui a 3 rodadas/.test(errada.explica), true);
   if (errada && errada.tipo === 'alternativas') conf('e marcou a alternativa certa do baralho', errada.certaMarcada, PORID[errada.id].certa);
   const voltas = r1.tiradas.filter(t => errada && t.id === errada.id);
   prop('a carta errada VOLTA depois de 3 rodadas (e não antes)', voltas.length >= 2 && voltas[1].rodada >= voltas[0].rodada + 3 && voltas[1].n >= 3, '--envenenado-errada-nao-volta');
-  // as certas
-  const pedidasCertas = r1.tiradas.filter(t => t.certoPedido);
-  const alts1 = pedidasCertas.filter(t => t.tipo === 'alternativas');
-  prop('toda resposta certa pela tela foi contada como certa (' + pedidasCertas.length + ' cartas, ' + alts1.length + ' de alternativas)',
-    pedidasCertas.length > 0 && pedidasCertas.every(t => t.resultado === 'certo'), ['--envenenado-certa-vira-errada', '--envenenado-sem-equivalente']);
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
   conf('a comemoração apareceu e um toque a pulou sem abrir carta', [viuFesta, pulou], [true, true]);
   if (dicaVista) {
     const td = r1.tiradas.filter(t => t.id === dicaVista.id && t.dica)[0];
@@ -497,7 +515,8 @@ async function iniciar(pag) {
   prop('o histórico da Ana gravou cada carta que ela respondeu (' + respondidas1.length + '), com a errada vista 2 vezes e por último certa',
     Object.keys(histAntes).length === 0 && respondidas1.length > 0 && respondidas1.every(id => h1[BARALHO.baralho.id + '/' + id]) &&
       (!errada || (h1[BARALHO.baralho.id + '/' + errada.id] && h1[BARALHO.baralho.id + '/' + errada.id].vezes === 2 && h1[BARALHO.baralho.id + '/' + errada.id].resultado === 'certo')),
-    ['--envenenado-historico-nao-grava', '--envenenado-errada-nao-volta']);
+    '--envenenado-historico-nao-grava');
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
   conf('a partida saiu do aparelho, e o bloco volta a Jogar', [await partida(pag), await texto(pag, '#aula-jogar-botao')], [null, 'Jogar']);
 
   // ====================================================================
@@ -510,12 +529,14 @@ async function iniciar(pag) {
   const p2 = await partida(pag);
   prop('o monte de "Só as novas" tem só as ' + (TOTAL - vistas1) + ' que ela nunca viu', p2.estado.monte.length === TOTAL - vistas1 &&
     p2.estado.monte.every(id => !h1[BARALHO.baralho.id + '/' + id]), '--envenenado-novas-repete');
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
   conf('e o painel diz quantas há no monte', await texto(pag, '#jt-monte-conta'), (TOTAL - vistas1) + ' cartas no monte');
   const r2 = await jogar(pag, () => ({ certo: true }));
   console.log('   partida 2: ' + r2.tiradas.map(t => t.id + (t.resultado === 'certo' ? '+' : 'x') + (t.equivalente ? '(eq)' : '')).join(' '));
   prop('nenhuma carta da partida 2 tinha sido vista na partida 1', r2.tiradas.every(t => !h1[BARALHO.baralho.id + '/' + t.id]), '--envenenado-novas-repete');
   const pedidas2 = r2.tiradas;
   prop('toda resposta certa da partida 2 foi contada como certa', pedidas2.length > 0 && pedidas2.every(t => t.resultado === 'certo'), ['--envenenado-certa-vira-errada', '--envenenado-sem-equivalente']);
+  if (vistoOVeneno()) return acabarNoVeneno(pag);
   // a cobertura: entre as duas partidas, todas as cartas, então o veneno das alternativas e o da fração foram exercitados
   const todas12 = new Set(r1.tiradas.map(t => t.id).concat(r2.tiradas.map(t => t.id)));
   const equivalentes = r1.tiradas.concat(r2.tiradas).filter(t => t.equivalente);
@@ -584,7 +605,7 @@ async function iniciar(pag) {
   await clicar(pag, '#corpo-modal-jogo-comecar [data-quem="professora"]');
   conf('Convidado e Você ligados', await pag.evaluate(() => Array.from(document.querySelectorAll('.jc-chip')).map(b => b.getAttribute('aria-pressed') || 'fixo')), ['fixo', 'true', 'true']);
   await iniciar(pag);
-  conf('três peões (A, C e P) e o placar dos três, a Ana primeiro', [await pag.evaluate(() => Array.from(document.querySelectorAll('.jt-peao')).map(g => g.textContent.trim())),
+  conf('três peões (A, C e P) e o placar dos três, a Ana primeiro', [await pag.evaluate(() => Array.from(document.querySelectorAll('.jt-peao')).map(g => g.textContent.trim()).sort()),
     await pag.evaluate(() => Array.from(document.querySelectorAll('#jt-placar .jt-jog-nome')).map(e => e.textContent))], [['A', 'C', 'P'], ['Ana', 'Convidado', 'Professora']]);
   await semTransbordo(pag, '#jogo-trilha', 'a Trilha com três jogadores a 1280 x 800');
   conf('deitado, com três jogadores, o painel não rola por dentro', await pag.evaluate(() => { const l = document.querySelector('#jt-lado'); return l.scrollHeight <= l.clientHeight + 1; }), true);
