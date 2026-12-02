@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trilha de Cartas: protótipo da trilha temática</title>
+<!--
+  PROTÓTIPO, não é o app. Desenho programático em SVG e CSS, sem motor real e
+  sem dado de aluno (Ana e Nath são nomes sintéticos). Tudo desenhado aqui: sem
+  imagem, sem biblioteca, sem rede. As regras do circuito copiam o jogos.js da
+  main em 02/12/2026 (28 casas, especiais, pontes 4 para 7 e 18 para 20, teto
+  de 8 casas, professora 2 casas atrás), só para a simulação andar igual.
+  Parâmetros de endereço: ?tema=ludico|meio|sobrio  &ana=N &nath=N (posição)
+  &dado=N (força a próxima rolada) &mov=reduzido &auto=1 (joga sozinho)
+  &semente=N &limpo=1 (esconde os controles do protótipo) &tarde=1 &parado=1.
+-->
+<style>
+@font-face { font-family: "Baloo 2"; src: url(../../../../../../../letras/Baloo2-latin.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(../../../../../../../letras/Nunito-latin.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+
+:root {
+  --fundo: #FFF6E3; --tinta: #3B2A4A; --apoio: #6A5A78; --papel: #FFFFFF; --fio: #F0E2C4;
+  --coral: #FF7A59; --coral-escuro: #D9512F; --roxo: #8B6BE8; --ouro: #FFC233;
+  --estrada: #F3DFAE; --estrada-borda: #C99F4E; --seta: #8F6A20;
+  --t-floresta: #BFE2A0; --t-floresta2: #A9D588; --t-rio: #D8EDB9; --t-vale: #E6D8F8; --t-mont: #DCE2EC;
+  --agua: #8FD2F0; --agua2: #63B9E6; --espuma: #FFFFFF;
+  --copa: #5DAA63; --copa-luz: #86C77B; --pinho: #3F8F62; --tronco: #9A6B3F;
+  --rocha: #AEB8C8; --rocha2: #8E9AAE; --neve: #FFFFFF;
+  --magia: #B58AF0; --magia2: #F29BCB; --brilho: #FFE58A;
+  --madeira: #C9995A; --madeira2: #8A5A2B; --telhado: #E0694A;
+  --casa-borda: #FFFFFF;
+  --a0: #FFE6DD; --a0f: #D94A26; --a1: #DFEEFF; --a1f: #1F7AD6; --a2: #DAF5EA; --a2f: #138A63;
+  --desafio: #ECE5FF; --desafio-f: #6A48D8; --atalho: #FFF1C9; --atalho-f: #8A5A00;
+  --sorte: #FFFFFF; --sorte-f: #F0623F; --sorte-b: #FFB300; --descanso: #EFEAFB; --descanso-f: #7B5BD6;
+  --largada: #3B2A4A; --largada-f: #FFC233;
+  --placa: #FFFFFF; --placa-tinta: #3B2A4A;
+  --tarde: #FF9A4D;
+  --titulo: "Baloo 2", "Nunito", system-ui, sans-serif; --texto: "Nunito", system-ui, sans-serif;
+}
+body[data-tema="meio"] {
+  --fundo: #F4F1EA; --tinta: #1E2530; --apoio: #56606E; --fio: #E2DCCB; --coral: #E8674A; --coral-escuro: #BF4A30;
+  --estrada: #ECE5D3; --estrada-borda: #B9AE93; --seta: #7A7058;
+  --t-floresta: #D5E3C4; --t-floresta2: #C6D8B2; --t-rio: #E3EBD3; --t-vale: #E6E0EE; --t-mont: #E2E5EA;
+  --agua: #A9D3E6; --agua2: #7FB7D2; --copa: #7FA982; --copa-luz: #9DBF9A; --pinho: #5E8F74; --tronco: #8C7558;
+  --rocha: #B7BEC9; --rocha2: #98A1AF; --magia: #A796CC; --magia2: #C9A3B9; --brilho: #EAD9A0;
+  --madeira: #BDA27A; --madeira2: #7C6546; --telhado: #B9705C;
+  --titulo: system-ui, sans-serif; --texto: system-ui, sans-serif;
+}
+body[data-tema="sobrio"] {
+  --fundo: #141C2B; --tinta: #EEF2F8; --apoio: #A9B6C8; --papel: #1D283A; --fio: #2C3A50; --coral: #FF8A6B; --coral-escuro: #D9603F;
+  --estrada: #24344D; --estrada-borda: #41587A; --seta: #A9BAD0;
+  --t-floresta: #16261F; --t-floresta2: #1A2D25; --t-rio: #17272B; --t-vale: #1E1F38; --t-mont: #1C2331;
+  --agua: #1F4A66; --agua2: #2B6385; --espuma: #7FA9C4; --copa: #23412F; --copa-luz: #2C5139; --pinho: #1F3B31; --tronco: #3A3340;
+  --rocha: #2D3848; --rocha2: #3A475A; --neve: #6F8098; --magia: #4A3F7A; --magia2: #6B4A78; --brilho: #FFE58A;
+  --madeira: #6B5A45; --madeira2: #B79A6B; --telhado: #5A3F4A;
+  --casa-borda: #41587A;
+  --a0: #2A2630; --a0f: #FF9C80; --a1: #1F2C40; --a1f: #7DB8FF; --a2: #1D3030; --a2f: #62D9A8;
+  --desafio: #262444; --desafio-f: #B7A2FF; --atalho: #2E2A1E; --atalho-f: #FFD166;
+  --sorte: #2A2530; --sorte-f: #FF9C80; --sorte-b: #FFC233; --descanso: #23233A; --descanso-f: #B7A2FF;
+  --largada: #EEF2F8; --largada-f: #141C2B; --placa: #1D283A; --placa-tinta: #EEF2F8;
+  --titulo: system-ui, sans-serif; --texto: system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--fundo); color: var(--tinta); font-family: var(--texto); font-size: 16px; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+#app { display: flex; flex-direction: column; height: 100%; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 20px; flex: 0 0 auto; }
+header h1 { font-family: var(--titulo); font-size: 24px; margin: 0; color: var(--roxo); font-weight: 800; flex: 1; }
+.redondo { width: 48px; height: 48px; border-radius: 50%; background: var(--papel); box-shadow: 0 2px 0 var(--fio); display: grid; place-items: center; font-weight: 800; }
+.pilula { height: 48px; padding: 0 18px; border-radius: 24px; background: var(--papel); box-shadow: 0 2px 0 var(--fio); font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
+.pilula[aria-pressed="true"] { background: var(--tinta); color: var(--fundo); }
+main { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 0 20px 12px; }
+#mesa { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#moldura { flex: 1; min-height: 0; border-radius: 26px; overflow: hidden; border: 4px solid var(--estrada-borda); background: var(--t-floresta); position: relative; }
+#mapa { width: 100%; height: 100%; display: block; }
+#legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; padding: 6px 4px 0; color: var(--apoio); font-size: 14px; }
+#legenda span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#legenda svg { width: 18px; height: 18px; }
+#lado { flex: 0 0 340px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.cartao { background: var(--papel); border-radius: 22px; padding: 14px 16px; box-shadow: 0 3px 0 var(--fio); }
+#vez { border: 3px solid var(--ouro); display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; }
+#vez h2 { font-family: var(--titulo); font-size: 25px; line-height: 1.05; margin: 0; display: flex; align-items: center; gap: 8px; }
+#vez-bola { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; border: 4px solid var(--coral); display: grid; place-items: center; font-size: 15px; background: var(--papel); }
+#vez p { margin: 2px 0 0; font-size: 17px; line-height: 1.25; }
+#dado { width: 84px; height: 84px; border-radius: 20px; background: var(--papel); border: 3px solid var(--tinta); box-shadow: 0 5px 0 var(--tinta); display: grid; place-items: center; transition: transform .12s; }
+#dado:active { transform: translateY(3px); }
+#dado.girando { animation: gira .7s cubic-bezier(.3,.7,.4,1); }
+#dado svg { width: 62px; height: 62px; }
+@keyframes gira { 0% { transform: rotate(0) scale(1); } 40% { transform: rotate(200deg) scale(.86); } 80% { transform: rotate(350deg) scale(1.06); } 100% { transform: rotate(360deg) scale(1); } }
+#acao { grid-column: 1 / -1; min-height: 60px; border-radius: 18px; background: var(--coral); color: #fff; font-family: var(--titulo); font-size: 24px; font-weight: 800; box-shadow: 0 5px 0 var(--coral-escuro); padding: 6px 12px; }
+#acao:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--coral-escuro); }
+#acao[disabled] { opacity: .45; }
+#regra { grid-column: 1 / -1; font-size: 16px; line-height: 1.25; color: var(--tinta); margin: 0; background: var(--fundo); border-radius: 12px; padding: 8px 10px; }
+#placar .linha { display: grid; grid-template-columns: 40px 1fr; gap: 2px 10px; align-items: center; margin: 0 -8px 6px; padding: 4px 8px; border-radius: 14px; }
+#placar .linha.joga { background: var(--fundo); }
+.barras { grid-column: 2; display: flex; gap: 5px; margin-top: 2px; }
+.barras i { flex: 1; height: 9px; border-radius: 5px; background: var(--fio); overflow: hidden; }
+.barras b { display: block; height: 100%; border-radius: 5px; }
+#meta { margin: 8px 0 0; font-size: 14px; color: var(--apoio); text-align: center; }
+#placar .bola { width: 38px; height: 38px; border-radius: 50%; border: 4px solid; display: grid; place-items: center; font-weight: 800; background: var(--papel); grid-row: span 3; }
+#placar b { font-family: var(--titulo); font-size: 19px; line-height: 1; }
+#placar small { font-size: 14px; color: var(--apoio); }
+#selos { display: flex; gap: 8px; margin-top: 4px; }
+.selo { flex: 1; padding: 2px 0 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--apoio); border-bottom: 4px solid var(--fio); transition: border-color .3s; }
+.selo svg { opacity: .45; filter: grayscale(1); }
+.selo svg { width: 30px; height: 26px; display: block; margin: 0 auto; }
+.selo.visto { color: var(--tinta); border-color: var(--ouro); }
+.selo.visto svg { opacity: 1; filter: none; }
+.selo.aqui { border-color: var(--coral); }
+#fala { display: flex; gap: 10px; align-items: flex-end; margin-top: auto; }
+#fala svg { width: 62px; height: 78px; flex: 0 0 auto; }
+#balao { flex: 1; font-size: 17px; line-height: 1.25; }
+body:not([data-tema="ludico"]) #pipa { display: none; }
+
+/* a carta: cobre o mapa de propósito e PARA a animação ambiente */
+#camada { position: fixed; inset: 0; background: rgba(40, 28, 54, .62); display: none; place-items: center; z-index: 5; padding: 20px; }
+#camada.aberta { display: grid; }
+#carta { width: min(560px, 100%); background: var(--papel); border-radius: 28px; padding: 22px 24px 24px; text-align: center; }
+#carta .assunto { font-weight: 800; color: var(--apoio); font-size: 16px; }
+#carta h3 { font-family: var(--titulo); font-size: 34px; margin: 6px 0 16px; line-height: 1.1; }
+#carta .ops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+#carta .ops button { min-height: 76px; border-radius: 18px; background: var(--fundo); border: 3px solid var(--fio); font-family: var(--titulo); font-size: 30px; font-weight: 800; }
+#carta .ops button.certa { background: #DAF5EA; border-color: #138A63; color: #0D5E44; }
+#carta .ops button.errada { background: #FFE6DD; border-color: #D94A26; color: #8F2C12; }
+#carta .retorno { min-height: 0; margin: 12px 0 0; font-weight: 800; font-size: 18px; }
+
+/* controles do protótipo (não são do jogo) */
+#proto { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 6; display: flex; gap: 6px; align-items: center; background: #1E2530; color: #fff; border-radius: 26px; padding: 4px 8px 4px 14px; font-size: 13px; font-family: system-ui, sans-serif; }
+#proto b { font-weight: 700; margin-right: 4px; }
+#proto button { color: #fff; background: #36404F; border-radius: 16px; padding: 0 12px; min-height: 40px; font-size: 13px; }
+#proto button[aria-pressed="true"] { background: #FFC233; color: #1E2530; }
+body.limpo #proto { display: none; }
+
+/* ---------- o mapa ---------- */
+.terra-floresta { fill: var(--t-floresta); } .terra-floresta2 { fill: var(--t-floresta2); }
+.terra-rio { fill: var(--t-rio); } .terra-vale { fill: var(--t-vale); } .terra-mont { fill: var(--t-mont); }
+.agua { fill: var(--agua); } .agua-fio { fill: none; stroke: var(--agua); stroke-linecap: round; } .agua-luz { fill: none; stroke: var(--espuma); stroke-linecap: round; opacity: .7; }
+.f-copa { fill: var(--copa); } .f-copa-luz { fill: var(--copa-luz); } .f-pinho { fill: var(--pinho); } .f-tronco { fill: var(--tronco); }
+.f-rocha { fill: var(--rocha); } .f-rocha2 { fill: var(--rocha2); } .f-neve { fill: var(--neve); }
+.f-magia { fill: var(--magia); } .f-magia2 { fill: var(--magia2); } .f-brilho { fill: var(--brilho); }
+.f-madeira { fill: var(--madeira); } .f-madeira2 { fill: var(--madeira2); } .f-telhado { fill: var(--telhado); }
+.f-espuma { fill: var(--espuma); } .f-agua2 { fill: var(--agua2); } .f-tinta { fill: var(--tinta); } .f-ouro { fill: var(--ouro); } .f-coral { fill: var(--coral); }
+.t-madeira2 { stroke: var(--madeira2); fill: none; stroke-linecap: round; }
+.cenario { opacity: .92; }
+body[data-tema="meio"] .cenario { opacity: .8; }
+body[data-tema="sobrio"] .cenario { opacity: .9; }
+body:not([data-tema="ludico"]) .so-ludico { display: none; }
+.estrada-borda { fill: none; stroke: var(--estrada-borda); stroke-width: 80; stroke-linejoin: round; }
+.estrada { fill: none; stroke: var(--estrada); stroke-width: 70; stroke-linejoin: round; }
+.largada-txt { font: 800 9.5px var(--texto); fill: var(--largada-f); text-anchor: middle; letter-spacing: .6px; }
+.pouso { fill: none; stroke-width: 5; stroke-dasharray: 9 7; }
+.seta { fill: none; stroke: var(--seta); stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; }
+.casa rect { stroke: var(--casa-borda); stroke-width: 3; }
+.casa[data-tipo="desafio"] rect { stroke: var(--desafio-f); } .casa[data-tipo="atalho"] rect { stroke: var(--sorte-b); }
+.casa[data-tipo="sorte"] rect { stroke: var(--sorte-b); stroke-width: 4; } .casa[data-tipo="descanso"] rect { stroke: var(--descanso-f); stroke-dasharray: 5 4; }
+.casa[data-tipo="largada"] rect { stroke: var(--largada-f); }
+.acesa { fill-opacity: .26; stroke-width: 6; }
+.passo circle { fill: var(--tinta); } .passo text { fill: var(--fundo); font: 800 17px var(--texto); text-anchor: middle; }
+.ponte { opacity: .78; transition: opacity .2s; } .ponte.acesa-p { opacity: 1; }
+.ponte .tabuas { stroke: var(--madeira); fill: none; } .ponte .frestas { stroke: var(--madeira2); fill: none; stroke-dasharray: 2.5 9; opacity: .8; }
+.ponte .corda { stroke: var(--madeira2); fill: none; stroke-width: 2.6; } .ponte .brilho-p { stroke: var(--ouro); fill: none; stroke-width: 36; opacity: 0; transition: opacity .2s; stroke-linecap: round; }
+.ponte.acesa-p .brilho-p { opacity: .55; }
+.placa rect { fill: var(--placa); stroke: var(--madeira2); stroke-width: 2.5; } .placa text { fill: var(--placa-tinta); font: 800 19px var(--titulo); text-anchor: middle; }
+.peao .corpo { stroke: var(--tinta); stroke-width: 3; } .peao .miolo { fill: var(--papel); } .peao text { font: 800 22px var(--titulo); text-anchor: middle; fill: var(--tinta); }
+.peao .halo { fill: none; stroke-width: 6; opacity: 0; } .peao.da-vez .halo { opacity: 1; }
+.peao .sombra { fill: #2A1C38; opacity: .22; }
+#tarde { fill: var(--tarde); opacity: 0; transition: opacity 1.6s; pointer-events: none; mix-blend-mode: multiply; }
+body.tarde #tarde { opacity: .13; }
+#aviso-regiao { opacity: 0; transition: opacity .35s; pointer-events: none; }
+#aviso-regiao.visivel { opacity: 1; }
+#aviso-regiao rect { fill: var(--tinta); } #aviso-regiao text { fill: var(--fundo); font: 800 30px var(--titulo); text-anchor: middle; }
+
+/* animação ambiente: só transform e opacity, lenta, parada com a carta aberta */
+.amb { transform-box: fill-box; transform-origin: 50% 100%; }
+.balanca { animation: balanca 6.5s ease-in-out infinite; }
+.deriva { animation: deriva 46s linear infinite; }
+.pisca { animation: pisca 3.6s ease-in-out infinite; }
+.voa { animation: voa 11s ease-in-out infinite; transform-origin: 50% 50%; }
+.corre { animation: corre 3.2s linear infinite; }
+.cai { animation: cai 1.5s linear infinite; }
+.chama { animation: chama 1.3s ease-in-out infinite; }
+.fumaca { animation: fumaca 5s ease-out infinite; transform-origin: 50% 50%; }
+.salta { animation: salta 9s ease-in-out infinite; transform-origin: 50% 50%; }
+.tremula { animation: tremula 2.4s ease-in-out infinite; transform-origin: 0 50%; }
+.boia { animation: boia 5s ease-in-out infinite; transform-origin: 50% 50%; }
+@keyframes balanca { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes deriva { from { transform: translateX(-60px); } to { transform: translateX(60px); } }
+@keyframes pisca { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes voa { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(14px, -10px); } 50% { transform: translate(26px, 4px); } 75% { transform: translate(8px, 12px); } }
+@keyframes corre { from { transform: translateX(0); opacity: 0; } 20% { opacity: .8; } 80% { opacity: .8; } to { transform: translateX(-34px); opacity: 0; } }
+@keyframes cai { from { transform: translateY(-6px); opacity: .2; } 50% { opacity: .9; } to { transform: translateY(10px); opacity: .2; } }
+@keyframes chama { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(.88, 1.12); } }
+@keyframes fumaca { from { transform: translateY(0) scale(.6); opacity: .7; } to { transform: translateY(-26px) scale(1.3); opacity: 0; } }
+@keyframes salta { 0%, 86%, 100% { transform: translateY(0); opacity: 0; } 88% { opacity: 1; } 93% { transform: translateY(-20px) rotate(40deg); opacity: 1; } 99% { transform: translateY(0) rotate(100deg); opacity: 0; } }
+@keyframes tremula { 0%, 100% { transform: skewY(-5deg); } 50% { transform: skewY(5deg); } }
+@keyframes boia { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2.5px); } }
+.amb-parado .amb { animation-play-state: paused; }
+body.mov-reduzido .amb, body.mov-reduzido #dado.girando { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .amb, #dado.girando { animation: none !important; } }
+/* evento do lugar: o baú abre, a cabana dorme, a pedra do desafio acende */
+.bau .tampa { transform-box: fill-box; transform-origin: 0% 100%; transition: transform .35s cubic-bezier(.3,1.5,.5,1); }
+.bau.aberto .tampa { transform: rotate(-38deg); }
+.bau .estrelas { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; transition: opacity .3s, transform .6s; }
+.bau.aberto .estrelas { opacity: 1; transform: translateY(-12px) scale(1.15); }
+.zzz { opacity: 0; transition: opacity .4s; } .dormindo .zzz { opacity: 1; }
+.zzz text { font: 800 18px var(--titulo); fill: var(--descanso-f); }
+.confete { animation: confete 1.5s ease-out forwards; transform-box: fill-box; }
+@keyframes confete { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(150px) rotate(280deg); opacity: 0; } }
+
+/* em pé: o painel vai para baixo */
+@media (orientation: portrait) {
+  main { flex-direction: column; }
+  #lado { flex: 0 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px; }
+  #fala { grid-column: 1 / -1; margin-top: 0; }
+  #fala svg { width: 44px; height: 56px; }
+}
+@media (max-height: 680px) and (orientation: landscape) {
+  header { padding: 4px 16px; } header h1 { font-size: 21px; }
+  #lado { flex-basis: 290px; gap: 8px; } .cartao { padding: 10px 12px; border-radius: 18px; }
+  #vez h2 { font-size: 22px; } #vez-bola { width: 28px; height: 28px; border-width: 4px; font-size: 14px; } #meta { margin-top: 4px; font-size: 13px; } #regra { font-size: 15px; padding: 6px 8px; } #vez p { font-size: 15.5px; } #dado { width: 66px; height: 66px; } #dado svg { width: 48px; height: 48px; }
+  #acao { min-height: 52px; font-size: 21px; } #fala svg { width: 46px; height: 58px; } #balao { font-size: 15.5px; }
+  #legenda { font-size: 13px; } .selo { font-size: 12px; }
+}
+</style>
+</head>
+<body data-tema="ludico">
+<div id="app">
+  <header>
+    <button class="redondo" aria-label="Voltar">&lsaquo;</button>
+    <h1>Trilha de Cartas</h1>
+    <button class="pilula" id="b-som" aria-pressed="false">Som desligado</button>
+    <button class="redondo" id="b-pausa" aria-label="Pausar a animação do mapa" aria-pressed="false">II</button>
+  </header>
+  <main>
+    <section id="mesa">
+      <div id="moldura"><svg id="mapa" role="img" aria-label="Mapa da trilha: Floresta, Rio, Vale Encantado e Montanha" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div id="legenda"></div>
+    </section>
+    <aside id="lado">
+      <div class="cartao" id="vez">
+        <button id="dado" aria-label="Rolar o dado"></button>
+        <div><h2><span class="bola" id="vez-bola">A</span><span id="vez-titulo">Sua vez, Ana!</span></h2><p id="vez-texto">Toque no dado.</p></div>
+        <button id="acao">Rolar o dado</button>
+        <p id="regra" hidden></p>
+      </div>
+      <div class="cartao" id="placar">
+        <div class="linha"><span class="bola" style="border-color:#FF7A59">A</span><b>Ana</b><small id="p-ana">Volta 1 de 2, casa 0</small><div class="barras" id="b-ana"></div></div>
+        <div class="linha"><span class="bola" style="border-color:#8B6BE8">N</span><b>Nath</b><small id="p-nath">Volta 1 de 2, casa 0</small><div class="barras" id="b-nath"></div></div>
+        <div id="selos" aria-label="Lugares da viagem da Ana nesta volta"></div>
+        <p id="meta">Meta: 2 voltas. 30 cartas no monte.</p>
+      </div>
+      <div id="fala">
+        <svg id="pipa" viewBox="0 0 62 78" aria-hidden="true"><path d="M31 3 58 34 31 62 4 34Z" fill="#FF7A59" stroke="#D9512F" stroke-width="2.5" stroke-linejoin="round"/><path d="M31 3v59M4 34h54" stroke="#D9512F" stroke-width="1.6" opacity=".5"/><circle cx="23" cy="31" r="2.6" fill="#3B2A4A"/><circle cx="39" cy="31" r="2.6" fill="#3B2A4A"/><path d="M25 39q6 6 12 0" fill="none" stroke="#3B2A4A" stroke-width="2.4" stroke-linecap="round"/><path d="M31 62q-5 6 0 10" fill="none" stroke="#8B6BE8" stroke-width="2.4" stroke-linecap="round"/><circle cx="31" cy="74" r="3" fill="#FFC233"/></svg>
+        <div class="cartao" id="balao" role="status">A viagem começa na Floresta. Para onde o dado leva?</div>
+      </div>
+    </aside>
+  </main>
+</div>
+<div id="camada" aria-hidden="true"><div id="carta" role="dialog" aria-label="Carta"></div></div>
+<div id="proto" aria-label="Controles do protótipo, não fazem parte do jogo">
+  <b>Protótipo</b>
+  <button data-tema="ludico">Lúdico</button><button data-tema="meio">Do meio</button><button data-tema="sobrio">Sóbrio</button>
+  <button id="b-mov" aria-pressed="false">Reduzir movimento</button>
+  <button id="b-tarde" aria-pressed="false">Volta 2: entardecer</button>
+  <button id="b-auto" aria-pressed="false">Jogar sozinho</button>
+</div>
+
+<script>
+'use strict';
+/* ====================== regras copiadas do motor (jogos.js, main em 02/12/2026) ====================== */
+var CASAS = 28, VOLTAS = 2, META = CASAS * VOLTAS, TETO = 8, FOLGA_PROF = 2;
+var ESPECIAIS = { 3: 'sorte', 4: 'atalho', 6: 'desafio', 9: 'descanso', 12: 'sorte', 15: 'desafio', 17: 'sorte', 18: 'atalho', 21: 'desafio', 23: 'descanso', 26: 'sorte' };
+var PONTES = { 4: 7, 18: 20 };
+var ASSUNTOS = ['Frações', 'Horas e minutos', 'Multiplicação'];
+function tipoDaCasa(i) { return i === 0 ? 'largada' : (ESPECIAIS[i] || 'assunto'); }
+var VAGA = (function () { var v = {}, n = 0; for (var i = 0; i < CASAS; i++) if (tipoDaCasa(i) === 'assunto') v[i] = n++ % 3; return v; })();
+
+/* ====================== o mapa: 28 casas num laço que serpenteia ======================
+ * Coordenadas no desenho deitado (1000 x 800). Em pé, o MESMO desenho é
+ * transposto (800 x 1000) pela função T, com a largada no canto de baixo à
+ * esquerda nos dois. O laço fecha sozinho: quatro fileiras em S (ida, volta,
+ * ida, volta) e a descida pela borda da floresta, que devolve à largada. */
+var CENTROS = [[95,700],[235,716],[375,692],[515,712],[650,690],[790,712],[902,602],[790,492],[655,506],[520,482],[385,504],[250,486],[172,390],[250,292],[360,306],[470,280],[580,300],[690,280],[800,290],[925,190],[800,92],[632,78],[465,98],[298,78],[132,94],[64,232],[58,385],[64,542]];
+var REGIOES = [
+  { id: 'floresta', nome: 'Floresta', artigo: 'na Floresta', de: 0, ate: 4 },
+  { id: 'rio', nome: 'Rio', artigo: 'no Rio', de: 5, ate: 11 },
+  { id: 'vale', nome: 'Vale Encantado', artigo: 'no Vale Encantado', de: 12, ate: 18 },
+  { id: 'mont', nome: 'Montanha', artigo: 'na Montanha', de: 19, ate: 24 },
+  { id: 'floresta', nome: 'Floresta', artigo: 'na descida da Floresta', de: 25, ate: 27 }
+];
+function regiaoDaCasa(i) { for (var k = 0; k < REGIOES.length; k++) if (i >= REGIOES[k].de && i <= REGIOES[k].ate) return REGIOES[k]; return REGIOES[0]; }
+/* o lugar de cada casa especial (o nome que a tela diz) */
+var LUGAR = { 0: 'o Acampamento da Largada', 3: 'o Baú da Floresta', 4: 'a Ponte do Rio', 6: 'a Pedra da Cachoeira', 9: 'a Cabana do Pescador', 12: 'o Baú do Vale', 15: 'o Cristal do Desafio', 17: 'o Baú das Estrelas', 18: 'a Ponte de Corda', 21: 'o Pico do Desafio', 23: 'o Abrigo da Fogueira', 26: 'o Baú da Descida' };
+
+var W = 1000, H = 800, retrato = false;
+function T(x, y) { return retrato ? [H - y, W - x] : [x, y]; }
+function P(i) { var c = CENTROS[((i % CASAS) + CASAS) % CASAS]; return T(c[0], c[1]); }
+function n1(v) { return Math.round(v * 10) / 10; }
+
+/* curva suave por pontos (Catmull-Rom para Bézier cúbica) */
+function controles(pts, i, fechada) {
+  var n = pts.length, g = function (k) { return fechada ? pts[((k % n) + n) % n] : pts[Math.max(0, Math.min(n - 1, k))]; };
+  var p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
+  return [p1, [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6], p2];
+}
+function suave(pts, fechada) {
+  var d = 'M' + n1(pts[0][0]) + ' ' + n1(pts[0][1]), fim = fechada ? pts.length : pts.length - 1;
+  for (var i = 0; i < fim; i++) { var c = controles(pts, i, fechada); d += 'C' + n1(c[1][0]) + ' ' + n1(c[1][1]) + ' ' + n1(c[2][0]) + ' ' + n1(c[2][1]) + ' ' + n1(c[3][0]) + ' ' + n1(c[3][1]); }
+  return d + (fechada ? 'Z' : '');
+}
+function bezier(c, t) {
+  var u = 1 - t, a = u * u * u, b = 3 * u * u * t, e = 3 * u * t * t, f = t * t * t;
+  return [a * c[0][0] + b * c[1][0] + e * c[2][0] + f * c[3][0], a * c[0][1] + b * c[1][1] + e * c[2][1] + f * c[3][1]];
+}
+function TT(lista) { return lista.map(function (p) { return T(p[0], p[1]); }); }
+function trecho(i) { var pts = []; for (var k = 0; k < CASAS; k++) pts.push(P(k)); return controles(pts, ((i % CASAS) + CASAS) % CASAS, true); }
+/* a ponte: uma curva própria da casa do atalho até a casa de chegada */
+function curvaDaPonte(de) {
+  var a = CENTROS[de], b = CENTROS[PONTES[de]], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  var bojo = de === 4 ? [-16, -6] : [22, 0];
+  return [T(a[0], a[1]), T(mx + bojo[0], my + bojo[1] + 20), T(mx + bojo[0], my + bojo[1] - 20), T(b[0], b[1])];
+}
+
+/* ====================== peças do cenário (tudo desenhado aqui) ====================== */
+var lugarEmPe = null;
+function g(x, y, s, miolo, cls) { var p = retrato && lugarEmPe ? T(lugarEmPe[0], lugarEmPe[1]) : T(x, y); return '<g transform="translate(' + n1(p[0]) + ' ' + n1(p[1]) + ') scale(' + (s || 1) + ')"' + (cls ? ' class="' + cls + '"' : '') + '>' + miolo + '</g>'; }
+function at(ms) { return ' style="animation-delay:-' + ms + 'ms"'; }
+var PECAS = {
+  arvore: function (x, y, s, k) { return g(x, y, s, '<g class="amb balanca"' + at(k * 700) + '><rect x="-4.5" y="-20" width="9" height="20" rx="3" class="f-tronco"/><circle cy="-38" r="22" class="f-copa"/><circle cx="-14" cy="-26" r="13" class="f-copa"/><circle cx="14" cy="-27" r="13" class="f-copa"/><circle cx="-7" cy="-45" r="8" class="f-copa-luz"/></g>'); },
+  pinheiro: function (x, y, s, k) { return g(x, y, s, '<g class="amb balanca"' + at(k * 900) + '><rect x="-4" y="-14" width="8" height="14" rx="2" class="f-tronco"/><path d="M0-66 17-38H8L21-18H-21L-8-38H-17Z" class="f-pinho" stroke-linejoin="round"/></g>'); },
+  arbusto: function (x, y, s) { return g(x, y, s, '<circle cx="-11" cy="-8" r="10" class="f-copa"/><circle cx="10" cy="-8" r="11" class="f-copa"/><circle cy="-14" r="12" class="f-copa-luz"/>'); },
+  grama: function (x, y, s) { return g(x, y, s, '<path d="M-8 0q1-9 4-12M0 0q0-11 1-15M8 0q-1-8-5-11" fill="none" stroke="var(--copa)" stroke-width="3" stroke-linecap="round"/>'); },
+  flor: function (x, y, s, k) { return g(x, y, s, '<circle r="6" class="' + (k % 2 ? 'f-magia2' : 'f-espuma') + '"/><circle r="2.6" class="f-ouro"/>'); },
+  cogumelo: function (x, y, s, k) { return g(x, y, s, '<circle cy="-14" r="20" class="f-brilho amb pisca so-ludico"' + at(k * 800) + ' opacity=".5"/><rect x="-4.5" y="-12" width="9" height="12" rx="3" class="f-espuma"/><path d="M-15-11a15 13 0 0 1 30 0Z" class="f-magia2"/><circle cx="-6" cy="-16" r="2.4" class="f-espuma"/><circle cx="5" cy="-18" r="2" class="f-espuma"/>'); },
+  cristal: function (x, y, s, k) { return g(x, y, s, '<circle cy="-24" r="34" class="f-brilho amb pisca"' + at(k * 500) + ' opacity=".45"/><path d="M0-56 12-22 0 0-12-22Z" class="f-magia"/><path d="M-16-36-8-12-18 0-26-16Z" class="f-magia2"/><path d="M17-32 26-14 18 0 9-12Z" class="f-magia2"/><path d="M0-56 4-22 0 0" fill="none" stroke="var(--espuma)" stroke-width="2" opacity=".7"/>'); },
+  pedra: function (x, y, s) { return g(x, y, s, '<path d="M-16 0q-4-14 8-18 12-5 20 4 8 9 2 14Z" class="f-rocha"/>'); },
+  pico: function (x, y, s, bandeira) { return g(x, y, retrato ? s * .62 : s, '<path d="M-58 0-6-92q6-8 12 0L58 0Z" class="f-rocha" stroke-linejoin="round"/><path d="M-21-66-6-92q6-8 12 0l15 26-10 8-9-9-10 10Z" class="f-neve"/><path d="M12 0 0-60 30 0Z" class="f-rocha2" opacity=".5"/>' + (bandeira ? '<circle cy="-108" r="11" fill="var(--desafio)" stroke="var(--desafio-f)" stroke-width="2.5"/><path d="M1.5-116-5-106h4l-1.5 7 6.5-10H1Z" fill="var(--desafio-f)"/>' : '')); },
+  nuvem: function (x, y, s, k) { return g(x, y, s, '<g class="amb deriva so-ludico"' + at(k * 9000) + ' opacity=".85"><circle cx="-16" r="12" class="f-neve"/><circle cx="2" cy="-7" r="16" class="f-neve"/><circle cx="20" r="11" class="f-neve"/><rect x="-18" y="0" width="40" height="12" rx="6" class="f-neve"/></g>'); },
+  vagalume: function (x, y, s, k) { return g(x, y, s, '<g class="amb voa"' + at(k * 1300) + '><g class="amb pisca"' + at(k * 600) + '><circle r="8" class="f-brilho" opacity=".4"/><circle r="3.2" class="f-brilho"/></g></g>', 'vagalume'); },
+  borboleta: function (x, y, s, k) { return g(x, y, s, '<g class="amb voa so-ludico"' + at(k * 2100) + '><path d="M0 0-9-8q-5 2-1 8Zm0 0 9-8q5 2 1 8Z" class="f-magia2"/><path d="M0-3v7" stroke="var(--tinta)" stroke-width="1.6"/></g>'); },
+  bau: function (x, y, s, casa) { return g(x, y, s, '<g class="bau" data-bau="' + casa + '"><g class="estrelas"><path d="M0-40l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" class="f-ouro"/><circle cx="-15" cy="-30" r="3" class="f-ouro"/><circle cx="15" cy="-32" r="2.5" class="f-ouro"/></g><rect x="-17" y="-17" width="34" height="17" rx="3" class="f-madeira2"/><rect x="-17" y="-17" width="34" height="6" class="f-madeira" opacity=".5"/><g class="tampa"><path d="M-17-16v-5a9 9 0 0 1 9-9h16a9 9 0 0 1 9 9v5Z" class="f-madeira"/><path d="M-17-19h34" stroke="var(--madeira2)" stroke-width="2"/></g><rect x="-4" y="-20" width="8" height="9" rx="2" class="f-ouro"/></g>'); },
+  cabana: function (x, y, s, casa) { return g(x, y, s, '<g data-descanso="' + casa + '"><g class="so-ludico"><circle cx="15" cy="-46" r="5" class="f-espuma amb fumaca"/><circle cx="15" cy="-46" r="5" class="f-espuma amb fumaca"' + at(2500) + '/></g><rect x="11" y="-44" width="8" height="14" class="f-madeira2"/><rect x="-20" y="-26" width="40" height="26" rx="3" class="f-madeira"/><path d="M-26-24 0-46 26-24Z" class="f-telhado" stroke-linejoin="round"/><rect x="-6" y="-16" width="12" height="16" rx="2" class="f-madeira2"/><rect x="9" y="-18" width="8" height="8" rx="1.5" class="f-brilho"/><g class="zzz"><text x="26" y="-34">z</text><text x="36" y="-46" font-size="14">z</text></g></g>'); },
+  abrigo: function (x, y, s, casa) { return g(x, y, s, '<g data-descanso="' + casa + '"><path d="M-24 0 0-34 24 0Z" class="f-telhado" stroke-linejoin="round"/><path d="M-7 0 0-14 7 0Z" class="f-tinta" opacity=".55"/><g transform="translate(38 0)"><path d="M-9-2 9-2M-7-5 7 1M-7 1 7-5" stroke="var(--madeira2)" stroke-width="3.5" stroke-linecap="round"/><g class="amb chama"><path d="M0-24q9 9 6 16a6.5 6.5 0 0 1-12 0q-3-7 6-16Z" class="f-coral"/><path d="M0-14q4 5 3 8a3.2 3.2 0 0 1-6 0q-1-3 3-8Z" class="f-ouro"/></g></g><g class="zzz"><text x="-6" y="-40">z</text><text x="6" y="-52" font-size="14">z</text></g></g>'); },
+  tenda: function (x, y, s) { return g(x, y, s, '<path d="M-26 0 0-36 26 0Z" class="f-coral" stroke-linejoin="round"/><path d="M-8 0 0-18 8 0Z" class="f-tinta" opacity=".5"/><path d="M0-36v-20" stroke="var(--tinta)" stroke-width="3" stroke-linecap="round"/><g class="amb tremula"><path d="M1-56h18l-5 6 5 6H1Z" class="f-ouro"/></g>'); },
+  cachoeira: function (x, y, s) { return g(x, y, s, '<path d="M-30 6q-6-40 10-58 16-10 30 2 12 20 6 56Z" class="f-rocha"/><path d="M-10-48h20v50h-20Z" class="f-agua2"/><g fill="none" stroke="var(--espuma)" stroke-width="3" stroke-linecap="round"><path d="M-4-40v12" class="amb cai"/><path d="M4-34v12" class="amb cai"' + at(500) + '/><path d="M-1-18v10" class="amb cai"' + at(1000) + '/></g><ellipse cy="4" rx="24" ry="9" class="agua"/><g class="amb boia"><circle cx="-12" cy="2" r="5" class="f-espuma"/><circle cx="0" cy="5" r="6" class="f-espuma"/><circle cx="12" cy="2" r="5" class="f-espuma"/></g>'); },
+  arvoreEncantada: function (x, y, s) { return g(x, y, s, '<circle cy="-78" r="66" class="f-brilho amb pisca" opacity=".35" style="animation-duration:7s"/><path d="M-9 0q5-22-3-44h24q-8 22-3 44Z" class="f-tronco"/><g class="amb balanca" style="animation-duration:9s"><circle cy="-84" r="40" class="f-magia"/><circle cx="-32" cy="-62" r="25" class="f-magia"/><circle cx="32" cy="-64" r="25" class="f-magia"/><circle cx="-13" cy="-100" r="15" class="f-magia2"/><circle cx="20" cy="-88" r="10" class="f-magia2" opacity=".8"/></g><g class="amb pisca"' + at(900) + '><circle cx="-30" cy="-46" r="4.5" class="f-brilho"/><circle cx="6" cy="-56" r="4.5" class="f-brilho"/><circle cx="32" cy="-44" r="4.5" class="f-brilho"/></g><g class="amb pisca"' + at(2400) + '><circle cx="-12" cy="-72" r="4" class="f-brilho"/><circle cx="22" cy="-104" r="4" class="f-brilho"/><circle cx="-36" cy="-84" r="3.5" class="f-brilho"/></g>'); },
+  estrela: function (x, y, s, k) { return g(x, y, s, '<g class="amb pisca" style="animation-delay:-' + (k * 700) + 'ms;transform-origin:50% 50%"><path d="M0-9 2.4-2.4 9 0 2.4 2.4 0 9-2.4 2.4-9 0-2.4-2.4Z" class="f-brilho"/></g>'); },
+  nenufar: function (x, y, s, k) { return g(x, y, s, '<g class="amb boia"' + at(k * 1200) + '><ellipse rx="12" ry="6" class="f-copa-luz"/>' + (k % 2 ? '<circle cy="-2" r="3.6" class="f-magia2"/>' : '') + '</g>'); },
+  peixe: function (x, y, s, k) { return g(x, y, s, '<g class="amb salta so-ludico"' + at(k * 4300) + '><path d="M-10 0q10-9 20 0-10 9-20 0Zm-1 0-7-6v12Z" class="f-coral"/></g>'); },
+  fenda: function (x, y, s) { return g(x, y, s, '<g' + (retrato ? ' transform="rotate(90)"' : '') + '><path d="M-62 0q20-26 62-22 44-4 60 22-20 22-60 20-44 2-62-20Z" class="f-rocha2"/><path d="M-46 1q18-15 46-13 30-2 44 13-16 13-44 11-30 2-46-11Z" class="f-tinta" opacity=".5"/><path d="M-34 2q16-6 34-4t32 4" fill="none" stroke="var(--agua)" stroke-width="4" stroke-linecap="round"/><path d="M-62 0q20-26 62-22 44-4 60 22" fill="none" stroke="var(--neve)" stroke-width="3" stroke-linecap="round" opacity=".8"/></g>'); },
+  placa: function (x, y, s, nome) { var l = nome.length * 10.6 + 26; return g(x, y, s, '<g class="placa"><rect x="-3" y="-8" width="6" height="16" class="f-madeira2" style="stroke:none"/><rect x="' + n1(-l / 2) + '" y="-40" width="' + n1(l) + '" height="32" rx="10"/><text y="-17.5">' + nome + '</text></g>'); }
+};
+/* onde cada peça mora (coordenadas do desenho deitado; T cuida do em pé) */
+var CENARIO = [
+  // floresta: a fileira de baixo e a borda da esquerda
+  ['arvore',305,800,1.05,2],['pinheiro',445,800,1,3],['arvore',585,798,.95,4],['pinheiro',720,800,1.05,5],['arvore',866,796,1.05,6],['pinheiro',955,790,1.1,7],['arvore',968,690,.9,8],
+  ['arvore',28,764,.8,9],['arvore',905,742,.85,10],['pinheiro',986,768,.8,11],['arbusto',114,412,.7],['arbusto',22,556,.8],['grama',375,765,1],['grama',650,768,1],['flor',112,772,1,1],['flor',268,662,1,0],['grama',300,668,1],['arbusto',720,652,.8],
+  ['pinheiro',20,640,.95,2],['arvore',132,472,.85,3],['pinheiro',16,462,.95,4],['arvore',14,320,.9,5],['pinheiro',138,262,.8,6],['arbusto',20,160,.9],['grama',120,560,1],['borboleta',300,640,1,1],
+  ['tenda',156,652,1],
+  // rio: a nascente na cachoeira, o fio de água e a lagoa
+  ['cachoeira',838,622,1],['nenufar',262,598,1,1],['nenufar',350,616,1,2],['nenufar',306,588,.8,3],['peixe',382,598,1,1],['peixe',228,606,1,2],
+  ['cabana',572,578,1,9],['arbusto',960,548,.9],['grama',610,640,1],['grama',690,560,1],['flor',760,650,1,0],
+  // vale encantado
+  ['arvoreEncantada',915,462,1],['cristal',470,386,1,1],['cogumelo',330,420,1.1,1],['cogumelo',690,440,.95,2],['cogumelo',768,408,1.15,3],['cogumelo',300,372,.7,4],
+  ['flor',540,360,1,1],['flor',640,372,1,3],['flor',410,438,1,5],['flor',838,360,1,1],
+  ['vagalume',360,360,1,1],['vagalume',520,420,1,2],['vagalume',640,410,1,3],['vagalume',730,350,1,4],['vagalume',826,430,1,5],['vagalume',985,330,1,6],['estrela',850,330,1,1],['estrela',975,400,.8,2],['estrela',300,340,.8,3],['estrela',740,440,.7,4],['estrela',430,430,.7,5],
+  // montanha
+  ['pico',214,252,.62,0,214,190],['pico',432,254,.86,0,432,190],['pico',632,256,1.02,1,660,190],['fenda',826,190,1],['abrigo',298,154,1,23,330,186],
+  ['pedra',720,238,1],['pedra',360,250,.8],['nuvem',150,176,.9,1],['nuvem',905,66,.9,3],['pedra',965,60,1.1],['pedra',930,280,.8],
+  // as placas dos lugares
+  ['placa',150,790,1,'Floresta',185,600],['placa',462,566,1,'Rio',612,588],['placa',585,412,1,'Vale Encantado',940,330],['placa',530,232,1,'Montanha',520,186]
+];
+
+/* ====================== casas, estrada, pontes ====================== */
+var ICONE = {
+  largada: '<g transform="translate(0 -6) scale(.8)"><path d="M-9 13v-26" stroke="var(--largada-f)" stroke-width="4" stroke-linecap="round"/><path d="M-7-13h18l-5 6.5 5 6.5H-7Z" fill="var(--largada-f)"/></g>',
+  desafio: '<path d="M3-17-10 3h8l-3 14 13-20H0Z" fill="var(--desafio-f)" stroke="var(--desafio-f)" stroke-width="1.5" stroke-linejoin="round"/>',
+  atalho: '<path d="M-17 6q17-22 34 0M-17 9h34M-11 9v-9M-4 9v-13M4 9v-13M11 9v-9" fill="none" stroke="var(--atalho-f)" stroke-width="3.2" stroke-linecap="round"/>',
+  sorte: '<g class="bau" transform="translate(0 13)"><g class="estrelas"><path d="M0-44l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" class="f-ouro"/><circle cx="-17" cy="-34" r="3.4" class="f-ouro"/><circle cx="17" cy="-36" r="3" class="f-ouro"/></g><rect x="-17" y="-17" width="34" height="17" rx="3" class="f-madeira2"/><g class="tampa"><path d="M-17-16v-5a9 9 0 0 1 9-9h16a9 9 0 0 1 9 9v5Z" class="f-madeira"/><path d="M-17-19h34" stroke="var(--madeira2)" stroke-width="2"/></g><rect x="-4" y="-20" width="8" height="9" rx="2" class="f-ouro"/></g>',
+  descanso: '<path d="M4-13a13 13 0 1 0 9 22A14 14 0 0 1 4-13Z" fill="var(--descanso-f)"/><path d="M9-13h7l-7 8h7" fill="none" stroke="var(--descanso-f)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  a0: '<circle r="14" fill="var(--a0f)"/>', a1: '<path d="M0-15 16 12H-16Z" fill="var(--a1f)" stroke="var(--a1f)" stroke-width="2" stroke-linejoin="round"/>', a2: '<rect x="-13" y="-13" width="26" height="26" rx="4" fill="var(--a2f)"/>'
+};
+function desenhoDaCasa(i) {
+  var p = P(i), t = tipoDaCasa(i), fundo = t === 'assunto' ? 'var(--a' + VAGA[i] + ')' : 'var(--' + t + ')', ic = t === 'assunto' ? ICONE['a' + VAGA[i]] : ICONE[t];
+  return '<g class="casa" data-casa="' + i + '" data-tipo="' + t + '" transform="translate(' + n1(p[0]) + ' ' + n1(p[1]) + ')"><rect x="-34" y="-34" width="68" height="68" rx="20" fill="' + fundo + '"/><g transform="scale(1.14)">' + ic + '</g>' + (t === 'largada' ? '<text class="largada-txt" y="28">LARGADA</text>' : '') + '</g>';
+}
+function desenhoDaPonte(de) {
+  var c = curvaDaPonte(de), d = 'M' + n1(c[0][0]) + ' ' + n1(c[0][1]) + 'C' + n1(c[1][0]) + ' ' + n1(c[1][1]) + ' ' + n1(c[2][0]) + ' ' + n1(c[2][1]) + ' ' + n1(c[3][0]) + ' ' + n1(c[3][1]);
+  var larg = de === 4 ? 26 : 20;
+  return '<g class="ponte" data-de="' + de + '"><path class="brilho-p" d="' + d + '"/><path class="corda" d="' + d + '" stroke-width="' + (larg + 7) + '" style="stroke-width:' + (larg + 7) + 'px;opacity:.55"/><path class="tabuas" d="' + d + '" stroke-width="' + larg + '"/><path class="frestas" d="' + d + '" stroke-width="' + larg + '"/></g>';
+}
+function desenhoDasSetas() {
+  var s = '';
+  for (var i = 0; i < CASAS; i++) {
+    var c = trecho(i), a = bezier(c, .46), b = bezier(c, .54), m = bezier(c, .5), ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    s += '<path class="seta" transform="translate(' + n1(m[0]) + ' ' + n1(m[1]) + ') rotate(' + n1(ang) + ')" d="M-4-7 4 0-4 7"/>';
+  }
+  return s;
+}
+function desenhoDoPeao(id, letra, cor) {
+  return '<g class="peao" id="peao-' + id + '"><ellipse class="sombra" cy="24" rx="20" ry="6"/><g class="pulo"><circle class="halo" r="34" stroke="' + cor + '"/><circle class="corpo" r="24" fill="' + cor + '"/><circle class="miolo" r="15.5"/><text y="7.5">' + letra + '</text></g></g>';
+}
+
+var mapa = document.getElementById('mapa');
+function montarMapa() {
+  var caixa = document.getElementById('moldura').getBoundingClientRect();
+  retrato = caixa.height > caixa.width * 1.05;
+  var vw = retrato ? H : W, vh = retrato ? W : H;
+  mapa.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+  var s = '';
+  // terreno: quatro regiões em manchas suaves
+  s += '<rect x="-600" y="-600" width="' + (vw + 1200) + '" height="' + (vh + 1200) + '" class="terra-floresta"/>';
+  s += '<path class="terra-floresta2" d="' + suave(TT([[-400,640],[150,660],[420,650],[700,668],[1400,640],[1400,1300],[-400,1300]]), true) + '"/>';
+  s += '<path class="terra-mont" d="' + suave(TT([[108,150],[60,40],[130,-400],[1500,-400],[1500,236],[870,262],[600,246],[330,258],[170,236]]), true) + '"/>';
+  s += '<path class="terra-vale" d="' + suave(TT([[116,392],[160,286],[300,244],[600,252],[860,248],[1500,222],[1500,470],[870,452],[600,446],[330,452],[180,470]]), true) + '"/>';
+  s += '<path class="terra-rio" d="' + suave(TT([[150,570],[200,462],[500,444],[850,450],[1500,452],[1500,690],[870,670],[720,652],[500,668],[300,662],[176,646]]), true) + '"/>';
+  // água: a lagoa e o fio que vem da cachoeira
+  s += '<path class="agua" d="' + suave(TT([[196,602],[236,574],[330,566],[420,580],[446,604],[410,632],[320,642],[232,632]]), true) + '"/>';
+  var rio = suave(TT([[834,612],[780,598],[742,612],[700,602],[640,588],[580,604],[520,606],[470,600],[430,602]]), false);
+  s += '<path class="agua-fio" stroke-width="22" d="' + rio + '"/>';
+  var ondas = [[760,602],[690,598],[610,594],[540,604],[400,600],[300,612],[340,590]];
+  s += ondas.map(function (o, k) { var p = T(o[0], o[1]); return '<g transform="translate(' + n1(p[0]) + ' ' + n1(p[1]) + ')' + (retrato ? ' rotate(90)' : '') + '"><path class="agua-luz amb corre" stroke-width="3" d="M-8 0q4-4 8 0t8 0" style="animation-delay:-' + (k * 520) + 'ms;transform-origin:50% 50%"/></g>'; }).join('');
+  s += '<g class="cenario">' + CENARIO.map(function (c) { lugarEmPe = c.length > 5 ? [c[5], c[6]] : null; var r = PECAS[c[0]](c[1], c[2], c[3], c[4]); lugarEmPe = null; return r; }).join('') + '</g>';
+  // a estrada: uma faixa só, que fecha o laço
+  var pts = []; for (var i = 0; i < CASAS; i++) pts.push(P(i));
+  var estrada = suave(pts, true);
+  s += '<path class="estrada-borda" d="' + estrada + '"/><path class="estrada" d="' + estrada + '"/>';
+  s += '<g id="pontes">' + desenhoDaPonte(4) + desenhoDaPonte(18) + '</g>';
+  s += '<g id="setas">' + desenhoDasSetas() + '</g>';
+  s += '<g id="acesas"></g><g id="casas">'; for (i = 0; i < CASAS; i++) s += desenhoDaCasa(i); s += '</g>';
+  s += '<rect id="tarde" x="-600" y="-600" width="' + (vw + 1200) + '" height="' + (vh + 1200) + '"/>';
+  s += '<g id="passos"></g><g id="peoes">' + desenhoDoPeao('nath', 'N', '#8B6BE8') + desenhoDoPeao('ana', 'A', '#FF7A59') + '</g><g id="festa"></g>';
+  s += '<g id="aviso-regiao" transform="translate(' + (vw / 2) + ' ' + (retrato ? 60 : 46) + ')"><rect x="-190" y="-26" width="380" height="52" rx="26"/><text y="10"></text></g>';
+  mapa.innerHTML = s;
+  porPeoes();
+  if (E.fase === 'parado') acender();
+}
+
+/* ====================== estado e simulação ====================== */
+var Q = new URLSearchParams(location.search);
+var semente = +(Q.get('semente') || 7);
+function sorteio() { semente |= 0; semente = semente + 0x6D2B79F5 | 0; var t = Math.imul(semente ^ semente >>> 15, 1 | semente); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+var E = { pos: { ana: +(Q.get('ana') || 0), nath: +(Q.get('nath') || 0) }, vez: 'ana', fase: 'vez', dado: 0, destino: 0, vistos: {}, auto: Q.get('auto') === '1' };
+var NOME = { ana: 'Ana', nath: 'Nath' }, COR = { ana: '#FF7A59', nath: '#8B6BE8' };
+var movReduzido = function () { return document.body.classList.contains('mov-reduzido') || matchMedia('(prefers-reduced-motion: reduce)').matches; };
+function $(id) { return document.getElementById(id); }
+function falar(t) { $('balao').textContent = t; }
+
+function lugarNoMapa(id) {
+  var i = E.pos[id] % CASAS, p = P(i), outro = id === 'ana' ? 'nath' : 'ana', junto = E.pos[outro] % CASAS === i;
+  var esc = junto ? .7 : 1, dx = junto ? (id === 'ana' ? 18 : -18) : 0;
+  return { x: p[0] + dx, y: p[1] - 4, esc: esc };
+}
+function porPeao(id, x, y, esc, salto, amassa) {
+  var el = $('peao-' + id); if (!el) return;
+  el.setAttribute('transform', 'translate(' + n1(x) + ' ' + n1(y) + ') scale(' + esc + ')');
+  el.querySelector('.pulo').setAttribute('transform', 'translate(0 ' + n1(-(salto || 0)) + ') scale(' + n1(1 + (amassa || 0)) + ' ' + n1(1 - (amassa || 0)) + ')');
+}
+function porPeoes() {
+  ['nath', 'ana'].forEach(function (id) { var l = lugarNoMapa(id); porPeao(id, l.x, l.y, l.esc); $('peao-' + id).classList.toggle('da-vez', E.vez === id && E.fase !== 'fim'); });
+  var pe = $('peoes'); pe.appendChild($('peao-' + E.vez));
+}
+function placar() {
+  ['ana', 'nath'].forEach(function (id) { var p = E.pos[id]; var bs = ''; for (var v = 0; v < VOLTAS; v++) bs += '<i><b style="width:' + Math.round(Math.max(0, Math.min(1, (p - v * CASAS) / CASAS)) * 100) + '%;background:' + COR[id] + '"></b></i>'; $('b-' + id).innerHTML = bs; $('b-' + id).parentNode.classList.toggle('joga', E.vez === id && E.fase !== 'fim'); $('p-' + id).textContent = p >= META ? 'Chegou!' : 'Volta ' + (Math.floor(p / CASAS) + 1) + ' de ' + VOLTAS + ', casa ' + (p % CASAS) + ', ' + regiaoDaCasa(p % CASAS).artigo; });
+  var aqui = regiaoDaCasa(E.pos.ana % CASAS).id;
+  E.vistos[aqui] = true;
+  Array.prototype.forEach.call(document.querySelectorAll('.selo'), function (s) { s.classList.toggle('visto', !!E.vistos[s.dataset.r]); s.classList.toggle('aqui', s.dataset.r === aqui); });
+}
+function descreve(i, tipo) {
+  if (LUGAR[i]) return LUGAR[i];
+  return 'uma casa de ' + ASSUNTOS[VAGA[i]] + ', ' + regiaoDaCasa(i).artigo;
+}
+/* o dado da professora: só valores que a deixam 2 casas atrás (como no motor) */
+function dadoDaProfessora() { var ok = []; for (var d = 1; d <= 6; d++) if (E.pos.nath + d + 2 <= E.pos.ana - FOLGA_PROF) ok.push(d); return ok.length ? ok[Math.floor(sorteio() * ok.length)] : 0; }
+var FACES = { 1: [[0,0]], 2: [[-1,-1],[1,1]], 3: [[-1,-1],[0,0],[1,1]], 4: [[-1,-1],[1,-1],[-1,1],[1,1]], 5: [[-1,-1],[1,-1],[0,0],[-1,1],[1,1]], 6: [[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]] };
+function face(n) { return '<svg viewBox="-30 -30 60 60">' + FACES[n || 5].map(function (p) { return '<circle cx="' + p[0] * 17 + '" cy="' + p[1] * 17 + '" r="6.5" fill="var(--tinta)"/>'; }).join('') + '</svg>'; }
+
+function pintarPainel() {
+  var id = E.vez, tit = $('vez-titulo'), txt = $('vez-texto'), acao = $('acao'), regra = $('regra');
+  regra.hidden = true; acao.disabled = false;
+  if (E.fase === 'vez') { tit.textContent = id === 'ana' ? 'Sua vez, Ana!' : 'Vez da Nath'; txt.textContent = id === 'ana' ? 'Toque no dado.' : 'A Nath vem logo atrás.'; acao.textContent = 'Rolar o dado'; }
+  else if (E.fase === 'parado') {
+    var i = E.destino % CASAS, t = E.tipoDestino;
+    tit.textContent = 'Tirou ' + E.dado + '!'; txt.textContent = 'Vai para ' + descreve(i, t) + '.';
+    var comCarta = ['assunto', 'desafio', 'atalho', 'chegada'].indexOf(t) >= 0;
+    acao.textContent = comCarta ? 'Abrir a carta' : 'Andar';
+    var r = { assunto: 'Acertou: anda o dado. Errou: fica na casa, não volta.', desafio: 'Desafio: acertou, anda o dado e mais 2.', atalho: 'Atalho: acertou, cruza a ponte até a casa tracejada.', chegada: 'Última carta da viagem!' }[t];
+    if (r) { regra.textContent = r; regra.hidden = false; }
+  } else if (E.fase === 'fim') { tit.textContent = 'Chegou!'; txt.textContent = 'A viagem deu ' + VOLTAS + ' voltas no mapa.'; acao.textContent = 'Jogar de novo'; }
+  else { acao.disabled = true; }
+  $('dado').innerHTML = E.fase === 'vez' || !E.dado ? '<svg viewBox="-30 -30 60 60"><text y="13" text-anchor="middle" style="font:800 38px var(--titulo);fill:var(--apoio)">?</text></svg>' : face(E.dado);
+  $('vez-bola').textContent = id === 'ana' ? 'A' : 'N'; $('vez-bola').style.borderColor = COR[id];
+  placar();
+}
+
+function acender() {
+  var cor = COR[E.vez], s = '', n = '', de = E.pos[E.vez];
+  var p = P(E.destino);
+  s = '<rect class="acesa" x="' + n1(p[0] - 44) + '" y="' + n1(p[1] - 44) + '" width="88" height="88" rx="26" fill="' + cor + '" stroke="' + cor + '"/>';
+  for (var k = 1; k <= E.dado && de + k <= META; k++) { var q = P(de + k); n += '<g class="passo" transform="translate(' + n1(q[0] + 28) + ' ' + n1(q[1] - 28) + ')"><circle r="13"/><text y="6">' + k + '</text></g>'; }
+  $('acesas').innerHTML = s; $('passos').innerHTML = n;
+  var ponte = mapa.querySelector('.ponte[data-de="' + (E.destino % CASAS) + '"]');
+  if (ponte && E.tipoDestino === 'atalho') { ponte.classList.add('acesa-p'); var z = P(PONTES[E.destino % CASAS]); $('acesas').innerHTML += '<rect class="pouso" x="' + n1(z[0] - 44) + '" y="' + n1(z[1] - 44) + '" width="88" height="88" rx="26" stroke="' + cor + '"/>'; }
+}
+function apagar() { $('acesas').innerHTML = ''; $('passos').innerHTML = ''; Array.prototype.forEach.call(mapa.querySelectorAll('.acesa-p'), function (e) { e.classList.remove('acesa-p'); }); }
+
+function rolar() {
+  if (E.fase !== 'vez') return;
+  var forcado = +(Q.get('dado') || 0); if (forcado) Q.delete('dado');
+  var d = forcado || (E.vez === 'nath' ? dadoDaProfessora() : 1 + Math.floor(sorteio() * 6));
+  if (E.vez === 'nath' && !d) { falar('A Nath tirou um cochilo: ela fica 2 casas atrás da Ana.'); return passarVez(900); }
+  E.dado = d; E.destino = Math.min(META, E.pos[E.vez] + d);
+  E.tipoDestino = E.destino >= META ? 'chegada' : tipoDaCasa(E.destino % CASAS);
+  E.fase = 'girando'; pintarPainel(); som('dado');
+  var dd = $('dado'); dd.classList.remove('girando'); void dd.offsetWidth; dd.classList.add('girando');
+  setTimeout(function () {
+    E.fase = 'parado'; acender(); pintarPainel();
+    falar((E.vez === 'ana' ? 'Tirou ' : 'A Nath tirou ') + d + '! Vai para ' + descreve(E.destino % CASAS, E.tipoDestino) + '.');
+    if (E.vez === 'nath' || E.auto) setTimeout(agir, E.auto ? 1100 : 900);
+  }, movReduzido() ? 60 : 720);
+}
+function agir() {
+  if (E.fase === 'vez') return rolar();
+  if (E.fase === 'fim') { E.pos = { ana: 0, nath: 0 }; E.vez = 'ana'; E.fase = 'vez'; E.vistos = {}; E.dado = 0; document.body.classList.remove('tarde'); $('festa').innerHTML = ''; porPeoes(); pintarPainel(); falar('A viagem começa na Floresta. Para onde o dado leva?'); return; }
+  if (E.fase !== 'parado') return;
+  var t = E.tipoDestino;
+  if (['assunto', 'desafio', 'atalho', 'chegada'].indexOf(t) >= 0 && E.vez === 'ana') return abrirCarta();
+  resolver(true);
+}
+/* a carta (sintética). Aberta, ela para o mapa: a pergunta é o centro. */
+var CARTAS = [['Multiplicação', 'Quanto é 6 x 7?', ['42', '36', '48'], 0], ['Frações', 'Metade de 18 é...', ['6', '9', '8'], 1], ['Horas e minutos', 'Quantos minutos tem 1 hora?', ['100', '30', '60'], 2], ['Multiplicação', 'Quanto é 8 x 5?', ['40', '45', '35'], 0], ['Frações', 'Um quarto de 20 é...', ['4', '5', '10'], 1], ['Horas e minutos', 'Meia hora tem quantos minutos?', ['30', '15', '50'], 0]];
+var nCarta = 0;
+function abrirCarta() {
+  var c = CARTAS[nCarta++ % CARTAS.length], tit = 'Ana, é com você: ' + (E.tipoDestino === 'desafio' ? 'carta de desafio' : 'carta de ' + c[0]);
+  E.fase = 'carta'; pintarPainel();
+  $('carta').innerHTML = '<div class="assunto">' + tit + '</div><h3>' + c[1] + '</h3><div class="ops">' + c[2].map(function (o, k) { return '<button data-k="' + k + '">' + o + '</button>'; }).join('') + '</div><p class="retorno" id="retorno"></p>';
+  $('camada').classList.add('aberta'); mapa.classList.add('amb-parado');
+  var respondido = false;
+  function responder(k) {
+    if (respondido) return; respondido = true;
+    var certo = k === c[3], b = $('carta').querySelectorAll('button');
+    b[c[3]].classList.add('certa'); if (!certo) b[k].classList.add('errada');
+    $('retorno').textContent = certo ? 'Mandou bem, Ana!' : 'Ainda não. Essa carta volta daqui a 3 rodadas.';
+    som(certo ? 'certo' : 'ainda');
+    setTimeout(function () { $('camada').classList.remove('aberta'); if (!document.body.classList.contains('amb-pausa')) mapa.classList.remove('amb-parado'); resolver(certo); }, E.auto ? 900 : 1100);
+  }
+  Array.prototype.forEach.call($('carta').querySelectorAll('button'), function (bt) { bt.onclick = function () { responder(+bt.dataset.k); }; });
+  if (E.auto) setTimeout(function () { responder(sorteio() < .85 ? c[3] : (c[3] + 1) % 3); }, 1300);
+}
+function resolver(certo) {
+  apagarDepois = true;
+  var id = E.vez, de = E.pos[id], t = E.tipoDestino, i = E.destino % CASAS;
+  if (!certo) { apagar(); falar('Ainda não. ' + NOME[id] + ' fica na casa, não volta.'); return passarVez(1300); }
+  var anda = E.dado, ponte = null;
+  if (t === 'desafio') anda = Math.min(TETO, E.dado + 2);
+  if (t === 'atalho' && PONTES[i] - (de % CASAS) <= TETO) ponte = i;
+  anda = Math.min(anda, META - de);
+  E.fase = 'andando'; pintarPainel();
+  andar(id, anda, function () {
+    apagar();
+    if (ponte !== null) return cruzar(id, ponte, function () { chegou(id, 'ponte'); });
+    chegou(id, t);
+  });
+}
+var apagarDepois = false;
+/* o peão anda casa a casa PELA estrada (a curva de cada trecho), com um pulinho */
+function andar(id, casas, fim) {
+  if (casas <= 0) return fim();
+  if (movReduzido()) { E.pos[id] += casas; avisoDeRegiao(id, E.pos[id] - casas); porPeoes(); placar(); return setTimeout(fim, 200); }
+  var de = E.pos[id], c = trecho(de), t0 = performance.now(), dur = 300;
+  var l0 = lugarNoMapa(id);
+  (function quadro(agora) {
+    var t = Math.min(1, (agora - t0) / dur), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, p = bezier(c, e);
+    var pouso = t > .85 ? (t - .85) / .15 : 0;
+    porPeao(id, p[0], p[1] - 4, l0.esc + (1 - l0.esc) * t, Math.sin(Math.PI * t) * 20, pouso ? Math.sin(Math.PI * pouso) * .12 : 0);
+    if (t < 1) return requestAnimationFrame(quadro);
+    E.pos[id] = de + 1; som('passo', casas);
+    avisoDeRegiao(id, de);
+    if ((de + 1) % CASAS === 0 && de + 1 < META) passouPelaLargada(id);
+    placar();
+    if (casas > 1) setTimeout(function () { andar(id, casas - 1, fim); }, 70); else { porPeoes(); fim(); }
+  })(t0);
+}
+function cruzar(id, de, fim) {
+  var c = curvaDaPonte(de), ponte = mapa.querySelector('.ponte[data-de="' + de + '"]'); ponte.classList.add('acesa-p');
+  falar(NOME[id] + ' cruza ' + LUGAR[de] + '!'); som('ponte');
+  var chegada = Math.floor(E.pos[id] / CASAS) * CASAS + PONTES[de];
+  if (movReduzido()) { E.pos[id] = chegada; porPeoes(); placar(); ponte.classList.remove('acesa-p'); return setTimeout(fim, 200); }
+  var t0 = performance.now(), dur = 950;
+  setTimeout(function () { t0 = performance.now(); requestAnimationFrame(quadro); }, 260);
+  function quadro(agora) {
+    var t = Math.min(1, (agora - t0) / dur), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, p = bezier(c, e);
+    porPeao(id, p[0], p[1] - 4, 1, Math.abs(Math.sin(Math.PI * t * 4)) * 7, 0);
+    if (t < 1) return requestAnimationFrame(quadro);
+    E.pos[id] = chegada; ponte.classList.remove('acesa-p'); avisoDeRegiao(id, de); porPeoes(); placar(); fim();
+  }
+}
+function avisoDeRegiao(id, antes) {
+  if (id !== 'ana') return;
+  var a = regiaoDaCasa(antes % CASAS), b = regiaoDaCasa(E.pos.ana % CASAS);
+  if (a.id === b.id) return;
+  var av = $('aviso-regiao'); av.querySelector('text').textContent = 'Chegou ' + b.artigo.replace(/^na |^no /, function (m) { return m === 'na ' ? 'à ' : 'ao '; }) + '!';
+  av.classList.add('visivel'); clearTimeout(avisoDeRegiao.t); avisoDeRegiao.t = setTimeout(function () { av.classList.remove('visivel'); }, 1900);
+  som('lugar');
+}
+function passouPelaLargada(id) {
+  if (id === 'ana') { document.body.classList.add('tarde'); $('b-tarde').setAttribute('aria-pressed', 'true'); E.vistos = {}; falar('A Ana passou pela largada! Volta 2: o sol começa a se pôr no mapa.'); }
+}
+function chegou(id, t) {
+  var i = E.pos[id] % CASAS, tipo = E.pos[id] >= META ? 'fim' : tipoDaCasa(i);
+  if (tipo === 'fim') { if (id === 'ana') { E.fase = 'fim'; festa(); falar('A Ana completou a viagem! Floresta, Rio, Vale Encantado e Montanha, duas vezes.'); som('fim'); porPeoes(); pintarPainel(); return; } return passarVez(900); }
+  if (tipo === 'sorte') {
+    var bau = mapa.querySelector('.casa[data-casa="' + i + '"] .bau'); if (bau) bau.classList.add('aberto');
+    falar(NOME[id] + ' abriu ' + LUGAR[i] + '! Surpresa: avança 1 casa.'); som('sorte');
+    return setTimeout(function () { andar(id, id === 'nath' ? 0 : 1, function () { if (bau) bau.classList.remove('aberto'); passarVez(700); }); }, movReduzido() ? 500 : 1000);
+  }
+  if (tipo === 'descanso') {
+    var d = mapa.querySelector('[data-descanso="' + i + '"]'); if (d) d.classList.add('dormindo');
+    falar(NOME[id] + ' descansa em ' + LUGAR[i].replace(/^a |^o /, function (m) { return m === 'a ' ? 'a ' : 'o '; }) + '. Um respiro, e a vez passa.'); som('descanso');
+    return setTimeout(function () { if (d) d.classList.remove('dormindo'); passarVez(400); }, 1500);
+  }
+  if (t === 'ponte') return passarVez(700);
+  if (t === 'desafio') falar('Desafio vencido! ' + NOME[id] + ' andou o dado e mais 2.');
+  else if (id === 'ana') falar('Mandou bem, Ana! Agora você está ' + regiaoDaCasa(i).artigo + '.');
+  passarVez(900);
+}
+function passarVez(espera) {
+  E.fase = 'espera'; pintarPainel();
+  setTimeout(function () {
+    E.vez = E.vez === 'ana' ? 'nath' : 'ana'; E.fase = 'vez'; porPeoes(); pintarPainel();
+    if (E.vez === 'nath' || E.auto) setTimeout(agir, E.vez === 'nath' ? 700 : 1000);
+  }, espera);
+}
+function festa() {
+  if (movReduzido()) return;
+  var p = P(0), cores = ['#FF7A59', '#FFC233', '#8B6BE8', '#35B48A', '#1F7AD6'], s = '';
+  for (var k = 0; k < 26; k++) s += '<rect class="confete" x="' + n1(p[0] - 60 + sorteio() * 260) + '" y="' + n1(p[1] - 190 + sorteio() * 60) + '" width="9" height="13" rx="2" fill="' + cores[k % 5] + '" style="animation-delay:' + Math.floor(sorteio() * 400) + 'ms"/>';
+  $('festa').innerHTML = s;
+}
+
+/* som: gerado no aparelho, desligado por padrão */
+var ctxSom = null, somLigado = false;
+function som(qual, n) {
+  if (!somLigado) return;
+  try {
+    ctxSom = ctxSom || new (window.AudioContext || window.webkitAudioContext)();
+    var notas = { passo: [520 + (8 - (n || 1)) * 30], dado: [300, 360, 300], certo: [523, 659, 784], ainda: [330, 294], sorte: [659, 784, 988, 1175], descanso: [392, 330], ponte: [440, 494, 523, 587], lugar: [587, 784], fim: [523, 659, 784, 1047] }[qual] || [440];
+    notas.forEach(function (f, k) { var o = ctxSom.createOscillator(), gg = ctxSom.createGain(), t = ctxSom.currentTime + k * .09; o.type = 'triangle'; o.frequency.value = f; gg.gain.setValueAtTime(.0001, t); gg.gain.exponentialRampToValueAtTime(.12, t + .015); gg.gain.exponentialRampToValueAtTime(.0001, t + .16); o.connect(gg); gg.connect(ctxSom.destination); o.start(t); o.stop(t + .18); });
+  } catch (e) {}
+}
+
+/* ====================== legenda, selos, controles ====================== */
+function mini(ic, fundo) { return '<svg viewBox="-36 -36 72 72"><rect x="-31" y="-31" width="62" height="62" rx="18" fill="' + fundo + '" stroke="var(--fio)" stroke-width="3"/>' + ic + '</svg>'; }
+$('legenda').innerHTML = ASSUNTOS.map(function (a, k) { return '<span>' + mini(ICONE['a' + k], 'var(--a' + k + ')') + a + '</span>'; }).join('') +
+  '<span>' + mini(ICONE.desafio, 'var(--desafio)') + 'desafio: vale o dado + 2</span><span>' + mini(ICONE.atalho, 'var(--atalho)') + 'atalho: ponte</span><span>' + mini(ICONE.sorte, 'var(--sorte)') + 'sorte: baú</span><span>' + mini(ICONE.descanso, 'var(--descanso)') + 'descanso</span>';
+var SELOS = { floresta: ['Floresta', '<circle cx="20" cy="12" r="10" class="f-copa"/><rect x="18" y="18" width="4" height="8" class="f-tronco"/>'], rio: ['Rio', '<path d="M4 12q6-7 12 0t12 0 8 0M4 21q6-7 12 0t12 0 8 0" fill="none" stroke="var(--agua2)" stroke-width="4" stroke-linecap="round"/>'], vale: ['Vale', '<path d="M20 2 27 16 20 26 13 16Z" class="f-magia"/><circle cx="32" cy="8" r="3" class="f-brilho"/><circle cx="8" cy="20" r="2.5" class="f-brilho"/>'], mont: ['Montanha', '<path d="M4 26 20 3 36 26Z" class="f-rocha2"/><path d="M14 12 20 3l6 9-3 3-3-3-3 3Z" class="f-neve"/>'] };
+$('selos').innerHTML = Object.keys(SELOS).map(function (r) { return '<div class="selo" data-r="' + r + '"><svg viewBox="0 0 40 28">' + SELOS[r][1] + '</svg>' + SELOS[r][0] + '</div>'; }).join('');
+
+function tema(t) { document.body.dataset.tema = t; Array.prototype.forEach.call(document.querySelectorAll('#proto [data-tema]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.tema === t)); }); }
+Array.prototype.forEach.call(document.querySelectorAll('#proto [data-tema]'), function (b) { b.onclick = function () { tema(b.dataset.tema); }; });
+function alternar(botao, classe, alvo) { var on = botao.getAttribute('aria-pressed') !== 'true'; botao.setAttribute('aria-pressed', String(on)); (alvo || document.body).classList.toggle(classe, on); return on; }
+$('b-mov').onclick = function () { alternar(this, 'mov-reduzido'); };
+$('b-tarde').onclick = function () { alternar(this, 'tarde'); };
+$('b-pausa').onclick = function () { var on = alternar(this, 'amb-pausa'); mapa.classList.toggle('amb-parado', on); };
+$('b-som').onclick = function () { somLigado = alternar(this, 'som-ligado'); this.textContent = somLigado ? 'Som ligado' : 'Som desligado'; som('certo'); };
+$('b-auto').onclick = function () { E.auto = alternar(this, 'auto'); if (E.auto) agir(); };
+$('dado').onclick = function () { if (E.fase === 'vez' && E.vez === 'ana') rolar(); };
+$('acao').onclick = function () { if (E.vez === 'ana' || E.fase === 'fim') agir(); };
+
+tema(Q.get('tema') || 'ludico');
+if (Q.get('mov') === 'reduzido') { document.body.classList.add('mov-reduzido'); $('b-mov').setAttribute('aria-pressed', 'true'); }
+if (Q.get('limpo') === '1') document.body.classList.add('limpo');
+if (Q.get('tarde') === '1') { document.body.classList.add('tarde'); $('b-tarde').setAttribute('aria-pressed', 'true'); }
+if (Q.get('parado') === '1') { document.body.classList.add('amb-pausa'); }
+if (Q.get('vez') === 'nath') E.vez = 'nath';
+for (var z = 0; z <= E.pos.ana % CASAS; z++) E.vistos[regiaoDaCasa(z).id] = true;
+montarMapa(); pintarPainel();
+if (E.pos.ana > 0) falar('A Ana está ' + regiaoDaCasa(E.pos.ana % CASAS).artigo + (E.pos.ana >= CASAS ? ', na volta ' + (Math.floor(E.pos.ana / CASAS) + 1) : '') + '. De quem é a vez?');
+if (Q.get('parado') === '1') mapa.classList.add('amb-parado');
+if (E.auto) { $('b-auto').setAttribute('aria-pressed', 'true'); setTimeout(agir, 600); }
+var tRe = 0; addEventListener('resize', function () { clearTimeout(tRe); tRe = setTimeout(function () { var antes = retrato; montarMapa(); }, 120); });
+window.__proto = { E: E, rolar: rolar, agir: agir, tema: tema, montarMapa: montarMapa };
+</script>
+</body>
+</html>

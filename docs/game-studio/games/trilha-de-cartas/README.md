@@ -13,6 +13,7 @@ O jogo de percurso do NW: circuito de 28 casas, dado, cartas de pergunta, voltas
 | revisão, matriz e gates | `07-REVISAO-FINAL.md` |
 | roteiro para a professora | `08-PLAYTEST-PROFESSORA.md` |
 | para continuar | `09-HANDOFF.md` |
+| trilha temática: pesquisa, catálogo e protótipo (PROPOSTA, aguardando o dono) | `10-TRILHA-TEMATICA.md` |
 
 ## As imagens
 
