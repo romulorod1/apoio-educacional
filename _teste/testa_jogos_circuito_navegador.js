@@ -603,9 +603,9 @@ const peao = (pag, k) => pag.evaluate(i => {
   const setas = await pag.evaluate(() => {
     const centro = i => { const r = document.querySelector('#jogo-trilha .jt-casa[data-casa="' + (i % 28) + '"] [class^="jt-t-c-"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
     const lista = Array.from(document.querySelectorAll('#jogo-trilha .jt-setas .jt-t-seta'));
-    // cada seta: a ponta (o vértice do meio do traço, em 4,0) fica mais perto da casa seguinte que da anterior
+    // cada seta: a ponta (o vértice, que é o meio do comprimento do traço, medido no desenho) fica mais perto da casa seguinte que da anterior
     return { n: lista.length, erradas: lista.map((s, i) => {
-      const pt = s.ownerSVGElement.createSVGPoint(); pt.x = 4; pt.y = 0;
+      const meio = s.getPointAtLength(s.getTotalLength() / 2), pt = s.ownerSVGElement.createSVGPoint(); pt.x = meio.x; pt.y = meio.y;
       const ponta = pt.matrixTransform(s.getScreenCTM()), a = centro(i), b = centro(i + 1);
       return Math.hypot(ponta.x - b.x, ponta.y - b.y) < Math.hypot(ponta.x - a.x, ponta.y - a.y) ? null : i;
     }).filter(x => x !== null) };
@@ -622,6 +622,10 @@ const peao = (pag, k) => pag.evaluate(i => {
   conf('com o dado parado no atalho: a regra aparece junto do Abrir a carta, e só a ponte do atalho acende',
     [await existe(pag, '#jt-tirou'), await existe(pag, '#jt-lado .jt-regra'), await pag.evaluate(() => Array.from(document.querySelectorAll('#jogo-trilha .jt-ponte.jt-ponte-acesa')).map(p => p.getAttribute('data-de')))],
     [true, true, ['4']]);
+  conf('no atalho, a regra diz o que o atalho vale (cruza a ponte)', /Acertou: cruza a ponte/.test(await texto(pag, '#jt-lado .jt-regra') || ''), true);
+  await mexerNaPartida(pag, "var e = p.estado; var s = e.circuito.findIndex(function (c) { return c.tipo === 'sorte'; }); e.posicoes = { ana: s - 2, professora: 0 }; e.vez = 0; e.aberta = null; " +
+    "e.dado = { valor: 2, jogadorId: 'ana', de: s - 2, destino: s, tipo: 'sorte', casa: s };");
+  conf('na sorte (sem carta), a regra do acerto não aparece', [await existe(pag, '#jt-tirou'), await existe(pag, '#jt-lado .jt-regra')], [true, false]);
   await mexerNaPartida(pag, "p.estado.dado = null; p.estado.posicoes = { ana: 0, professora: 0 };");
 
   // ====================================================================

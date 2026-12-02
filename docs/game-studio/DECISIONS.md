@@ -13,5 +13,7 @@ A mais recente vence; a anterior fica registrada com a data.
 | 02/12/2026 | A meta vai para o lado da largada; o dado fica sozinho no centro | proximidade: volta se conta na largada; o centro é da ação | meta no painel (mais um cartão lá) |
 | 02/12/2026 | A regra do acerto e do erro aparece só com o dado parado | instrução na hora da necessidade; tira um cartão fixo do painel e resolve o corte do balão a 1024 x 640 | regra fixa |
 | 02/12/2026 | O balão da Pipa não muda nesta rodada, mesmo repetindo o cartão "Tirou" (ISSUE-09) | o balão é a linha de status (`role="status"`) que o leitor de tela e as provas do J5 leem | trocar a frase (fica no backlog, com prova junto) |
+| 02/12/2026 | Destino aceso e anel da vez na cor do jogador | a revisão cega apontou o dourado igual ao da sorte e do atalho e o peão da vez sem destaque; a cor do jogador liga o destino ao peão | um alvo pulsante (movimento a mais) |
+| 02/12/2026 | `docs/` fora do site publicado | a revisão adversarial achou que `docs/` subiria ao site das crianças; a regra mora no `ehDoSite` | mover a pasta para `_docs` (o caminho foi pedido na ordem de trabalho) |
 | 02/12/2026 | Nenhuma skill externa instalada; as próprias citam as externas com link e síntese | as externas não são para tabuleiro 2D infantil em SVG; instalar é risco sem ganho | instalar o pacote via `npx skills` |
 | 02/12/2026 | Documentação canônica no repositório, em `docs/game-studio/`; o acervo do dono só aponta | uma fonte só, sem sincronização dos dois lados | duplicar no Drive |

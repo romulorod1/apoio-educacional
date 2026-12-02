@@ -5710,21 +5710,25 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-ponte: #D9B57A; --jogo-ponte-tabua: #F4E2BC; --jogo-ponte-seta: #8A5A00;
 }
 #modal-jogo-trilha[data-visual="meio"] {
-  --jogo-estrada: #E6DFCF; --jogo-estrada-borda: #CFC5AE; --jogo-seta: #8A7F68; --jogo-peao-sombra: rgba(30,37,48,.16);
+  --jogo-estrada: #E6DFCF; --jogo-estrada-borda: #CFC5AE; --jogo-seta: #847961; --jogo-peao-sombra: rgba(30,37,48,.16);
 }
 #modal-jogo-trilha[data-visual="sobrio"] {
-  --jogo-estrada: #1A2637; --jogo-estrada-borda: #2B3B51; --jogo-seta: #6B7F99; --jogo-peao-sombra: rgba(0,0,0,.45);
+  --jogo-estrada: #22324A; --jogo-estrada-borda: #3A4F69; --jogo-seta: #9FB0C4; --jogo-peao-sombra: rgba(0,0,0,.45);
 }
 #modal-jogo-trilha .jt-t-estrada { stroke: var(--jogo-estrada); }
 #modal-jogo-trilha .jt-t-estrada-borda { stroke: var(--jogo-estrada-borda); }
 #modal-jogo-trilha .jt-t-seta { stroke: var(--jogo-seta); }
 #modal-jogo-trilha .jt-t-peao-sombra { fill: var(--jogo-peao-sombra); }
 #modal-jogo-trilha .jt-t-peao-contorno { stroke: var(--jogo-tinta); }
-#modal-jogo-trilha .jt-ponte { opacity: .55; transition: opacity 200ms ease-out; }
+#modal-jogo-trilha .jt-ponte { opacity: .8; transition: opacity 200ms ease-out; }
 #modal-jogo-trilha .jt-ponte.jt-ponte-acesa { opacity: 1; }
-#modal-jogo-trilha .jt-casa.jt-acesa .jt-t-acesa { opacity: .6; }
-#modal-jogo-trilha .jt-legenda { background: transparent; color: var(--jogo-apoio); font-weight: var(--jogo-peso-texto); gap: 4px 16px; padding: 2px 10px; }
-#modal-jogo-trilha .jt-mini-casa { width: 24px; height: 25px; }
+/* o destino: um anel na cor de quem anda (a cor vem do app.js), visível também em cinza */
+#modal-jogo-trilha .jt-casa.jt-acesa .jt-t-acesa { opacity: 1; fill-opacity: .28; stroke-width: 6; }
+/* a vez: o anel do peão do jogador da vez */
+#modal-jogo-trilha .jt-circuito .jt-peao.jt-da-vez .jt-peao-halo { opacity: .95; }
+#modal-jogo-trilha .jt-legenda { background: transparent; color: var(--jogo-apoio); font-weight: var(--jogo-peso-texto); gap: 4px 12px; padding: 2px 6px; }
+#modal-jogo-trilha .jt-leg { gap: 4px; }
+#modal-jogo-trilha .jt-mini-casa { width: 22px; height: 23px; }
 @media (prefers-reduced-motion: reduce) {
   #modal-jogo-trilha .jt-ponte { transition: none; }
 }

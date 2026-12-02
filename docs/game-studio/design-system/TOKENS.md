@@ -33,6 +33,7 @@ Os valores vivem no `styles.css`, nunca aqui (aqui só o papel de cada um). Regr
 | peão da Nath x casa de desafio | 1,86:1 | 3,31:1, mais o contorno |
 | símbolo de assunto x casa | branco sobre cor cheia | 3,55 a 3,82:1 |
 | caminho x fundo | 1,23:1 (`#F2DDA9`) | borda da estrada 2,04:1; a estrada não é o único sinal do circuito (as casas e as setas também são) |
-| seta x leito da estrada | não existia | 3,07:1 |
+| seta x leito da estrada | não existia | 3,07:1 (do meio 3,24:1; sóbrio 5,84:1) |
+| anel do destino (cor do jogador) x casa | dourado igual à sorte e ao atalho | 2,15:1 (aluna, casa de Frações) a 3,47:1, com traço de 6 |
 
 Não é declaração de conformidade WCAG integral: são medidas pontuais nos pares que carregam significado.

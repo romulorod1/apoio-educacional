@@ -12,10 +12,24 @@ Ramo `jogos/revisao-tabuleiro`, a partir de `origin/main` `5b3f5f1`. Só renderi
 | `_teste/confere_tudo.sh` | as três linhas `roda` dos venenos novos. |
 | `_teste/mapa_provas.tsv` | `docs/*` e `_teste/_prints_tabuleiro.js` sem prova de navegador. |
 | `_teste/_prints_tabuleiro.js` | novo: fotografa B01 a B09 com dados sintéticos (ferramenta, não prova). |
+| `_teste/versao_publicada.js`, `_teste/testa_versao_publicada.js`, `_teste/testa_publica_cloudflare.js` | `docs/` não sobe ao site (achado da revisão adversarial: sem isso, 50 arquivos de documentação, inclusive o `prototipos.html` com script, iriam para o endereço das crianças e um PR só de documentação subiria a versão publicada). |
 | `novidades/jogos-revisao-tabuleiro.txt` | uma linha para a Nathália. |
 | `docs/game-studio/**` | esta documentação, os protótipos e as evidências. |
 
 VERSAO (`app.js`) e CACHE (`sw.js`) não mudaram: saem na publicação.
+
+## Rodada de correção (depois das duas revisões)
+
+- O peão da vez ganhou um anel na cor dele (o halo cheio sumia na casa clara), e o destino aceso passou a usar a cor de quem anda (o dourado se confundia com a sorte e o atalho; em cinza, o traço de 6 continua visível).
+- "Toque no dado" some com o dado parado (a ação passa a ser a da carta).
+- A regra do acerto diz o que a casa vale (dobro no desafio, ponte no atalho, 1 no duelo) e não aparece na sorte, no descanso e na largada.
+- `lugarNoCircuito`: o agrupamento dos peões numa casa é uma conta só, usada no repouso e no último pulo; quem pousa numa casa ocupada já pousa menor e de lado, e os parados abrem espaço na hora do pouso.
+- Ponte menos apagada (0,8) e com setas maiores; no sóbrio, a estrada e as setas mais claras; no do meio, a seta a 3,24:1.
+- A prova das setas mede o vértice no desenho (`getPointAtLength`), e a seção 5b confere a regra por tipo de casa.
+
+## Efeito fora do tabuleiro (declarado)
+
+Os tokens `--jogo-desafio-forma` e `--jogo-atalho*` do lúdico também pintam os selos da carta (`.jt-tag-desafio`, `.jt-tag-atalho`): o selo do desafio passou de letra branca no amarelo (cerca de 1,6:1) para branco no roxo (cerca de 7:1). É melhoria, mas não estava no escopo. As figurinhas (`#modal-jogo-fim`, `#modal-jogo-album`) não mudam: o bloco novo é só do `#modal-jogo-trilha`.
 
 ## Compatibilidade
 
