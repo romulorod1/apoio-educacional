@@ -2070,6 +2070,8 @@
     'modal-jogo-fim': true,
     // os jogos (J3): o ateliê do boneco, por cima do começar ou da Trilha
     'modal-jogo-boneco': true,
+    // os jogos (J5): o álbum de figurinhas, por cima do começar, da ficha ou do resultado
+    'modal-jogo-album': true,
     // F5: o Voltar do aparelho fecha só o painel de assunto, e a aula atrás continua aberta
     'modal-tema': true
   };
@@ -2160,6 +2162,7 @@
     if (id === 'modal-jogo-trilha' && $('#' + id).classList.contains('aberto')) { try { trilhaFechou(); } catch (e) { jogoTrilha = null; } }
     if (id === 'modal-jogo-comecar') jogoComecar = null;
     if (id === 'modal-jogo-boneco') jogoAtelie = null;
+    if (id === 'modal-jogo-album') albumAberto = null;
     var e = $('#' + id);
     var estavaAberto = e.classList.contains('aberto');
     if (estavaAberto && !fechandoPorVoltar && MODAIS_HISTORICO[id]) {
@@ -6780,6 +6783,9 @@
     /* Os planejamentos de estudo do aluno (IA, fase 2), logo abaixo das
      * etapas: a lista dos salvos e o "Novo planejamento". */
     if (!novo && mostraSecaoPlanejamentos(alunoEmEdicao.id)) painel.dados.appendChild(secaoPlanejamentos(alunoEmEdicao.id, false));
+    // J5: as figurinhas do jogo, com o botão do álbum
+    var figurinhasDaFicha = novo ? null : secaoFigurinhas(alunoEmEdicao.id, false);
+    if (figurinhasDaFicha) painel.dados.appendChild(figurinhasDaFicha);
 
     painel.dados.appendChild(el('label', { class: 'campo' }, [
       el('span', { texto: 'Nome do aluno' }),
@@ -33125,6 +33131,9 @@
       editandoFichaAlunoCelular = false;
       caixa.appendChild(fichaMinimaCelular(aberto, aulaDeContextoDoAluno(aberto.id)));
       if (mostraSecaoPlanejamentos(aberto.id)) caixa.appendChild(secaoPlanejamentos(aberto.id, true));
+      // J5: o álbum de figurinhas, só para ver
+      var figurinhasCel = secaoFigurinhas(aberto.id, true);
+      if (figurinhasCel) caixa.appendChild(figurinhasCel);
       caixa.appendChild(el('div', { class: 'barra' }, [
         celularEdita() ? botaoDeAcaoCelular('editar-ficha-aluno', { class: 'btn', id: 'cel-alunos-editar-ficha', texto: 'Editar ficha',
           aoClick: function () { editandoFichaAlunoCelular = true; desenharAlunosCelular(); var c = $('#cel-conteudo'); if (c) c.scrollTop = 0; } }) : null,
@@ -36213,7 +36222,14 @@
     lua: '<path d="M12.5 4.2a8 8 0 1 0 7.6 11.2A6.6 6.6 0 0 1 12.5 4.2z" fill="currentColor"/><path d="M16 3.2h4.6L16 8.2h4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
     bandeira: '<path d="M5 21.5V3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 3.5h14l-3.2 4.4 3.2 4.4H5z" fill="currentColor"/>',
     som: '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-    semSom: '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'
+    semSom: '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    // J5: o duelo (dois de frente, com a faísca no meio), a ajuda, o segredo e o álbum
+    duelo: '<g fill="currentColor"><circle cx="5.6" cy="8.2" r="3.1"/><circle cx="18.4" cy="8.2" r="3.1"/><path d="M1 20.5c0-4.2 2-6.8 4.6-6.8s4.6 2.6 4.6 6.8z"/>' +
+      '<path d="M13.8 20.5c0-4.2 2-6.8 4.6-6.8s4.6 2.6 4.6 6.8z"/></g><path d="M12.6 3.2L10.6 8h2.8l-2 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    coracao: '<path d="M12 20.6s-8.2-4.9-8.2-10.6A4.5 4.5 0 0112 7.5a4.5 4.5 0 018.2 2.5c0 5.7-8.2 10.6-8.2 10.6z" fill="currentColor"/>',
+    cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 017.6 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/>',
+    album: '<rect x="3.5" y="4" width="17" height="16" rx="2.6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 4v16" stroke="currentColor" stroke-width="2.1"/>' +
+      '<rect x="6" y="7.5" width="4" height="4.6" rx="1" fill="currentColor"/><rect x="14" y="7.5" width="4" height="4.6" rx="1" fill="currentColor"/><rect x="6" y="14" width="4" height="3" rx="1" fill="currentColor" opacity=".5"/>'
   };
   function iconeDoJogo(nome, rotulo) {
     var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -36316,6 +36332,109 @@
     if (fig.tipo === 'boneco') caixa.innerHTML = Jogos.desenharBoneco(fig.boneco, { expr: expr, rubor: expr === 'feliz', classe: 'jb-av' });
     else caixa.textContent = fig.tipo === 'iniciais' ? Jogos.iniciaisDe(nomeInteiro || nome) : inicialDe(nome);
     return caixa;
+  }
+
+  // ---------- J5: as figurinhas e o álbum do aluno ----------
+  /* As figurinhas saem do histórico do aluno (Jogos.figurinhas), sem chave
+   * nova: entram os baralhos ligados a ele e os que aparecem no histórico
+   * dele, na ordem da lista de baralhos. O álbum mostra as conquistadas, com
+   * a data, e as que faltam em silhueta, com "faltam N cartas". Abre pela
+   * janela de começar e pela ficha do aluno; no celular, só para ver. */
+  function baralhosDoAlbum(alunoId) {
+    if (!temJogos() || !alunoId) return [];
+    var hist = historicoDoAluno(alunoId), doHistorico = {};
+    Object.keys(hist).forEach(function (k) { var i = k.indexOf('/'); if (i > 0) doHistorico[k.slice(0, i)] = true; });
+    return baralhosDeJogo().validos.filter(function (b) { return b.alunoId === alunoId || doHistorico[b.id]; }).map(function (b) { return b.dado; });
+  }
+  /* `partida` (opcional): a partida que acabou e ainda não gravou o histórico;
+   * o álbum aberto do fim já conta as respostas dela (a mesma conta do fim). */
+  function albumDoAluno(alunoId, partida) {
+    try {
+      var hist = historicoDoAluno(alunoId), baralhos = baralhosDoAlbum(alunoId);
+      if (partida && partida.alunoId === alunoId && !partida.historicoGravado) {
+        if (!baralhos.some(function (d) { return d && d.baralho && d.baralho.id === partida.baralhoId; })) {
+          var b = baralhoDeJogoPorId(partida.baralhoId);
+          if (b) baralhos = baralhos.concat([b.dado]);
+        }
+        hist = Jogos.registrarPartida(hist, partida.id, partida.baralhoId, partida.estado.registros.filter(function (r) { return r.jogadorId === alunoId; }), new Date()).historico;
+      }
+      return Jogos.figurinhas(hist, baralhos);
+    } catch (e) { return { lista: [], ganhas: 0, douradas: 0 }; }
+  }
+  function fraseDoAlbum(al) {
+    return al.ganhas + ' de ' + plural(al.lista.length, 'figurinha', 'figurinhas') + (al.douradas ? ' · ' + plural(al.douradas, 'dourada', 'douradas') : '');
+  }
+  /* O desenho de uma figurinha (o SVG do motor) numa caixa. */
+  function caixaDaFigurinha(f, classe) {
+    var caixa = el('span', { class: 'jg-fg-caixa ' + (classe || ''), 'aria-hidden': 'true' });
+    caixa.innerHTML = Jogos.desenharFigurinha(f, { classe: 'jg-fg' });
+    return caixa;
+  }
+  var albumAberto = null;
+  function abrirAlbum(alunoId, visual, partida) {
+    var aluno = alunoPorId(alunoId);
+    if (!aluno || !temJogos()) return;
+    albumAberto = { alunoId: alunoId, visual: Jogos.VISUAIS.indexOf(visual) >= 0 ? visual : visualDoAlunoNoJogo(aluno), partida: partida || null };
+    desenharAlbum();
+    abrirModal('modal-jogo-album');
+  }
+  function desenharAlbum() {
+    var a = albumAberto, corpo = $('#corpo-modal-jogo-album'), rodape = $('#rodape-modal-jogo-album');
+    if (!a || !corpo) return;
+    var aluno = alunoPorId(a.alunoId), nome = primeiroNome(aluno && aluno.nome);
+    $('#modal-jogo-album').setAttribute('data-visual', a.visual);
+    $('#titulo-modal-jogo-album').textContent = 'Álbum de ' + nome;
+    var al = albumDoAluno(a.alunoId, a.partida);
+    corpo.innerHTML = '';
+    rodape.innerHTML = '';
+    if (!al.lista.length) {
+      corpo.appendChild(el('p', { class: 'jal-vazio', id: 'jogo-album-vazio', texto: 'Ainda não há assunto com cartas que bastem para uma figurinha. Elas aparecem aqui quando o baralho de ' + nome + ' tiver 3 cartas ou mais de um assunto.' }));
+    } else {
+      corpo.appendChild(el('div', { class: 'jal-resumo' }, [
+        el('span', { class: 'jal-conta', id: 'jogo-album-conta', texto: fraseDoAlbum(al) }),
+        el('span', { class: 'jal-regra', texto: 'A figurinha sai com 3 cartas certas diferentes do assunto. Com 8, ela fica dourada.' })
+      ]));
+      corpo.appendChild(el('ul', { class: 'jal-grade', id: 'jogo-album-grade' }, al.lista.map(function (f) {
+        var linhas = [];
+        if (f.ganha) {
+          linhas.push(el('span', { class: 'jal-data', texto: f.dourada ? 'Dourada em ' + f.dataDourada : 'Ganhou em ' + f.data }));
+          if (!f.dourada && f.podeDourada) linhas.push(el('span', { class: 'jal-falta', texto: (f.faltamDourada === 1 ? 'falta 1 carta' : 'faltam ' + f.faltamDourada + ' cartas') + ' para a dourada' }));
+        } else linhas.push(el('span', { class: 'jal-falta', texto: f.faltam === 1 ? 'falta 1 carta' : 'faltam ' + f.faltam + ' cartas' }));
+        return el('li', { class: 'jal-item' + (f.ganha ? ' ganha' : ' falta') + (f.dourada ? ' dourada' : ''), 'data-assunto': f.assunto, 'data-estado': f.dourada ? 'dourada' : f.ganha ? 'ganha' : 'falta',
+          'aria-label': f.assunto + ': ' + (f.ganha ? (f.dourada ? 'figurinha dourada' : 'figurinha conquistada') : 'ainda não conquistada') }, [
+          caixaDaFigurinha(f, 'jal-desenho'),
+          el('span', { class: 'jal-texto' }, [el('span', { class: 'jal-nome', texto: f.assunto })].concat(linhas))
+        ]);
+      })));
+    }
+    rodape.appendChild(el('button', { type: 'button', class: 'jal-fechar', id: 'jogo-album-fechar', texto: 'Fechar', aoClick: function () { fecharModal('modal-jogo-album'); } }));
+  }
+  /* A seção da ficha do aluno: a conta e o botão do álbum (só quando há
+   * figurinha a conquistar). No celular também: abrir não grava. */
+  function secaoFigurinhas(alunoId, celular) {
+    if (!temJogos() || !alunoId) return null;
+    var al = albumDoAluno(alunoId);
+    if (!al.lista.length) return null;
+    var aluno = alunoPorId(alunoId), nome = primeiroNome(aluno && aluno.nome);
+    return el('div', { class: 'cartao jal-secao', id: celular ? 'cel-jal-secao' : 'jal-secao', 'data-aluno': alunoId }, [
+      el('div', { class: 'jal-secao-texto' }, [el('strong', { texto: 'Figurinhas do jogo' }), el('span', { class: 'ajuda', texto: fraseDoAlbum(al) })]),
+      el('button', { type: 'button', class: 'btn jal-abrir', id: celular ? 'cel-jal-abrir' : 'jal-abrir', texto: 'Álbum de ' + nome, aoClick: function () { abrirAlbum(alunoId); } })
+    ]);
+  }
+  /* As figurinhas que esta partida dá ao aluno (antes de gravar o histórico):
+   * a conta com e sem as respostas dela, pela identidade da partida. */
+  function figurinhasDaPartida(p) {
+    if (!p || p.historicoGravado || !temJogos()) return [];
+    try {
+      var hist = historicoDoAluno(p.alunoId), baralhos = baralhosDoAlbum(p.alunoId);
+      if (!baralhos.some(function (d) { return d && d.baralho && d.baralho.id === p.baralhoId; })) {
+        var b = baralhoDeJogoPorId(p.baralhoId);
+        if (b) baralhos = baralhos.concat([b.dado]);
+      }
+      var doAluno = p.estado.registros.filter(function (r) { return r.jogadorId === p.alunoId; });
+      var depois = Jogos.registrarPartida(hist, p.id, p.baralhoId, doAluno, new Date()).historico;
+      return Jogos.figurinhasNovas(Jogos.figurinhas(hist, baralhos), Jogos.figurinhas(depois, baralhos));
+    } catch (e) { return []; }
   }
 
   // ---------- a partida guardada no aparelho ----------
@@ -36464,6 +36583,16 @@
     // J3: o boneco de cada jogador aluno (e o do convidado, só nesta partida) e o visual
     esq.appendChild(blocoDaEscolha('Boneco', bonecosDoComecar(c, aluno, nome)));
     esq.appendChild(blocoDaEscolha('Visual', visualDoComecar(c, aluno)));
+    // J5: o álbum de figurinhas do aluno (só quando há figurinha a conquistar)
+    var album = albumDoAluno(c.alunoId);
+    if (album.lista.length) {
+      esq.appendChild(blocoDaEscolha('Figurinhas', [el('div', { class: 'jc-boneco jc-album', 'data-quem': 'album' }, [
+        el('span', { class: 'jc-album-ic', 'aria-hidden': 'true' }, [iconeDoJogo('album')]),
+        el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', id: 'jogo-album-sub', texto: fraseDoAlbum(album) }),
+          el('span', { class: 'jc-apoio', texto: '3 cartas certas de um assunto dão a figurinha.' })]),
+        el('button', { type: 'button', class: 'btn jc-trocar', id: 'jogo-album', texto: 'Álbum de ' + nome, aoClick: function () { abrirAlbum(c.alunoId, c.visual); } })
+      ])]));
+    }
     // Baralho, com Trocar
     var bb = item.dado.baralho;
     var linhaBaralho = el('div', { class: 'jc-baralho' }, [
@@ -36749,10 +36878,11 @@
     } else {
       // J4: o circuito com dado; a carta da casa precisa do assunto e do nível de cada carta
       var infoDasCartas = {};
-      m.cartas.forEach(function (it) { infoDasCartas[it.cartaId] = { assunto: it.carta.assunto, nivel: it.carta.nivel }; });
+      m.cartas.forEach(function (it) { infoDasCartas[it.cartaId] = { assunto: it.carta.assunto, nivel: it.carta.nivel, tipo: it.carta.tipo }; });
+      // J5: com o convidado (dois alunos), a casa de duelo e a ajuda entre jogadores
       estado = Jogos.novaPartida({ circuito: true, tamanho: c.tamanho, jogadores: jogadores, monte: monteIds, premios: premios, cartas: infoDasCartas,
         assuntos: item.dado.baralho.assuntos || [], semente: idDaPartida + '|' + Math.random().toString(36).slice(2), inicio: new Date().toISOString(),
-        professora: c.professora ? 'professora' : null, professoraAtras: !!(c.professora && c.professoraAtras) });
+        professora: c.professora ? 'professora' : null, professoraAtras: !!(c.professora && c.professoraAtras), duelo: true, ajuda: true });
     }
     var partida = {
       versao: estado.modo === 'circuito' ? 2 : 1, id: idDaPartida,
@@ -37163,6 +37293,7 @@
     else if (tipo === 'atalho') s += iconeNoTabuleiro('ponte', x, y + 1, 50, 'jt-t-cor-atalho');
     else if (tipo === 'sorte') s += iconeNoTabuleiro('presente', x, y, 46, 'jt-t-cor-sorte');
     else if (tipo === 'descanso') s += iconeNoTabuleiro('lua', x, y, 40, 'jt-t-cor-descanso');
+    else if (tipo === 'duelo') s += iconeNoTabuleiro('duelo', x, y + 1, 50, 'jt-t-cor-duelo');
     return s;
   }
   function miniCasa(tipo, assunto) {
@@ -37261,8 +37392,11 @@
     var lg = el('div', { class: 'jt-legenda', id: 'jt-legenda' });
     var nCores = Math.min(e.assuntos.length, 4);
     for (var k = 0; k < nCores; k++) lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), e.assuntos[k]]));
-    [['desafio', 'desafio: vale o dobro'], ['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']].forEach(function (t) {
-      lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa(t[0], 0), t[1]]));
+    var tipos = [['desafio', 'desafio: vale o dobro'], ['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']];
+    // J5: a casa de duelo, só quando a partida tem (dois alunos)
+    if (e.circuito.some(function (c) { return c.tipo === 'duelo'; })) tipos.push(['duelo', 'duelo: os dois respondem']);
+    tipos.forEach(function (t) {
+      lg.appendChild(el('span', { class: 'jt-leg', 'data-tipo': t[0] }, [miniCasa(t[0], 0), t[1]]));
     });
     return lg;
   }
@@ -37272,7 +37406,8 @@
     var casaDe = function (j) { return Jogos.casaDaPosicao(e, e.posicoes[j.id]); };
     e.jogadores.forEach(function (j) { var c = casaDe(j); (porCasa[c] = porCasa[c] || []).push(j.id); });
     e.jogadores.forEach(function (j, k) {
-      if (menos && menos === j.id) return;
+      // J5: os que estão pulando (quem jogou e, no duelo e na ajuda, o outro) ficam com a animação
+      if (menos && (menos === j.id || (Array.isArray(menos) && menos.indexOf(j.id) >= 0))) return;
       var no = $('#jt-peao-' + k);
       if (!no) return;
       var c = casaDe(j), grupo = porCasa[c], n = grupo.length, idx = grupo.indexOf(j.id);
@@ -37379,7 +37514,8 @@
   function animarLance(lance, festejar) {
     var e = jogoTrilha.partida.estado, g = jogoTrilha.geo;
     var reduzir = menosMovimento();
-    var anim = { timers: [], movendo: [], jogadorId: reduzir ? null : lance.jogadorId, fim: null };
+    var outros = (lance.outros || []).filter(function (o) { return o && o.caminho && o.caminho.length; });
+    var anim = { timers: [], movendo: [], jogadorId: reduzir ? null : lance.jogadorId, outros: reduzir ? [] : outros.map(function (o) { return o.jogadorId; }), fim: null };
     jogoTrilha.anim = anim;
     jogoTrilha.ultimoLance = lance;
     desenharCamadaDaTrilha();
@@ -37390,6 +37526,29 @@
     e.jogadores.forEach(function (j, i) { if (j.id === lance.jogadorId) k = i; });
     var no = $('#jt-peao-' + k), t = 0;
     var antes = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, lance.de), g);
+    /* J5: depois de quem jogou, pula quem andou fora da vez (o +1 da ajuda e o
+     * acerto no duelo), casa a casa, do mesmo jeito. */
+    var pularOutros = function () {
+      outros.forEach(function (o) {
+        var ko = -1;
+        e.jogadores.forEach(function (j, i) { if (j.id === o.jogadorId) ko = i; });
+        var noO = $('#jt-peao-' + ko);
+        if (!noO || typeof noO.animate !== 'function') return;
+        var deO = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, o.de), g);
+        o.caminho.forEach(function (passo) {
+          var paraO = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), daqui = deO;
+          anim.timers.push(setTimeout(function () {
+            var meio = { x: (daqui.x + paraO.x) / 2, y: (daqui.y + paraO.y) / 2 };
+            anim.movendo.push(noO.animate([{ transform: transformDoPeao(daqui) }, { transform: transformDoPeao(meio, 34), offset: 0.5 }, { transform: transformDoPeao(paraO) }],
+              { duration: PULO_DO_PEAO_MS, easing: 'ease-in-out' }));
+            colocarPeao(noO, paraO);
+            tocarSom('passo');
+          }, t));
+          t += PULO_DO_PEAO_MS;
+          deO = paraO;
+        });
+      });
+    };
     if (!reduzir && no && typeof no.animate === 'function') {
       (lance.caminho || []).forEach(function (passo) {
         var depois = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), de = antes;
@@ -37416,6 +37575,7 @@
         antes = depois;
       });
     }
+    if (!reduzir) pularOutros();
     anim.fim = function () {
       if (!jogoTrilha || jogoTrilha.anim !== anim) return;
       anim.timers.forEach(clearTimeout);
@@ -37432,15 +37592,29 @@
     var dura = Math.max(festejar && !reduzir ? COMEMORACAO_MS : 0, t + 120);
     anim.timers.push(setTimeout(anim.fim, reduzir ? 0 : dura));
   }
-  var NOMES_DAS_CASAS = { assunto: 'uma casa de assunto', desafio: 'o desafio', atalho: 'o atalho', sorte: 'a sorte', descanso: 'o descanso', largada: 'a largada', chegada: 'a chegada' };
+  var NOMES_DAS_CASAS = { assunto: 'uma casa de assunto', desafio: 'o desafio', atalho: 'o atalho', sorte: 'a sorte', descanso: 'o descanso', largada: 'a largada', chegada: 'a chegada',
+    duelo: 'o duelo' };
   var ACOES_DAS_CASAS = { sorte: 'Ir para a sorte', descanso: 'Ir descansar', largada: 'Ir para a largada' };
   var FRASES_DAS_SURPRESAS = { avanca1: 'avança 1 casa', avanca2: 'avança 2 casas', mais_uma: 'rola o dado de novo', escudo: 'ganhou um escudo: o próximo desafio vem mais leve' };
   function nomeDaCasaDoDado(e) {
     if (e.dado.tipo === 'assunto') { var c = e.circuito[e.dado.casa]; var a = e.assuntos[c.assunto]; return a ? 'uma casa de ' + a : NOMES_DAS_CASAS.assunto; }
     return NOMES_DAS_CASAS[e.dado.tipo] || 'a casa';
   }
+  /* J5: o duelo em uma frase: "Duelo: Ana acertou e anda 1; Leo, ainda não." */
+  function fraseDoDuelo(d) {
+    if (!d || !d.duelistas) return '';
+    return 'Duelo: ' + d.duelistas.map(function (id) {
+      var n = jogadorDaTrilha(id).nome;
+      return d.resultados[id] === 'certo' ? n + ' acertou e anda 1' : n + ', ainda não';
+    }).join('; ') + '.';
+  }
+  function fraseDaAjuda(errou, acertou) {
+    return 'Ajuda! ' + jogadorDaTrilha(errou).nome + ' errou, ' + jogadorDaTrilha(acertou).nome + ' acertou a mesma carta: os dois andam 1 casa a mais.';
+  }
   function fraseDoCircuito() {
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, lance = jogoTrilha.ultimoLance, vez = e.jogadores[e.vez];
+    if (ret && ret.duelo) return fraseDoDuelo(ret.duelo);
+    if (ret && ret.resultado === 'certo' && ret.ajudou) return comPipa() ? 'Quem ajuda também anda!' : fraseDaAjuda(ret.ajudou, ret.jogadorId);
     if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
     if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
     if (ret && ret.resultado === 'errado') return 'Essa carta volta daqui a 3 rodadas.';
@@ -37454,12 +37628,17 @@
         partes.push(deOnde + 'Surpresa: ' + quem + ' ' + FRASES_DAS_SURPRESAS[s] + '.');
       });
       if (lance.casa === 'descanso') partes.push('Um respiro para ' + quem + '.');
+      // J5: o que o duelo e a ajuda fizeram, depois do pulo
+      if (lance.duelo) partes.unshift(fraseDoDuelo(lance.duelo));
+      if (lance.ajuda) partes.unshift(fraseDaAjuda(lance.ajuda.errou, lance.ajuda.acertou));
     }
     if (jogoTrilha.ultimoRetorno && jogoTrilha.ultimoRetorno.ultimaVoltaAgora && e.ultimaVolta) partes.push('Última volta! ' + jogadorDaTrilha(e.ultimaVolta.jogadorId).nome + ' entrou na volta final.');
-    if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
+    if (e.aberta && e.aberta.tipo === 'duelo') partes.push('Duelo: ' + (e.aberta.duelistas || []).map(function (id) { return jogadorDaTrilha(id).nome; }).join(' e ') + ' respondem.');
+    else if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
     else if (e.dado) {
       partes.push('Tirou ' + e.dado.valor + '! Vai para ' + nomeDaCasaDoDado(e) + '.');
       if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dobro.');
+      if (e.dado.tipo === 'duelo') partes.push('No duelo, os dois respondem a mesma carta, cada um escondido do outro.');
     } else partes.push(partes.length ? 'Agora é a vez de ' + vez.nome + '.' : comPipa() ? 'Sua vez, ' + vez.nome + '! Toque no dado para rolar.' : 'Vez de ' + vez.nome + '. Toque no dado ou no botão.');
     return partes.join(' ');
   }
@@ -37467,7 +37646,27 @@
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, anim = jogoTrilha.anim;
     var vez = e.jogadores[e.vez];
     var festa = anim && !anim.girando && ret && ret.resultado === 'certo';
-    if (festa) {
+    if (anim && !anim.girando && ret && ret.duelo) {
+      // J5: o resultado do duelo, com quem anda 1
+      lado.appendChild(el('div', { class: 'jt-cartao jt-festa jt-duelo-fim', id: 'jt-duelo-fim', role: 'status' }, [
+        el('div', { class: 'jt-festa-tit' }, [iconeDoJogo('duelo'), ' Duelo']),
+        el('div', { class: 'jt-duelo-linhas' }, ret.duelo.duelistas.map(function (id) {
+          var ok = ret.duelo.resultados[id] === 'certo', j = jogadorDaTrilha(id);
+          return el('div', { class: 'jt-duelo-linha', 'data-duelista': id }, [peaoPequeno(j, null, ok ? 'feliz' : null), el('span', { class: 'jt-duelo-nome', texto: j.nome }),
+            el('span', { class: 'jt-duelo-chip' + (ok ? ' ok' : '') }, ok ? [iconeDoJogo('certo'), '+1'] : ['ainda não'])]);
+        }))
+      ]));
+    } else if (festa && ret.ajudou) {
+      // J5: a ajuda (a maquete j4-6): quem errou e quem acertou a mesma carta andam 1 a mais
+      var jErrou = jogadorDaTrilha(ret.ajudou), jAcertou = jogadorDaTrilha(ret.jogadorId);
+      lado.appendChild(el('div', { class: 'jt-cartao jt-festa jt-ajuda', id: 'jt-ajuda', role: 'status' }, [
+        el('div', { class: 'jt-ajuda-par' }, [peaoPequeno(jErrou, 'jt-peao-grande', 'feliz'), el('span', { class: 'jt-coracao', 'aria-hidden': 'true' }, [iconeDoJogo('coracao')]),
+          peaoPequeno(jAcertou, 'jt-peao-grande', 'feliz')]),
+        el('div', { class: 'jt-festa-tit', texto: 'Ajuda!' }),
+        el('p', { class: 'jt-ajuda-texto', texto: jErrou.nome + ' errou. ' + jAcertou.nome + ' acertou a mesma carta.' }),
+        el('span', { class: 'jt-mais' }, ['+1 casa para os dois'])
+      ]));
+    } else if (festa) {
       var jr = jogadorDaTrilha(ret.jogadorId);
       lado.appendChild(el('div', { class: 'jt-cartao jt-festa', id: 'jt-festa', role: 'status' }, [
         peaoPequeno(jr, 'jt-peao-grande', 'feliz'),
@@ -37476,7 +37675,7 @@
       ]));
     } else if (e.dado && !e.aberta && !(anim && anim.girando)) {
       // o dado parou: o número, a casa de destino e o que fazer
-      var temCarta = ['assunto', 'desafio', 'atalho', 'chegada'].indexOf(e.dado.tipo) >= 0;
+      var temCarta = ['assunto', 'desafio', 'atalho', 'chegada', 'duelo'].indexOf(e.dado.tipo) >= 0;
       var mini = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       mini.setAttribute('class', 'jt-dado-mini');
       mini.setAttribute('viewBox', '-70 -70 140 140');
@@ -37487,7 +37686,8 @@
           el('div', { class: 'jt-tirou-num', id: 'jt-tirou-num', texto: 'Tirou ' + e.dado.valor + '!' }),
           el('div', { class: 'jt-tirou-casa', texto: 'Vai para ' + nomeDaCasaDoDado(e) + '.' })])]),
         el('button', { type: 'button', class: 'jt-principal', id: temCarta ? 'jt-abrir-carta' : 'jt-andar', 'data-casa': e.dado.tipo, aoClick: temCarta ? abrirCartaDaCasa : andarSemCarta },
-          [iconeDoJogo(temCarta ? 'cartas' : e.dado.tipo === 'descanso' ? 'lua' : e.dado.tipo === 'sorte' ? 'presente' : 'bandeira'), temCarta ? 'Abrir a carta' : ACOES_DAS_CASAS[e.dado.tipo]])
+          [iconeDoJogo(e.dado.tipo === 'duelo' ? 'duelo' : temCarta ? 'cartas' : e.dado.tipo === 'descanso' ? 'lua' : e.dado.tipo === 'sorte' ? 'presente' : 'bandeira'),
+            e.dado.tipo === 'duelo' ? 'Abrir o duelo' : temCarta ? 'Abrir a carta' : ACOES_DAS_CASAS[e.dado.tipo]])
       ]));
     } else {
       lado.appendChild(el('div', { class: 'jt-cartao jt-vez', id: 'jt-vez' }, [
@@ -37524,12 +37724,12 @@
     lado.appendChild(el('div', { class: 'jt-fala' }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: fraseDoCircuito() })]));
     var ultima = $('#jt-ultima-volta');
     if (ultima) ultima.hidden = !Jogos.naUltimaVolta(e);
-    posicionarPeoesNoCircuito(anim && !anim.girando ? anim.jogadorId : null);
+    posicionarPeoesNoCircuito(anim && !anim.girando ? [anim.jogadorId].concat(anim.outros || []) : null);
   }
   /* O que a carta vale no circuito: o dado + 1 (a dica tira 1), o dobro no
    * desafio, a ponte no atalho; sem nunca passar da meta. */
   function valeNoCircuito(e, dica) {
-    var a = e.aberta, d = a.dado, pos = e.posicoes[a.jogadorId], extra = Jogos.temAjuda(e, a.jogadorId) ? 1 : 0;
+    var a = e.aberta, d = a.dado, pos = e.posicoes[a.jogadorId], extra = (Jogos.temAjuda(e, a.jogadorId) ? 1 : 0) + (a.ajudaDe ? 1 : 0);
     if (a.tipo === 'atalho' && !dica) return { ponte: true, extra: extra };
     var casas = a.tipo === 'desafio' ? 2 * (d + 1) - (dica ? 1 : 0) : a.tipo === 'atalho' ? d : d + 1 - (dica ? 1 : 0);
     return { casas: Math.max(0, Math.min(e.meta - pos, casas + extra)) };
@@ -37689,11 +37889,13 @@
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno;
     /* A entrada (220 ms) é só de quem abre agora: redesenhar a mesma carta (uma
      * tecla, a dica, o erro) não a repete. */
-    var chave = jogoTrilha.pausa ? 'pausa' : ((ret && ret.resultado === 'errado') || (!ret && e.aberta)) ? 'carta:' + (ret ? ret.cartaId : e.aberta.cartaId) : null;
+    var duelo = !ret && e.aberta && e.aberta.tipo === 'duelo';
+    var chave = jogoTrilha.pausa ? 'pausa' : duelo ? 'duelo:' + e.aberta.cartaId :
+      ((ret && ret.resultado === 'errado') || (!ret && e.aberta)) ? 'carta:' + (ret ? ret.cartaId : e.aberta.cartaId) : null;
     var jaEstava = chave !== null && chave === jogoTrilha.camada;
     jogoTrilha.camada = chave;
     if (!chave) return;
-    var miolo = chave === 'pausa' ? pausaDaTrilha() : cartaDaTrilha();
+    var miolo = chave === 'pausa' ? pausaDaTrilha() : duelo ? dueloDaTrilha() : cartaDaTrilha();
     if (jaEstava) miolo.classList.add('jt-ja-aberta');
     camada.appendChild(el('div', { class: 'jt-veu' }));
     camada.appendChild(miolo);
@@ -37711,12 +37913,15 @@
     var premio = [iconeDoJogo('estrela'), 'Vale ' + plural(vale, 'casa', 'casas')], selo = null;
     if (e.modo === 'circuito' && !ret && e.aberta) {
       var v = valeNoCircuito(e, !!jogoTrilha.partida.dica);
-      premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais 1' : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
+      premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais ' + v.extra : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
       if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dobro']);
       else if (e.aberta.tipo === 'atalho') selo = el('span', { class: 'jt-tag jt-tag-atalho', id: 'jt-selo-atalho' }, [iconeDoJogo('ponte'), 'Atalho']);
     }
+    /* J5: a carta que outro aluno errou e volta agora: acertando, os dois andam 1 a mais */
+    var seloAjuda = e.modo === 'circuito' && !ret && e.aberta && e.aberta.ajudaDe ?
+      el('span', { class: 'jt-tag jt-tag-ajuda', id: 'jt-selo-ajuda' }, [iconeDoJogo('coracao'), 'Ajuda: acertou, ' + jogadorDaTrilha(e.aberta.ajudaDe).nome + ' anda 1 também']) : null;
     caixa.appendChild(el('div', { class: 'jt-carta-topo' }, [
-      selo,
+      selo, seloAjuda,
       bb.materia ? el('span', { class: 'jt-tag jt-tag-mat', texto: bb.materia }) : null,
       c.assunto ? el('span', { class: 'jt-tag', texto: c.assunto }) : null,
       bb.ano ? el('span', { class: 'jt-tag', texto: bb.ano }) : null,
@@ -37748,6 +37953,176 @@
     caixa.appendChild(apoios);
     return caixa;
   }
+  // ---------- J5: o duelo (a ideia do Duelo da apresentação, meio-duelo.png) ----------
+  /* Os dois alunos respondem a MESMA carta: a tela se divide em dois lados, o
+   * de cima virado para quem está do outro lado da mesa. A resposta de cada um
+   * fica guardada e escondida ("Respondido. Aguardando o outro lado.") até os
+   * dois responderem; aí as duas aparecem juntas, e Continuar manda os dois
+   * resultados ao motor (cada acerto anda 1, ninguém volta). As respostas
+   * escondidas ficam na partida guardada no aparelho (partida.duelo), para o
+   * app fechado no meio não pedir de novo. A carta do duelo é das que o app
+   * corrige sozinho; se o baralho só tiver outra (pares, aberta), quem marca o
+   * acerto de cada um é a professora. */
+  var TIPOS_QUE_O_APP_CORRIGE = ['alternativas', 'vf', 'numero'];
+  function estadoDoDuelo() {
+    var p = jogoTrilha.partida, a = p.estado.aberta;
+    if (!p.duelo || p.duelo.cartaId !== a.cartaId) p.duelo = { cartaId: a.cartaId, respostas: {}, teclado: {} };
+    p.duelo.respostas = p.duelo.respostas || {};
+    p.duelo.teclado = p.duelo.teclado || {};
+    return p.duelo;
+  }
+  function guardarRespostaDoDuelo(id, resultado, texto, detalhe) {
+    if (!jogoTrilha || jogoTrilha.anim) return;
+    var du = estadoDoDuelo();
+    if (du.respostas[id]) return;
+    du.respostas[id] = Object.assign({ resultado: resultado, texto: texto === undefined ? null : texto }, detalhe || {});
+    guardarPartida(jogoTrilha.partida);
+    desenharCamadaDaTrilha();
+    desenharLadoDaTrilha();
+  }
+  function dueloDaTrilha() {
+    var e = jogoTrilha.partida.estado, a = e.aberta, du = estadoDoDuelo();
+    var c = jogoTrilha.porId[a.cartaId], it = jogoTrilha.partida.itens[a.cartaId] || {};
+    var ids = a.duelistas || [];
+    var todos = ids.length > 1 && ids.every(function (id) { return !!du.respostas[id]; });
+    var naTela = TIPOS_QUE_O_APP_CORRIGE.indexOf(c.tipo) >= 0;
+    var caixa = el('div', { class: 'jt-duelo' + (todos ? ' jt-duelo-revela' : '') + (todos || !naTela ? ' jt-duelo-centro' : ''), id: 'jt-duelo', role: 'dialog',
+      'aria-label': 'Duelo: ' + c.comando, 'data-carta': c.id, 'data-fase': todos ? 'revela' : naTela ? 'respondendo' : 'professora' });
+    if (todos) { caixa.appendChild(revelacaoDoDuelo(c, it, ids, du)); return caixa; }
+    if (TIPOS_QUE_O_APP_CORRIGE.indexOf(c.tipo) < 0) { caixa.appendChild(dueloMarcadoPelaProfessora(c, ids, du)); return caixa; }
+    // o segundo duelista em cima, com o lado virado para ele; o primeiro embaixo
+    caixa.appendChild(ladoDoDuelo(c, it, ids[1], du, true));
+    caixa.appendChild(faixaDoDuelo(c, ids, du));
+    caixa.appendChild(ladoDoDuelo(c, it, ids[0], du, false));
+    return caixa;
+  }
+  function faixaDoDuelo(c, ids, du) {
+    var bb = jogoTrilha.baralho.baralho;
+    return el('div', { class: 'jt-duelo-faixa' }, [
+      el('span', { class: 'jt-duelo-marca' }, [iconeDoJogo('duelo'), 'Duelo']),
+      el('span', { class: 'jt-duelo-regra', texto: 'Cada acerto anda 1. Ninguém volta.' }),
+      c.assunto ? el('span', { class: 'jt-tag', texto: c.assunto }) : null,
+      bb.materia ? el('span', { class: 'jt-tag jt-tag-mat', texto: bb.materia }) : null
+    ]);
+  }
+  function ladoDoDuelo(c, it, id, du, virado) {
+    var jog = jogadorDaTrilha(id), resp = du.respostas[id];
+    var pre = 'jt-d' + (virado ? '2' : '1') + '-';
+    var lado = el('section', { class: 'jt-metade' + (virado ? ' jt-virada' : ''), 'data-duelista': id, 'aria-label': 'O lado de ' + jog.nome });
+    lado.appendChild(el('div', { class: 'jt-metade-topo' }, [peaoPequeno(jog), el('span', { class: 'jt-metade-nome', texto: jog.nome }),
+      resp ? el('span', { class: 'jt-guardado', role: 'status' }, [iconeDoJogo('cadeado'), 'Respondido. Aguardando o outro lado.']) :
+        el('span', { class: 'jt-metade-dica', texto: 'Escolha a sua resposta' })]));
+    var fig = figuraDaCarta(c.figura);
+    if (fig) fig.setAttribute('class', fig.getAttribute('class') + ' jt-figura jt-duelo-figura');
+    var pergunta = el('div', { class: 'jt-metade-pergunta' }, [fig, el('div', { class: 'jt-metade-texto' }, [
+      el('h3', { class: 'jt-duelo-comando', texto: c.comando }),
+      c.enunciado ? el('p', { class: 'jt-duelo-enunciado' }, textoComFracoes(c.enunciado)) : null])]);
+    var resposta;
+    if (resp) {
+      resposta = el('p', { class: 'jt-escondida' }, [iconeDoJogo('cadeado'), 'Sua resposta está guardada e escondida. As duas aparecem juntas quando o outro lado responder.']);
+    } else if (c.tipo === 'alternativas') {
+      var ordem = Array.isArray(it.ordem) ? it.ordem : (c.alternativas || []).map(function (_, i) { return i; });
+      resposta = el('div', { class: 'jt-alts jt-duelo-alts' }, ordem.map(function (orig, pos) {
+        return el('button', { type: 'button', class: 'jt-alt', 'data-posicao': pos, 'data-original': orig, aoClick: function () {
+          var tocada = Jogos.indiceOriginal({ ordem: ordem }, pos);
+          guardarRespostaDoDuelo(id, Jogos.corrigir(c, tocada).resultado, String(c.alternativas[tocada]), { marcou: tocada });
+        } }, [el('span', { class: 'jt-letra', texto: LETRAS[pos] }), el('span', { class: 'jt-val' }, textoComFracoes(c.alternativas[orig]))]);
+      }));
+    } else if (c.tipo === 'vf') {
+      var vf = function (v) { guardarRespostaDoDuelo(id, Jogos.corrigir(c, v).resultado, v ? 'verdadeiro' : 'falso', { marcou: v }); };
+      resposta = el('div', { class: 'jt-vf jt-duelo-vf' }, [
+        el('button', { type: 'button', class: 'jt-alt jt-vf-v', id: pre + 'verdadeiro', aoClick: function () { vf(true); } }, [iconeDoJogo('certo'), 'Verdadeiro']),
+        el('button', { type: 'button', class: 'jt-alt jt-vf-f', id: pre + 'falso', aoClick: function () { vf(false); } }, [iconeDoJogo('nao'), 'Falso'])
+      ]);
+    } else {
+      var r = du.teclado[id] || (du.teclado[id] = respostaVazia(c));
+      resposta = tecladoDaCarta(c, r, { prefixo: pre, rotulo: 'Responder', aoConferir: function (resultado, texto) { guardarRespostaDoDuelo(id, resultado, texto, { digitou: texto }); } });
+    }
+    lado.appendChild(el('div', { class: 'jt-metade-miolo' }, [pergunta, el('div', { class: 'jt-metade-resposta' }, [resposta])]));
+    return lado;
+  }
+  /* A carta que o app não corrige (pares, aberta): os dois respondem no papel
+   * ou em voz alta, e a professora marca cada um. */
+  function dueloMarcadoPelaProfessora(c, ids, du) {
+    var mostrou = !!du.mostrou;
+    var fig = figuraDaCarta(c.figura);
+    if (fig) fig.setAttribute('class', fig.getAttribute('class') + ' jt-figura jt-duelo-figura');
+    var caixa = el('div', { class: 'jt-duelo-juiz' }, [
+      el('div', { class: 'jt-duelo-faixa' }, [el('span', { class: 'jt-duelo-marca' }, [iconeDoJogo('duelo'), 'Duelo']), el('span', { class: 'jt-duelo-regra', texto: 'Cada acerto anda 1. Ninguém volta.' })]),
+      el('div', { class: 'jt-metade-pergunta' }, [fig, el('div', { class: 'jt-metade-texto' }, [
+        el('h3', { class: 'jt-duelo-comando', texto: c.comando }),
+        c.enunciado ? el('p', { class: 'jt-duelo-enunciado' }, textoComFracoes(c.enunciado)) : null])]),
+      el('p', { class: 'jt-nota', texto: 'Os dois respondem no papel, sem mostrar. Depois, mostre a resposta.' })
+    ]);
+    if (!mostrou) {
+      caixa.appendChild(el('button', { type: 'button', class: 'jt-principal jt-curto', id: 'jt-duelo-mostrar', aoClick: function () { du.mostrou = true; guardarPartida(jogoTrilha.partida); desenharCamadaDaTrilha(); } },
+        [iconeDoJogo('certo'), 'Mostrar a resposta']));
+      return caixa;
+    }
+    var certo = c.tipo === 'pares' ? (c.pares || []).map(function (p) { return p[0] + ' com ' + p[1]; }).join('; ') : respostaCertaEmTexto(c);
+    caixa.appendChild(el('div', { class: 'jt-esperada' }, [el('b', { texto: 'Resposta esperada: ' })].concat(textoComFracoes(certo))));
+    caixa.appendChild(el('p', { class: 'jt-nota', texto: 'Quem marca é você:' }));
+    ids.forEach(function (id) {
+      var j = jogadorDaTrilha(id), r = du.respostas[id];
+      var acao = r ? [el('span', { class: 'jt-duelo-chip' + (r.resultado === 'certo' ? ' ok' : ''), 'data-marcado': r.resultado },
+        r.resultado === 'certo' ? [iconeDoJogo('certo'), 'Acertou'] : ['Ainda não'])] : [
+        el('button', { type: 'button', class: 'jt-b-sim', 'data-marca': 'certo', aoClick: function () { guardarRespostaDoDuelo(id, 'certo', null); } }, [iconeDoJogo('certo'), 'Acertou']),
+        el('button', { type: 'button', class: 'jt-b-nao', 'data-marca': 'errado', aoClick: function () { guardarRespostaDoDuelo(id, 'errado', null); } }, ['Ainda não'])];
+      caixa.appendChild(el('div', { class: 'jt-duelo-marcar', 'data-duelista': id }, [peaoPequeno(j), el('span', { class: 'jt-duelo-nome', texto: j.nome })].concat(acao)));
+    });
+    return caixa;
+  }
+  /* As duas respostas juntas, a certa e o Continuar. */
+  function revelacaoDoDuelo(c, it, ids, du) {
+    var algumErrou = ids.some(function (id) { return du.respostas[id].resultado !== 'certo'; });
+    var caixa = el('div', { class: 'jt-duelo-cartao' }, [
+      el('div', { class: 'jt-duelo-faixa' }, [el('span', { class: 'jt-duelo-marca' }, [iconeDoJogo('duelo'), 'Duelo']), el('span', { class: 'jt-duelo-regra', texto: 'As duas respostas, juntas.' })]),
+      el('h3', { class: 'jt-duelo-comando', texto: c.comando }),
+      c.enunciado ? el('p', { class: 'jt-duelo-enunciado' }, textoComFracoes(c.enunciado)) : null
+    ]);
+    ids.forEach(function (id) {
+      var j = jogadorDaTrilha(id), r = du.respostas[id], ok = r.resultado === 'certo';
+      caixa.appendChild(el('div', { class: 'jt-duelo-resposta' + (ok ? ' ok' : ''), 'data-duelista': id, 'data-resultado': r.resultado }, [
+        peaoPequeno(j, null, ok ? 'feliz' : null),
+        el('span', { class: 'jt-duelo-disse' }, r.texto !== null && r.texto !== undefined ? [j.nome + ' disse '].concat(textoComFracoes(String(r.texto))) : [j.nome]),
+        el('span', { class: 'jt-duelo-chip' + (ok ? ' ok' : '') }, ok ? [iconeDoJogo('certo'), 'acertou, anda 1'] : [iconeDoJogo('volta'), 'ainda não'])
+      ]));
+    });
+    if (algumErrou && TIPOS_QUE_O_APP_CORRIGE.indexOf(c.tipo) >= 0) {
+      caixa.appendChild(el('div', { class: 'jt-explica jt-duelo-explica' }, [el('div', { class: 'jt-explica-texto' }, [
+        el('div', { class: 'jt-explica-tit' }, ['A resposta é '].concat(textoComFracoes(respostaCertaEmTexto(c)), ['.'])),
+        el('p', { class: 'jt-explicacao' }, textoComFracoes(c.explicacao)),
+        el('p', { class: 'jt-volta' }, [iconeDoJogo('volta'), 'Esta carta volta daqui a 3 rodadas. Ninguém perde casa.'])])]));
+    }
+    caixa.appendChild(el('button', { type: 'button', class: 'jt-principal jt-curto', id: 'jt-duelo-continuar', aoClick: concluirDuelo }, [iconeDoJogo('certo'), 'Continuar']));
+    return caixa;
+  }
+  function concluirDuelo() {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
+    var p = jogoTrilha.partida, antes = p.estado;
+    if (!antes.aberta || antes.aberta.tipo !== 'duelo') return;
+    var du = estadoDoDuelo(), resultados = {}, respostas = {};
+    (antes.aberta.duelistas || []).forEach(function (id) {
+      var r = du.respostas[id] || { resultado: 'errado' };
+      resultados[id] = r.resultado === 'certo' ? 'certo' : r.resultado === 'em_parte' ? 'em_parte' : 'errado';
+      if (r.texto !== null && r.texto !== undefined) respostas[id] = r.texto;
+    });
+    var depois;
+    try { depois = Jogos.jogar(antes, { tipo: 'responder', resultados: resultados, respostas: respostas, em: new Date().toISOString() }); } catch (x) { return; }
+    p.estado = depois;
+    p.duelo = null;
+    p.dica = false;
+    guardarPartida(p);
+    jogoTrilha.resposta = null;
+    var algum = Object.keys(resultados).some(function (id) { return resultados[id] === 'certo'; });
+    jogoTrilha.retorno = { cartaId: antes.aberta.cartaId, jogadorId: antes.aberta.jogadorId, resultado: 'duelo', duelo: depois.lance.duelo, andou: 0, surpresa: depois.surpresa,
+      ultimaVoltaAgora: !antes.ultimaVolta && !!depois.ultimaVolta };
+    jogoTrilha.ultimoLance = depois.lance;
+    if (!algum) tocarSom('ainda');
+    acenderDestino();
+    animarLance(depois.lance, algum);
+  }
+
   var LETRAS = ['A', 'B', 'C', 'D'];
   function respostaNaCarta(c, it) {
     var r = jogoTrilha.resposta || (jogoTrilha.resposta = respostaVazia(c));
@@ -37794,12 +38169,16 @@
   }
   /* O número: o teclado na tela. A fração tem duas caixas: toque numa caixa e
    * digite. A vírgula e o sinal de menos só aparecem quando a resposta usa. */
-  function tecladoDaCarta(c, r) {
+  /* J5: opc.prefixo (os ids de cada lado do duelo) e opc.aoConferir (o duelo
+   * guarda a resposta escondida em vez de responder a carta). */
+  function tecladoDaCarta(c, r, opc) {
+    opc = opc || {};
+    var pre = opc.prefixo || 'jt-';
     var certo = String(c.resposta);
     var comVirgula = /[.,]/.test(certo) || (Array.isArray(c.aceita) && c.aceita.some(function (a) { return /[.,]/.test(String(a)); }));
     var comMenos = /^-/.test(certo);
     var caixa = function (i) {
-      return el('button', { type: 'button', class: 'jt-caixa' + (r.ativa === i ? ' ativa' : ''), id: 'jt-caixa-' + i, 'aria-label': r.fracao ? (i ? 'Denominador' : 'Numerador') : 'Resposta',
+      return el('button', { type: 'button', class: 'jt-caixa' + (r.ativa === i ? ' ativa' : ''), id: pre + 'caixa-' + i, 'aria-label': r.fracao ? (i ? 'Denominador' : 'Numerador') : 'Resposta',
         'aria-pressed': r.ativa === i ? 'true' : 'false', texto: r.caixas[i] || '', aoClick: function () { r.ativa = i; desenharCamadaDaTrilha(); } });
     };
     var resposta = r.fracao ? el('span', { class: 'jt-resp-fr' }, [caixa(0), el('span', { class: 'jt-barra-fr', 'aria-hidden': 'true' }), caixa(1)]) : caixa(0);
@@ -37821,15 +38200,16 @@
     if (comVirgula) teclas.appendChild(el('button', { type: 'button', class: 'jt-tecla jt-fraca', 'data-tecla': ',', 'aria-label': 'Vírgula', texto: ',', aoClick: function () { digitar(','); } }));
     else if (comMenos) teclas.appendChild(el('button', { type: 'button', class: 'jt-tecla jt-fraca', 'data-tecla': '-', 'aria-label': 'Menos', texto: '−', aoClick: function () { digitar('-'); } }));
     var completo = r.caixas.every(function (v) { return /\d/.test(v || ''); });
-    var conferir = el('button', { type: 'button', class: 'jt-principal jt-conferir', id: 'jt-conferir', disabled: !completo, aoClick: function () {
+    var conferir = el('button', { type: 'button', class: 'jt-principal jt-conferir', id: pre + 'conferir', disabled: !completo, aoClick: function () {
       var texto = r.fracao ? r.caixas[0] + '/' + r.caixas[1] : r.caixas[0];
       var cr = Jogos.corrigir(c, texto);
+      if (opc.aoConferir) { opc.aoConferir(cr.resultado, texto); return; }
       responderCarta(cr.resultado, texto, { digitou: texto });
-    } }, [iconeDoJogo('certo'), 'Conferir']);
+    } }, [iconeDoJogo('certo'), opc.rotulo || 'Conferir']);
     return el('div', { class: 'jt-tec' }, [
       el('div', { class: 'jt-tec-esq' }, [
         el('div', { class: 'jt-resposta-linha' }, [el('span', { class: 'jt-igual', 'aria-hidden': 'true', texto: '=' }), resposta, c.unidade ? el('span', { class: 'jt-unidade', texto: c.unidade }) : null]),
-        el('p', { class: 'jt-equiv' }, [iconeDoJogo('certo'), r.fracao ? 'Toque numa caixa e digite o número. Depois, toque em Conferir.' : 'Digite o número. Depois, toque em Conferir.'])
+        el('p', { class: 'jt-equiv' }, [iconeDoJogo('certo'), (r.fracao ? 'Toque numa caixa e digite o número. Depois, toque em ' : 'Digite o número. Depois, toque em ') + (opc.rotulo || 'Conferir') + '.'])
       ]),
       el('div', { class: 'jt-tec-dir' }, [teclas, conferir])
     ]);
@@ -37937,7 +38317,7 @@
     guardarPartida(jogoTrilha.partida);
     jogoTrilha.resposta = null;
     jogoTrilha.retorno = { cartaId: antes.aberta.cartaId, jogadorId: jogId, resultado: resultado, resposta: respostaTexto, detalhe: detalhe || {},
-      andou: reg.andou, surpresa: depois.surpresa, ultimaVoltaAgora: !antes.ultimaVolta && !!depois.ultimaVolta };
+      andou: reg.andou, surpresa: depois.surpresa, ultimaVoltaAgora: !antes.ultimaVolta && !!depois.ultimaVolta, ajudou: reg.ajudou || null };
     if (depois.modo === 'circuito') {
       // J4: o erro mostra a resposta (o "ainda não", suave); o acerto e o em parte pulam casa a casa
       jogoTrilha.ultimoLance = depois.lance;
@@ -38086,6 +38466,13 @@
       el('span', { class: 'jf-sub', texto: [f.baralho.baralho.titulo, min ? min + ' min' : '', plural(res.total, 'carta', 'cartas')].filter(Boolean).join(' · ') })]));
     corpo.innerHTML = '';
     rodape.innerHTML = '';
+    /* J5: a figurinha nova (ou dourada) que esta partida deu, curta e pulável:
+     * aparece em cima, no visual da partida, e um toque em Pular a recolhe. */
+    $('#modal-jogo-fim').setAttribute('data-visual', visualDoFim);
+    if (!f.figurinhasVistas) {
+      var novas = f.novas || (f.novas = figurinhasDaPartida(p));
+      if (novas.length) corpo.appendChild(blocoDaFigurinhaNova(novas, p, visualDoFim, f));
+    }
     var esq = el('div', { class: 'jf-col' });
     esq.appendChild(el('div', { class: 'jf-num' }, [el('b', { id: 'jogo-fim-certas', texto: String(res.certas) }), el('span', { texto: 'de ' + res.total + (res.total === 1 ? ' certa' : ' certas') })]));
     if (res.emParte) esq.appendChild(el('p', { class: 'jf-apoio', texto: 'e ' + plural(res.emParte, 'em parte', 'em parte') + '.' }));
@@ -38123,6 +38510,29 @@
     rodape.appendChild(el('button', { type: 'button', class: 'btn jf-descartar', id: 'jogo-fim-descartar', texto: 'Descartar', disabled: travar, aoClick: function () { saidaDoJogo('descartar'); } }));
     rodape.appendChild(el('button', { type: 'button', class: 'btn', id: 'jogo-fim-nota', icone: 'lock', texto: 'Só na nota minha', disabled: travar, aoClick: function () { saidaDoJogo('nota'); } }));
     rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'jogo-fim-relato', texto: 'Pôr no relato', disabled: travar, aoClick: function () { saidaDoJogo('relato'); } }));
+  }
+  function blocoDaFigurinhaNova(novas, p, visual, f) {
+    var dourada = novas.some(function (x) { return x.tipo === 'dourada'; });
+    var titulo = novas.length > 1 ? 'Figurinhas novas!' : dourada ? 'Figurinha dourada!' : 'Figurinha nova!';
+    var nomes = novas.map(function (x) { return x.figurinha.assunto + (x.tipo === 'dourada' && novas.length > 1 ? ' (dourada)' : ''); });
+    var aluno = alunoPorId(p.alunoId);
+    return el('div', { class: 'jf-figurinha', id: 'jogo-fim-figurinha', role: 'status' }, [
+      el('div', { class: 'jf-fg-desenhos' }, novas.slice(0, 3).map(function (x) { return caixaDaFigurinha(x.figurinha, 'jf-fg-desenho'); })),
+      el('div', { class: 'jf-fg-texto' }, [el('b', { class: 'jf-fg-tit', id: 'jogo-fim-figurinha-tit', texto: titulo }), el('span', { class: 'jf-fg-nomes', texto: juntarNomes(nomes) }),
+        el('span', { class: 'jf-fg-apoio', texto: 'Entra no álbum com qualquer saída que você escolher abaixo.' })]),
+      el('div', { class: 'jf-fg-acoes' }, [
+        aluno ? el('button', { type: 'button', class: 'btn jf-fg-album', id: 'jogo-fim-album', texto: 'Álbum de ' + primeiroNome(aluno.nome), aoClick: function () {
+          abrirAlbumComPartida(p, visual);
+        } }) : null,
+        el('button', { type: 'button', class: 'btn jf-fg-pular', id: 'jogo-fim-figurinha-pular', texto: 'Pular', aoClick: function () { f.figurinhasVistas = true; desenharFimDoJogo(); } })
+      ])
+    ]);
+  }
+  function juntarNomes(l) { return l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
+  /* O álbum aberto do fim mostra já as figurinhas desta partida, ainda não
+   * gravadas: a conta é a mesma, com as respostas dela por cima. */
+  function abrirAlbumComPartida(p, visual) {
+    abrirAlbum(p.alunoId, visual, p);
   }
   function juntarAoTexto(antes, novo) {
     var a = String(antes || '').replace(/\s+$/, '');

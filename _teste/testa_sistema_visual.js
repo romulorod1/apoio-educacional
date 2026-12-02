@@ -10,7 +10,8 @@
  *    24 px, escritos em rem (--letra-12 a --letra-24) para crescerem com a
  *    letra do aparelho. Até a F1 eram seis degraus em px (--letra-1 a -6).
  * 3. (J3) A letra do jogo: SÓ dentro das telas do jogo (#modal-jogo-trilha,
- *    #modal-jogo-comecar, #modal-jogo-fim e #modal-jogo-boneco), a escala
+ *    #modal-jogo-comecar, #modal-jogo-fim, #modal-jogo-boneco e, no J5,
+ *    #modal-jogo-album), a escala
  *    própria do jogo também vale: 28, 34, 40 e 46 px (e 16, 20 e 24), em rem.
  *    Fora delas, nada muda: 12 a 24 px. Os tokens do jogo têm um valor por
  *    visual (lúdico, do meio, sóbrio), e cada valor tem de caber.

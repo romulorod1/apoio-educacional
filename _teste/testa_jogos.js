@@ -43,6 +43,16 @@
  *      escala graduada (51 tracinhos de 0 a 50) e o relógio com os 12 números
  *      e os 60 tracinhos; nenhum texto além da escala.
  *   --envenenado-figura-entrega-resposta (J4) o termômetro escreve o valor ao lado da coluna.
+ *  13. (J5) as figurinhas pelo histórico (3 e 8 cartas diferentes, a data da
+ *      3ª carta, nada perdido por um erro depois), a ajuda entre alunos (só na
+ *      primeira reaparição, nunca para a professora), o duelo (cada acerto
+ *      anda 1, ninguém volta, com 1 aluno vira assunto) e a partição das casas
+ *      nos três tamanhos, com e sem duelo; 600 partidas com a conta refeita.
+ *   --envenenado-carta-conta-duas  (J5) a mesma carta acertada duas vezes conta duas;
+ *   --envenenado-figurinha-sem-3   (J5) a figurinha sai com 2 cartas;
+ *   --envenenado-professora-ganha-ajuda (J5) a carta que a professora errou dá ajuda a ela;
+ *   --envenenado-duelo-com-1-aluno (J5) a casa de duelo existe com um aluno só;
+ *   --envenenado-duelo-tira-casa   (J5) quem erra no duelo volta 1 casa.
  */
 'use strict';
 const fs = require('fs');
@@ -93,6 +103,14 @@ const VENENOS = {
   '--envenenado-desligada-segura': ['    return !!(e.professoraAtras && e.professora && id === e.professora && e.jogadores.length > 1);',
     '    return !!(e.professora && id === e.professora && e.jogadores.length > 1);'],
   // J4: a figura do termômetro escreve o valor de volta (o defeito que o dono viu)
+  // J5
+  '--envenenado-carta-conta-duas': ['      if (q) porChave[k].certas[ck] = q;',
+    "      if (q) for (var vz = 0; vz < (hist[ck].vezes || 1); vz++) porChave[k].certas[ck + '#' + vz] = q;"],
+  '--envenenado-figurinha-sem-3': ['var CARTAS_DA_FIGURINHA = 3, CARTAS_DA_DOURADA = 8;', 'var CARTAS_DA_FIGURINHA = 2, CARTAS_DA_DOURADA = 8;'],
+  '--envenenado-professora-ganha-ajuda': ["      if (res === 'errado' && e.ajuda && jog.id !== e.professora) e.ajudas[a.cartaId] = jog.id;",
+    "      if (res === 'errado' && e.ajuda) e.ajudas[a.cartaId] = jog.id;"],
+  '--envenenado-duelo-com-1-aluno': ['    var comDuelo = opcoes.duelo === true && nAlunos >= 2;', '    var comDuelo = opcoes.duelo === true && nAlunos >= 1;'],
+  '--envenenado-duelo-tira-casa': ["      if (rs[id] !== 'certo') return;", "      if (rs[id] !== 'certo') { e.posicoes[id] = Math.max(0, e.posicoes[id] - 1); return; }"],
   '--envenenado-figura-entrega-resposta': ["      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>",
     "      s += '<text class=\"jg-fig-texto\" x=\"80\" y=\"' + yv + '\" font-size=\"12\">' + g + '°</text>';\n      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>"]
 };
@@ -300,7 +318,7 @@ prop('a aprovada cujo conteúdo mudou não entra no monte', J.montarMonte(d1, ap
 secao('5. O histórico');
 conf('a resposta registrada: vezes, a data em dd/mm/aaaa e o resultado', hist['ana-fracoes/fr-02'], { vezes: 1, ultima: '20/11/2026', resultado: 'errado' });
 const h2 = J.registrarResposta(hist, 'ana-fracoes', 'fr-02', 'certo', '21/11/2026');
-conf('a segunda vez soma, e o que recebeu não muda', [h2['ana-fracoes/fr-02'], hist['ana-fracoes/fr-02'].vezes], [{ vezes: 2, ultima: '21/11/2026', resultado: 'certo' }, 1]);
+conf('a segunda vez soma, e o que recebeu não muda (J5: o primeiro acerto ganha a data em "acertou")', [h2['ana-fracoes/fr-02'], hist['ana-fracoes/fr-02'].vezes], [{ vezes: 2, ultima: '21/11/2026', resultado: 'certo', acertou: '21/11/2026' }, 1]);
 let lancou = '';
 try { J.registrarResposta(hist, 'ana-fracoes', 'fr-02', 'quase', '2026-11-20'); } catch (e) { lancou = e.message; }
 conf('resultado inválido é recusado', lancou, 'resultado inválido: quase');
@@ -422,7 +440,7 @@ const congeladoH = JSON.stringify(hp0);
 const hp1 = J.registrarPartida(hp0, 'partida-1', 'ana-fracoes', regsP, new Date(2026, 11, 1));
 conf('a partida entra no histórico: as respostas na ordem, e o id dela em _partidas; o histórico recebido não muda',
   [hp1.jaEstava, hp1.historico['ana-fracoes/fr-01'], hp1.historico['ana-fracoes/fr-02'].vezes, hp1.historico._partidas, JSON.stringify(hp0) === congeladoH],
-  [false, { vezes: 2, ultima: '01/12/2026', resultado: 'certo' }, 4, ['partida-1'], true]);
+  [false, { vezes: 2, ultima: '01/12/2026', resultado: 'certo', acertou: '01/12/2026' }, 4, ['partida-1'], true]);
 const hp2 = J.registrarPartida(hp1.historico, 'partida-1', 'ana-fracoes', regsP, new Date(2026, 11, 1));
 prop('a MESMA partida de novo não entra outra vez (o histórico volta igual, jaEstava)', hp2.jaEstava === true && JSON.stringify(hp2.historico) === JSON.stringify(hp1.historico),
   '--envenenado-partida-dobra');
@@ -876,6 +894,393 @@ console.log('   1e17 e -1e17: ' + (absurdo.error ? 'erro ' + absurdo.error.code 
 prop('o termômetro com 1e17 e -1e17 graus termina, com no máximo 201 tracinhos e a escala entre -70 e 180 (o valor encostado na borda)',
   !absurdo.error && absurdo.status === 0 && Array.isArray(lidoAbsurdo) && lidoAbsurdo.every(x => x.tracos > 0 && x.tracos <= 201 && x.numeros.every(n => n >= -70 && n <= 180)),
   '--envenenado-figura-1e17');
+}
+
+// ====================================================================
+secao('13. (J5) As figurinhas, a ajuda entre alunos e o duelo');
+{
+const N = J.CASAS_DO_CIRCUITO;
+const TAMANHOS = Object.keys(J.VOLTAS_DO_TAMANHO);
+/* A partição (memorias\prova-por-particao.md), agora com o sexto tipo: em
+ * cada tamanho, com e sem duelo, cada casa cai em exatamente um balde; com
+ * duelo, de 1 a 2 casas de duelo; sem, nenhuma; e o duelo só troca casa de
+ * assunto (as outras casas e as cores ficam iguais). */
+TAMANHOS.forEach(t => {
+  const sem = J.casasDoCircuito(t), com = J.casasDoCircuito(t, { duelo: true });
+  [['sem duelo', sem], ['com duelo', com]].forEach(([rot, casas]) => {
+    const baldes = Object.fromEntries(J.TIPOS_DE_CASA.map(x => [x, []]));
+    const emQuantos = casas.map((c, i) => { let n = 0; J.TIPOS_DE_CASA.forEach(x => { if (c.tipo === x) { baldes[x].push(i); n++; } }); return n; });
+    const soma = J.TIPOS_DE_CASA.reduce((s, x) => s + baldes[x].length, 0);
+    console.log('   ' + t + ', ' + rot + ': ' + J.TIPOS_DE_CASA.map(x => x + ' ' + baldes[x].length).join(', '));
+    conf(t + ', ' + rot + ': 28 casas, cada uma em exatamente um balde dos ' + J.TIPOS_DE_CASA.length + ' (soma ' + soma + ', fora ' + emQuantos.filter(n => n === 0).length + ', em dois ' + emQuantos.filter(n => n > 1).length + ')',
+      [casas.length, soma, emQuantos.every(n => n === 1)], [N, N, true]);
+    conf(t + ', ' + rot + ': o mínimo de cada tipo', J.TIPOS_DE_CASA.filter(x => baldes[x].length < (J.MINIMO_DO_TIPO[x] || 0)), []);
+    if (rot === 'com duelo') conf(t + ': de ' + J.MINIMO_DE_DUELOS + ' a ' + J.MAXIMO_DE_DUELOS + ' casas de duelo (' + baldes.duelo.join(', ') + '), nenhuma na chegada de uma ponte',
+      [baldes.duelo.length >= J.MINIMO_DE_DUELOS && baldes.duelo.length <= J.MAXIMO_DE_DUELOS, baldes.duelo.filter(i => casas.some(c => c.ponte === i))], [true, []]);
+    else conf(t + ': sem duelo, nenhuma casa de duelo', baldes.duelo, []);
+  });
+  const trocadas = sem.map((c, i) => c.tipo !== com[i].tipo ? [i, c.tipo, com[i].tipo] : null).filter(Boolean);
+  conf(t + ': o duelo só troca casa de assunto, e as outras casas guardam a cor (a vaga)',
+    [trocadas.every(x => x[1] === 'assunto' && x[2] === 'duelo'), sem.every((c, i) => com[i].tipo === 'duelo' || JSON.stringify(c) === JSON.stringify(com[i]))], [true, true]);
+});
+// a casa de duelo pela partida: só com 2 alunos ou mais (o convidado conta, a professora não)
+const ASSUNTOS = ['A', 'B', 'C'];
+function cartasJ5(n) {
+  const c = {}, ids = [];
+  const tipos = ['alternativas', 'numero', 'vf', 'pares', 'aberta', 'alternativas'];
+  for (let i = 0; i < n; i++) { const id = 's' + i; ids.push(id); c[id] = { assunto: ASSUNTOS[i % 3], nivel: ['base', 'regular', 'aprofundamento'][Math.floor(i / 3) % 3], tipo: tipos[i % 6] }; }
+  return { c, ids };
+}
+const nova = (jog, opc) => { const { c, ids } = cartasJ5(opc.cartas || 60); return J.novaPartida(Object.assign({ circuito: true, tamanho: 'media', jogadores: jog, monte: ids, cartas: c, assuntos: ASSUNTOS,
+  semente: 's', duelo: true, ajuda: true }, opc)); };
+const nDuelos = e => e.circuito.filter(x => x.tipo === 'duelo').length;
+const so1 = nova([{ id: 'a' }, { id: 'professora' }], { professora: 'professora' });
+const so1sem = nova([{ id: 'a' }], {});
+const dois = nova([{ id: 'a' }, { id: 'convidado' }], {});
+const doisProf = nova([{ id: 'a' }, { id: 'convidado' }, { id: 'professora' }], { professora: 'professora', professoraAtras: true });
+prop('com um aluno só (com ou sem a professora), nenhuma casa de duelo: as casas do duelo são de assunto (' + [nDuelos(so1), nDuelos(so1sem)].join(', ') + ')',
+  nDuelos(so1) === 0 && nDuelos(so1sem) === 0 && !so1.duelo && J.DUELOS_DO_TAMANHO.media.every(i => so1.circuito[i].tipo === 'assunto'), '--envenenado-duelo-com-1-aluno');
+conf('com dois alunos (o aluno e o convidado), com ou sem a professora, o duelo existe; sem a opção, não',
+  [nDuelos(dois), nDuelos(doisProf), dois.duelo, nDuelos(nova([{ id: 'a' }, { id: 'convidado' }], { duelo: false }))], [2, 2, true, 0]);
+conf('a ajuda também só com dois alunos', [so1.ajuda, dois.ajuda, doisProf.ajuda], [false, true, true]);
+
+// ---------- as figurinhas ----------
+const fig = (bid, assuntos, porAssunto) => {
+  const cartas = [];
+  Object.keys(porAssunto).forEach(a => { for (let i = 1; i <= porAssunto[a]; i++) cartas.push({ id: a.slice(0, 2).toLowerCase() + '-' + i, assunto: a, tipo: 'vf' }); });
+  return { formato: 1, baralho: { id: bid, assuntos }, cartas };
+};
+const BF = fig('bf', ['Frações', 'Horas', 'Multiplicação', 'Geometria'], { 'Frações': 10, 'Horas': 3, 'Multiplicação': 2, 'Geometria': 8 });
+const k = (id) => 'bf/' + id;
+let hF = {};
+hF = J.registrarResposta(hF, 'bf', 'fr-1', 'certo', '02/11/2026');
+hF = J.registrarResposta(hF, 'bf', 'fr-1', 'certo', '05/11/2026');
+hF = J.registrarResposta(hF, 'bf', 'fr-1', 'certo', '06/11/2026');
+hF = J.registrarResposta(hF, 'bf', 'fr-2', 'certo', '03/11/2026');
+hF = J.registrarResposta(hF, 'bf', 'fr-3', 'em_parte', '03/11/2026');
+hF = J.registrarResposta(hF, 'bf', 'fr-4', 'errado', '03/11/2026');
+const fr = (h, bs) => (J.figurinhas(h, bs || [BF]).lista.find(f => f.assunto === 'Frações') || {});
+const f2 = fr(hF);
+prop('duas cartas diferentes certas (uma delas acertada 3 vezes), uma em parte e uma errada: 2 certas, sem figurinha, faltam 1 (' + JSON.stringify([f2.certas, f2.ganha, f2.faltam]) + ')',
+  f2.certas === 2 && f2.ganha === false && f2.faltam === 1, ['--envenenado-carta-conta-duas', '--envenenado-figurinha-sem-3']);
+hF = J.registrarResposta(hF, 'bf', 'fr-5', 'certo', '01/11/2026');
+const f3 = fr(hF);
+prop('a 3ª carta diferente dá a figurinha, com a data do 3º primeiro acerto em ordem de data (03/11: a ordem é a das datas, não a das respostas) (' + JSON.stringify([f3.certas, f3.ganha, f3.data]) + ')',
+  f3.certas === 3 && f3.ganha === true && f3.data === '03/11/2026' && f3.dourada === false, ['--envenenado-carta-conta-duas', '--envenenado-figurinha-sem-3']);
+// um erro depois não tira o que foi conquistado
+const hErro = J.registrarResposta(hF, 'bf', 'fr-2', 'errado', '10/11/2026');
+prop('errar depois uma carta já acertada não tira a figurinha (o primeiro acerto fica na entrada)', JSON.stringify([hErro[k('fr-2')].resultado, hErro[k('fr-2')].acertou, fr(hErro).ganha, fr(hErro).data]) ===
+  JSON.stringify(['errado', '03/11/2026', true, '03/11/2026']), ['--envenenado-carta-conta-duas', '--envenenado-figurinha-sem-3']);
+// a entrada de antes do J5 (sem "acertou") com o último resultado certo conta
+const hVelho = { [k('fr-1')]: { vezes: 4, ultima: '20/10/2026', resultado: 'certo' }, [k('fr-2')]: { vezes: 1, ultima: '21/10/2026', resultado: 'certo' },
+  [k('fr-3')]: { vezes: 1, ultima: '22/10/2026', resultado: 'certo' }, _partidas: ['p1'] };
+const fVelho = fr(hVelho);
+prop('o histórico de antes do J5 conta sozinho: quem já tinha acertado não perde nada (' + JSON.stringify([fVelho.certas, fVelho.ganha, fVelho.data]) + ')',
+  fVelho.certas === 3 && fVelho.ganha && fVelho.data === '22/10/2026', ['--envenenado-carta-conta-duas', '--envenenado-figurinha-sem-3']);
+const hVelhoMeio = J.registrarResposta(hVelho, 'bf', 'fr-1', 'errado', '01/11/2026');
+conf('a entrada velha certa que agora erra guarda a data do acerto de antes', hVelhoMeio[k('fr-1')].acertou, '20/10/2026');
+// dourada com 8
+let hG = {};
+for (let i = 1; i <= 7; i++) hG = J.registrarResposta(hG, 'bf', 'ge-' + i, 'certo', String(10 + i) + '/11/2026');
+const g7 = J.figurinhas(hG, [BF]).lista.find(f => f.assunto === 'Geometria');
+hG = J.registrarResposta(hG, 'bf', 'ge-8', 'certo', '30/11/2026');
+const g8 = J.figurinhas(hG, [BF]).lista.find(f => f.assunto === 'Geometria');
+prop('7 cartas: figurinha comum, faltam 1 para a dourada; 8: dourada, com a data da 8ª e a da 3ª', JSON.stringify([g7.ganha, g7.dourada, g7.faltamDourada, g7.podeDourada, g8.dourada, g8.dataDourada, g8.data]) ===
+  JSON.stringify([true, false, 1, true, true, '30/11/2026', '13/11/2026']), '--envenenado-figurinha-sem-3');
+// quem entra no álbum, o assunto em dois baralhos e o que não conta
+const lista0 = J.figurinhas({}, [BF]).lista;
+prop('o álbum vazio: os assuntos com 3 cartas ou mais, na ordem do baralho, em silhueta, faltam 3 (Multiplicação, com 2 cartas, não dá para conquistar e fica fora)',
+  JSON.stringify(lista0.map(f => [f.assunto, f.cor, f.ganha, f.faltam, f.total])) === JSON.stringify([['Frações', 0, false, 3, 10], ['Horas', 1, false, 3, 3], ['Geometria', 3, false, 3, 8]]),
+  '--envenenado-figurinha-sem-3');
+const B2 = fig('b2', ['fracoes'], { fracoes: 2 });
+const hDois = { [k('fr-1')]: { vezes: 1, ultima: '01/11/2026', resultado: 'certo', acertou: '01/11/2026' }, ['b2/fr-1']: { vezes: 1, ultima: '02/11/2026', resultado: 'certo', acertou: '02/11/2026' },
+  ['b2/fr-2']: { vezes: 1, ultima: '03/11/2026', resultado: 'certo', acertou: '03/11/2026' }, ['sumiu/fr-9']: { vezes: 1, ultima: '01/11/2026', resultado: 'certo' } };
+const fDois = fr(hDois, [BF, B2]);
+conf('o mesmo assunto em dois baralhos (Frações e fracoes) é uma figurinha só, com as cartas dos dois (3 diferentes); a carta de baralho que não está no aparelho não conta',
+  [J.figurinhas(hDois, [BF, B2]).lista.filter(f => f.chave === 'fracoes').length, fDois.certas, fDois.ganha, fDois.total, fr(hDois, [BF]).certas], [1, 3, true, 12, 1]);
+conf('figurinhasNovas: a nova e a que ficou dourada, e nada quando nada muda',
+  [J.figurinhasNovas(J.figurinhas(hG, [BF]), J.figurinhas(J.registrarResposta(hG, 'bf', 'fr-9', 'certo', '01/12/2026'), [BF])).length,
+    J.figurinhasNovas(J.figurinhas(hF, [BF]), J.figurinhas(hF, [BF])).length,
+    J.figurinhasNovas(J.figurinhas({}, [BF]), J.figurinhas(hF, [BF])).map(x => [x.tipo, x.figurinha.assunto]),
+    J.figurinhasNovas(J.figurinhas(J.registrarResposta({}, 'bf', 'x', 'certo'), [BF]), J.figurinhas(hG, [BF])).map(x => [x.tipo, x.figurinha.assunto])],
+  [0, 0, [['nova', 'Frações']], [['dourada', 'Geometria']]]);
+/* A conta refeita do zero, independente, em 300 históricos sorteados: a
+ * figurinha sai se e só se há 3 cartas DIFERENTES com acerto; a data é a do
+ * 3º primeiro acerto; a dourada se e só se há 8. */
+let rnd = 7;
+const sorte = () => { rnd = (Math.imul(rnd, 1103515245) + 12345) >>> 0; return rnd / 4294967296; };
+let errosConta = 0, ganhasVistas = 0, douradasVistas = 0, bordas = 0;
+for (let n = 0; n < 300; n++) {
+  let h = {};
+  const respostas = Math.floor(sorte() * 45);
+  for (let i = 0; i < respostas; i++) {
+    const a = ['fr', 'ho', 'ge'][Math.floor(sorte() * 3)], max = a === 'fr' ? 10 : a === 'ho' ? 3 : 8;
+    const id = a + '-' + (1 + Math.floor(sorte() * max)), x = sorte();
+    h = J.registrarResposta(h, 'bf', id, x < 0.55 ? 'certo' : x < 0.75 ? 'em_parte' : 'errado', String(1 + Math.floor(sorte() * 28)).padStart(2, '0') + '/11/2026');
+  }
+  // o oráculo: o primeiro dia de acerto de cada carta, refeito pela ordem das respostas
+  const res = J.figurinhas(h, [BF]).lista;
+  ['Frações', 'Horas', 'Geometria'].forEach(as => {
+    const pre = as === 'Frações' ? 'fr-' : as === 'Horas' ? 'ho-' : 'ge-';
+    const datas = Object.keys(h).filter(c => c.indexOf('bf/' + pre) === 0 && h[c].acertou).map(c => h[c].acertou.split('/').reverse().join('')).sort();
+    const f = res.find(x => x.assunto === as);
+    const ganha = datas.length >= 3, dourada = datas.length >= 8;
+    if (datas.length === 2 || datas.length === 3) bordas++;
+    if (ganha) ganhasVistas++;
+    if (dourada) douradasVistas++;
+    if (!f || f.ganha !== ganha || f.dourada !== dourada || f.certas !== datas.length || (ganha && f.data.split('/').reverse().join('') !== datas[2])) errosConta++;
+  });
+}
+prop('300 históricos sorteados: a figurinha sai se e só se há 3 cartas diferentes acertadas, com a data do 3º acerto, e a dourada com 8 (' + ganhasVistas + ' figurinhas, ' +
+  douradasVistas + ' douradas, ' + bordas + ' casos na fronteira de 2 e 3 cartas; ' + errosConta + ' fora)', errosConta === 0 && ganhasVistas > 50 && douradasVistas > 3 && bordas > 30,
+  ['--envenenado-carta-conta-duas', '--envenenado-figurinha-sem-3']);
+// o desenho: SVG do app, sem imagem de fora e sem texto (o nome fica fora do desenho)
+const dGanha = J.desenharFigurinha(f3), dFalta = J.desenharFigurinha({ cor: 0, ganha: false, dourada: false }), dOuro = J.desenharFigurinha(g8);
+conf('o desenho: a ganha na cor e no símbolo do assunto, a dourada com a estrela, a que falta em silhueta; nenhum <image>, href ou texto',
+  [/data-estado="ganha"/.test(dGanha) && /jg-fg-a0/.test(dGanha) && !/jg-fg-estrela/.test(dGanha), /data-estado="dourada"/.test(dOuro) && /jg-fg-estrela/.test(dOuro) && /jg-fg-a3/.test(dOuro),
+    /data-estado="falta"/.test(dFalta) && !/jg-fg-a\d/.test(dFalta) && /jg-fg-sombra-forma/.test(dFalta), [dGanha, dFalta, dOuro].some(s => /<image|href|<text|url\(/.test(s))],
+  [true, true, true, false]);
+
+// ---------- a ajuda entre alunos, montada ----------
+/* Monta a vez: o jogador `quem` rola um dado que leva a uma casa de assunto e
+ * abre a carta `carta` (posta na frente da fila de volta, já na hora). */
+function vezCom(e0, quem, carta, comoVolta) {
+  const e = JSON.parse(JSON.stringify(e0));
+  e.vez = e.jogadores.findIndex(j => j.id === quem);
+  const pos = e.posicoes[quem];
+  let dd = 1; while (J.tipoNaPosicao(e, pos + dd) !== 'assunto' && dd < 6) dd++;
+  e.dado = { valor: dd, jogadorId: quem, de: pos, destino: pos + dd, tipo: 'assunto', casa: J.casaDaPosicao(e, pos + dd) };
+  if (comoVolta) { e.voltam = [{ cartaId: carta, naRodada: 0 }].concat(e.voltam.filter(v => v.cartaId !== carta)); e.monte = e.monte.filter(x => x !== carta); }
+  else e.monte = [carta].concat(e.monte.filter(x => x !== carta));
+  e.cartas[carta] = { a: e.circuito[e.dado.casa].assunto, n: 'regular', t: 'vf' };
+  return J.jogar(e, { tipo: 'virar' });
+}
+let ea = nova([{ id: 'a', nome: 'Ana' }, { id: 'convidado', nome: 'Leo' }, { id: 'professora', nome: 'P' }], { professora: 'professora', professoraAtras: false });
+ea.posicoes = { a: 10, convidado: 4, professora: 0 };
+// 1. a Ana erra X; o Leo tira X e acerta: os dois andam 1 a mais
+let x1 = J.jogar(vezCom(ea, 'a', 's0', false), { tipo: 'responder', resultado: 'errado' });
+prop('a Ana erra a carta: ela fica, e a carta guarda quem errou', x1.posicoes.a === 10 && x1.ajudas.s0 === 'a', '--envenenado-erro-anda');
+const abertaLeo = vezCom(x1, 'convidado', 's0', true);
+const x2 = J.jogar(abertaLeo, { tipo: 'responder', resultado: 'certo' });
+const dLeo = abertaLeo.aberta.dado;
+prop('o Leo acerta a mesma carta na primeira reaparição: ele anda o dado + 1 e mais 1, a Ana anda 1 fora da vez, e o registro diz quem foi ajudado (' +
+  JSON.stringify([x2.posicoes, x2.registros.slice(-1)[0].ajudou]) + ')',
+  x2.posicoes.convidado === 4 + dLeo + 1 + 1 && x2.posicoes.a === 11 && x2.posicoes.professora === 0 && x2.registros.slice(-1)[0].ajudou === 'a' && !x2.ajudas.s0 &&
+  JSON.stringify(x2.lance.outros.map(o => [o.jogadorId, o.de, o.caminho.length])) === JSON.stringify([['a', 10, 1]]), '--envenenado-erro-anda');
+// 2. a carta que volta para quem errou não gasta a chance
+const x3 = J.jogar(vezCom(x1, 'a', 's0', true), { tipo: 'responder', resultado: 'errado' });
+const x4 = J.jogar(vezCom(x3, 'convidado', 's0', true), { tipo: 'responder', resultado: 'certo' });
+conf('a carta que volta para a própria Ana (e ela erra de novo) não gasta a chance: depois, o Leo acerta e os dois andam', [x3.ajudas.s0, x4.registros.slice(-1)[0].ajudou, x4.posicoes.a], ['a', 'a', x3.posicoes.a + 1]);
+// 3. só na primeira reaparição para outro: a professora tira X antes, erra, e depois o Leo acerta: nada
+const p1 = vezCom(x1, 'professora', 's0', true);
+const p2 = J.jogar(p1, { tipo: 'responder', resultado: 'errado' });
+const p3 = J.jogar(vezCom(p2, 'convidado', 's0', true), { tipo: 'responder', resultado: 'certo' });
+prop('a primeira reaparição foi da professora: ela não ganha ajuda e gasta a chance; quando ela erra, ninguém ganha nada com isso; o Leo acerta depois e anda só o dele (' +
+  JSON.stringify([p1.aberta.ajudaDe || null, p2.ajudas.s0 || null, p3.registros.slice(-1)[0].ajudou || null, p3.posicoes]) + ')',
+  !p1.aberta.ajudaDe && !p2.ajudas.s0 && !p3.registros.slice(-1)[0].ajudou && p3.posicoes.professora === p2.posicoes.professora && p3.posicoes.a === 10,
+  ['--envenenado-professora-ganha-ajuda', '--envenenado-erro-anda']);
+// 4. a professora acerta a carta que a Ana errou: nada para ninguém
+const q1 = J.jogar(vezCom(x1, 'professora', 's0', true), { tipo: 'responder', resultado: 'certo' });
+prop('a professora acerta a carta que a Ana errou: sem ajuda, e a Ana não anda', !q1.registros.slice(-1)[0].ajudou && q1.posicoes.a === 10, '--envenenado-erro-anda');
+// 5. o Leo erra a carta da Ana: sem ajuda, e agora a chance é do erro dele
+const r1 = J.jogar(vezCom(x1, 'convidado', 's0', true), { tipo: 'responder', resultado: 'errado' });
+prop('o Leo também erra: ninguém anda, e a carta guarda o erro dele', r1.posicoes.a === 10 && r1.posicoes.convidado === 4 && r1.ajudas.s0 === 'convidado', '--envenenado-erro-anda');
+// 6. a professora erra e o aluno acerta: a professora nunca anda por ajuda
+const z0 = JSON.parse(JSON.stringify(ea)); z0.posicoes = { a: 10, convidado: 8, professora: 3 };
+const z1 = J.jogar(vezCom(z0, 'professora', 's1', false), { tipo: 'responder', resultado: 'errado' });
+const z2 = J.jogar(vezCom(z1, 'a', 's1', true), { tipo: 'responder', resultado: 'certo' });
+prop('a professora erra uma carta e a Ana acerta depois: a professora não anda, e a Ana anda só o dela (' + JSON.stringify([z1.ajudas, z2.posicoes.professora, z2.registros.slice(-1)[0].ajudou || null]) + ')',
+  !Object.keys(z1.ajudas).length && z2.posicoes.professora === 3 && !z2.registros.slice(-1)[0].ajudou, ['--envenenado-professora-ganha-ajuda', '--envenenado-erro-anda']);
+// 7. a ajuda de quem já está na porta da chegada: para na casa antes
+const w0 = JSON.parse(JSON.stringify(x1)); w0.posicoes.a = w0.meta - 1;
+const w1 = J.jogar(vezCom(w0, 'convidado', 's0', true), { tipo: 'responder', resultado: 'certo' });
+conf('a ajuda fora da vez nunca completa as voltas (a Ana na casa antes da chegada fica nela)', [w1.posicoes.a, !!w1.fim && w1.fim.vencedor === 'a'], [w0.meta - 1, false]);
+
+// ---------- o duelo, montado ----------
+function abrirDuelo(e0, quem) {
+  const e = JSON.parse(JSON.stringify(e0));
+  e.vez = e.jogadores.findIndex(j => j.id === quem);
+  const pos = e.posicoes[quem], alvo = e.circuito.findIndex((c, i) => c.tipo === 'duelo' && i > pos % N && i - pos % N <= 6);
+  const dd = alvo - pos % N;
+  e.dado = { valor: dd, jogadorId: quem, de: pos, destino: pos + dd, tipo: 'duelo', casa: alvo };
+  return J.jogar(e, { tipo: 'virar' });
+}
+const ed = nova([{ id: 'a', nome: 'Ana' }, { id: 'convidado', nome: 'Leo' }, { id: 'professora', nome: 'P' }], { professora: 'professora', professoraAtras: true });
+ed.posicoes = { a: 6, convidado: 12, professora: 2 };
+const dA = abrirDuelo(ed, 'a');
+conf('a casa de duelo abre a carta para os dois alunos (a professora fica de fora), uma que o app corrige', [dA.aberta.tipo, dA.aberta.duelistas, ['alternativas', 'vf', 'numero'].indexOf(dA.cartas[dA.aberta.cartaId].t) >= 0],
+  ['duelo', ['a', 'convidado'], true]);
+let semUm = '';
+try { J.jogar(dA, { tipo: 'responder', resultados: { a: 'certo' } }); } catch (x) { semUm = x.codigo; }
+conf('responder o duelo com o resultado de um só é recusado', semUm, 'RESULTADO');
+const combos = [['certo', 'certo'], ['certo', 'errado'], ['errado', 'certo'], ['errado', 'errado']];
+const visto = combos.map(([ra, rl]) => {
+  const y = J.jogar(dA, { tipo: 'responder', resultados: { a: ra, convidado: rl }, respostas: { a: 'x', convidado: 'y' } });
+  return [y.posicoes.a - 6, y.posicoes.convidado - 12, y.posicoes.professora - 2, y.voltam.length - dA.voltam.length, y.registros.slice(-2).map(r => [r.jogadorId, r.resultado, r.duelo, r.resposta])];
+});
+const dd0 = dA.dado.valor;
+prop('o duelo: quem rolou chega à casa (o dado); cada acerto anda 1, o erro fica, ninguém volta, a professora não anda; a carta volta se alguém errou (' + JSON.stringify(visto.map(v => v.slice(0, 4))) + ')',
+  JSON.stringify(visto.map(v => v.slice(0, 4))) === JSON.stringify([[dd0 + 1, 1, 0, 0], [dd0 + 1, 0, 0, 1], [dd0, 1, 0, 1], [dd0, 0, 0, 1]]) &&
+  visto.every(v => JSON.stringify(v[4].map(r => [r[0], r[2]])) === JSON.stringify([['a', true], ['convidado', true]])), '--envenenado-duelo-tira-casa');
+// quem cai no duelo é a professora: os dois alunos respondem, e ela só chega à casa
+const ep = JSON.parse(JSON.stringify(ed)); ep.posicoes = { a: 20, convidado: 22, professora: 6 };
+const dP = abrirDuelo(ep, 'professora');
+const yP = J.jogar(dP, { tipo: 'responder', resultados: { a: 'certo', convidado: 'errado' } });
+prop('a professora cai no duelo: ela só chega à casa; os dois alunos respondem; a Ana acerta e anda 1, o Leo erra e fica (' + JSON.stringify(yP.posicoes) + ')',
+  dP.aberta.duelistas.join() === 'a,convidado' && yP.posicoes.professora === dP.dado.destino && yP.posicoes.a === 21 && yP.posicoes.convidado === 22, '--envenenado-duelo-tira-casa');
+
+/* ---------- 600 partidas, com o duelo e a ajuda ligados ----------
+ * O motor de verdade, sementes variadas, a política de respostas sorteada à
+ * parte. Depois de CADA ação: ninguém volta; quem rolou anda a conta refeita
+ * do zero; quem anda fora da vez anda 1 (e só no duelo ou na ajuda); a
+ * professora só anda na vez dela; com a opção, ela fica 2 casas atrás; e a
+ * ajuda vem quando o oráculo independente diz que vem (a primeira reaparição
+ * para outro aluno, da carta que um aluno errou). */
+function simularJ5(semente, opc) {
+  const jog = [{ id: 'a', nome: 'Ana' }].concat(opc.convidado ? [{ id: 'convidado', nome: 'Leo' }] : []).concat(opc.prof ? [{ id: 'professora', nome: 'P' }] : []);
+  let e = nova(jog, { tamanho: opc.tamanho, semente, professora: opc.prof ? 'professora' : null, professoraAtras: !!opc.atras, cartas: 45 });
+  let s = 0; for (const ch of String(semente)) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  const pol = () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return s / 4294967296; };
+  const res = () => { const x = pol(); return x < 0.55 ? 'certo' : x < 0.65 ? 'em_parte' : 'errado'; };
+  const acoes = [];
+  let n = 0;
+  while (!e.fim && n++ < 600) {
+    const antes = e;
+    e = J.jogar(e, { tipo: 'rolar' });
+    acoes.push({ tipo: 'rolar', antes, depois: e });
+    if (e.fim || (e.lance && e.lance.cochilo)) continue;
+    if (['sorte', 'descanso', 'largada'].indexOf(e.dado.tipo) >= 0) { const r = e; e = J.jogar(e, { tipo: 'andar' }); acoes.push({ tipo: 'andar', antes: r, depois: e }); continue; }
+    e = J.jogar(e, { tipo: 'virar' });
+    if (e.fim) break;
+    const aberto = e;
+    if (e.aberta.tipo === 'duelo') {
+      const rs = {}; e.aberta.duelistas.forEach(id => { rs[id] = pol() < 0.5 ? 'certo' : 'errado'; });
+      // o duelo que não fecha (um duelista só) para a partida e fica contado
+      try { e = J.jogar(e, { tipo: 'responder', resultados: rs }); } catch (x) { return { fim: e, acoes, quebrou: x.codigo || x.message }; }
+      acoes.push({ tipo: 'duelo', antes: aberto, depois: e, rs });
+    } else {
+      e = J.jogar(e, { tipo: 'responder', resultado: res(), dica: pol() < 0.15 });
+      acoes.push({ tipo: 'responder', antes: aberto, depois: e });
+    }
+  }
+  return { fim: e, acoes };
+}
+function contaJ5(a) {
+  const e0 = a.antes, e1 = a.depois, jid = e0.dado.jogadorId, de = e0.posicoes[jid], d = e0.dado.valor, meta = e0.meta;
+  let base;
+  if (a.tipo === 'andar') base = d;
+  else if (a.tipo === 'duelo') base = d + (a.rs[jid] === 'certo' ? 1 : 0);
+  else {
+    const reg = e1.registros[e1.registros.length - 1];
+    if (reg.resultado === 'errado') base = 0;
+    else if (reg.resultado === 'em_parte') base = Math.min(d, meta - 1 - de);
+    else {
+      const dica = reg.dica ? 1 : 0;
+      if (reg.casa === 'desafio') base = 2 * (d + 1) - dica;
+      else if (reg.casa === 'atalho') {
+        if (dica) base = d;
+        else { const h = e0.dado.destino % N, c = e0.circuito[h]; base = (e0.dado.destino - de) + (c.ponte - h); }
+      } else base = d + 1 - dica;
+      if (reg.ajuda) base += 1;
+      if (reg.ajudou) base += 1;
+    }
+  }
+  let p = Math.min(meta, de + base);
+  (e1.lance.surpresas || []).forEach(x => { if (p < meta && J.ANDA_DA_SURPRESA[x] > 0) p = Math.min(meta - 1, p + J.ANDA_DA_SURPRESA[x]); });
+  return p - de;
+}
+const t5 = { acoes: 0, conta: 0, recua: 0, foraDaVez: 0, profFora: 0, violacoes: 0, ajudas: 0, ajudaOraculo: 0, duelos: 0, dueloConta: 0, dueloCom1: 0, duelosVistosCom1: 0 };
+for (let i = 0; i < 600; i++) {
+  const com2 = i % 4 !== 3, prof = i % 2 === 0, atras = prof && i % 4 === 0;
+  const sim = simularJ5('j5-' + i, { tamanho: TAMANHOS[i % 3], convidado: com2, prof, atras });
+  if (!com2 && sim.fim.circuito.some(c => c.tipo === 'duelo')) t5.dueloCom1++;
+  if (sim.quebrou) t5.quebrou = (t5.quebrou || 0) + 1;
+  // o oráculo da ajuda: por carta, o aluno que errou e ainda não teve a reaparição para outro
+  const pend = {};
+  sim.acoes.forEach(a => {
+    const e0 = a.antes, e1 = a.depois;
+    Object.keys(e1.posicoes).forEach(kk => { if (e1.posicoes[kk] < e0.posicoes[kk]) t5.recua++; });
+    if (atras) { const pp = e1.posicoes.professora, menor = J.alunoMaisAtrasado(e1); if (pp > 0 && pp > menor - J.FOLGA_DA_PROFESSORA) t5.violacoes++; }
+    if (a.tipo === 'rolar') return;
+    t5.acoes++;
+    const jid = e0.dado.jogadorId;
+    if (e1.posicoes[jid] - e0.posicoes[jid] !== contaJ5(a)) t5.conta++;
+    // quem não rolou: anda 1 (o acerto no duelo ou a ajuda) ou nada; a professora nunca
+    const outros = Object.keys(e1.posicoes).filter(kk => kk !== jid);
+    outros.forEach(kk => {
+      const andou = e1.posicoes[kk] - e0.posicoes[kk];
+      let esperado = 0;
+      if (a.tipo === 'duelo' && a.rs[kk] === 'certo') esperado = Math.min(1, e0.meta - 1 - e0.posicoes[kk]);
+      const reg = a.tipo === 'responder' ? e1.registros[e1.registros.length - 1] : null;
+      if (reg && reg.ajudou === kk) esperado = Math.max(0, Math.min(1, e0.meta - 1 - e0.posicoes[kk]));
+      if (andou !== esperado) t5.foraDaVez++;
+      if (kk === 'professora' && andou !== 0) t5.profFora++;
+    });
+    if (a.tipo === 'andar') return;
+    const carta = e0.aberta.cartaId;
+    if (a.tipo === 'duelo') {
+      t5.duelos++;
+      if (!com2) t5.duelosVistosCom1++;
+      e0.aberta.duelistas.forEach(id => { const reg = e1.registros.slice(-2).find(r => r.jogadorId === id); if (!reg || reg.andou < 0) t5.dueloConta++; });
+      delete pend[carta];
+      return;
+    }
+    // a vez de uma carta comum: a ajuda esperada pelo oráculo
+    const reg = e1.registros[e1.registros.length - 1];
+    let esperada = null;
+    if (pend[carta] !== undefined && pend[carta] !== jid) {
+      if (jid !== 'professora' && reg.resultado === 'certo') esperada = pend[carta];
+      delete pend[carta];
+    }
+    if ((reg.ajudou || null) !== esperada) t5.ajudaOraculo++;
+    if (reg.ajudou) t5.ajudas++;
+    if (reg.resultado === 'errado' && jid !== 'professora' && com2) pend[carta] = jid; else delete pend[carta];
+  });
+}
+console.log('   600 partidas (J5): ' + JSON.stringify(t5));
+prop('cada jogada anda a conta refeita do zero, com a ajuda e o duelo (' + t5.acoes + ' jogadas, ' + t5.conta + ' fora)', t5.conta === 0 && t5.acoes > 10000, ['--envenenado-duelo-tira-casa', '--envenenado-desafio-nao-dobra', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-dado-mostra-outro', '--envenenado-em-parte-vence', '--envenenado-surpresa-vence']);
+prop('ninguém volta casa, em jogada nenhuma (' + t5.recua + ' recuos)', t5.recua === 0, ['--envenenado-duelo-tira-casa', '--envenenado-sorte-tira-casa']);
+prop('quem não rolou anda só 1 (o acerto no duelo, a ajuda) ou nada, e a professora nunca anda fora da vez (' + t5.foraDaVez + ' fora, ' + t5.profFora + ' da professora)',
+  t5.foraDaVez === 0 && t5.profFora === 0, ['--envenenado-duelo-tira-casa', '--envenenado-professora-ganha-ajuda']);
+prop('a ajuda vem exatamente quando o oráculo diz: só entre alunos, só na primeira reaparição para outro (' + t5.ajudas + ' ajudas, ' + t5.ajudaOraculo + ' diferentes)',
+  t5.ajudaOraculo === 0 && t5.ajudas > 200, '--envenenado-professora-ganha-ajuda');
+prop('com a opção, a professora fica 2 casas atrás do aluno mais atrasado, com o duelo e a ajuda (' + t5.violacoes + ' violações)', t5.violacoes === 0,
+  ['--envenenado-professora-ganha-ajuda', '--envenenado-duelo-tira-casa', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-professora-passa']);
+prop('duelos jogados com dois alunos (' + t5.duelos + '), nenhum com um aluno só (' + t5.duelosVistosCom1 + ' jogados, ' + t5.dueloCom1 + ' tabuleiros com duelo, ' + (t5.quebrou || 0) +
+  ' partidas quebradas), e nenhum duelista andou para trás', t5.duelos > 300 && t5.duelosVistosCom1 === 0 && t5.dueloCom1 === 0 && t5.dueloConta === 0 && !t5.quebrou,
+  ['--envenenado-duelo-com-1-aluno', '--envenenado-duelo-tira-casa']);
+// ultimaVolta fora da vez: quem entrou na última volta (pelo duelo ou pela ajuda) é quem aparece em ultimaVolta.jogadorId
+{
+  const idsU = Array.from({ length: 12 }, (_, i) => 'u' + i);
+  const infoU = {};
+  idsU.forEach((id, i) => { infoU[id] = { assunto: ['A', 'B', 'C'][i % 3], nivel: 'regular', tipo: 'alternativas' }; });
+  let eU = J.novaPartida({ circuito: true, tamanho: 'media', jogadores: [{ id: 'a', nome: 'Ana' }, { id: 'convidado', nome: 'Leo' }, { id: 'professora', nome: 'Professora' }],
+    monte: idsU.slice(), cartas: infoU, assuntos: ['A', 'B', 'C'], semente: 'uv-duelo', professora: 'professora', professoraAtras: false, duelo: true, ajuda: true });
+  eU.posicoes = { a: 27, convidado: 12, professora: 5 };
+  eU.vez = 2; // professora
+  eU.dado = { valor: 5, jogadorId: 'professora', de: 5, destino: 10, tipo: 'duelo', casa: 10 };
+  eU = J.jogar(eU, { tipo: 'virar' });
+  eU = J.jogar(eU, { tipo: 'responder', resultados: { a: 'certo', convidado: 'errado' } });
+  conf('duelo na vez da professora: quem entrou na última volta é a Ana (e não a professora)',
+    [eU.posicoes.a, eU.posicoes.professora, eU.ultimaVolta && eU.ultimaVolta.jogadorId], [28, 10, 'a']);
+  // ajuda na vez do convidado levando a Ana para a última volta
+  let eA = J.novaPartida({ circuito: true, tamanho: 'media', jogadores: [{ id: 'a', nome: 'Ana' }, { id: 'convidado', nome: 'Leo' }],
+    monte: idsU.slice(), cartas: infoU, assuntos: ['A', 'B', 'C'], semente: 'uv-ajuda', duelo: true, ajuda: true });
+  eA.posicoes = { a: 27, convidado: 10 };
+  eA.vez = 1; // convidado
+  eA.dado = { valor: 2, jogadorId: 'convidado', de: 10, destino: 12, tipo: 'assunto', casa: 12 };
+  eA.aberta = { cartaId: idsU[0], jogadorId: 'convidado', tipo: 'assunto', dado: 2, voltou: true, escudo: false, ajudaDe: 'a' };
+  eA = J.jogar(eA, { tipo: 'responder', resultado: 'certo' });
+  conf('ajuda na vez do convidado: quem entrou na última volta é a Ana (e não o convidado)',
+    [eA.posicoes.a, eA.posicoes.convidado, eA.ultimaVolta && eA.ultimaVolta.jogadorId], [28, 14, 'a']);
+  // assunto com nome de propriedade herdada (constructor / toString) não quebra figurinhas
+  const dProto = { baralho: { id: 'proto', assuntos: ['constructor', 'toString'] }, cartas: [1, 2, 3].map(n => ({ id: 'p' + n, assunto: 'constructor' })) };
+  const hProto = { 'proto/p1': { vezes: 1, ultima: '01/12/2026', resultado: 'certo', acertou: '01/12/2026' },
+    'proto/p2': { vezes: 1, ultima: '01/12/2026', resultado: 'certo', acertou: '01/12/2026' },
+    'proto/p3': { vezes: 1, ultima: '01/12/2026', resultado: 'certo', acertou: '01/12/2026' } };
+  const alProto = J.figurinhas(hProto, [dProto]);
+  conf('figurinhas não colide com propriedades de Object.prototype (constructor, toString)', [alProto.ganhas, alProto.lista.length], [1, 1]);
+}
 }
 
 // ====================================================================
