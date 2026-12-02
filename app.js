@@ -36552,7 +36552,7 @@
     if (!item || item.contas.aprovada > 0) return { aprovacao: item ? item.aprovacao : null, previa: false };
     var est = Jogos.estadoDasCartas(item.dado, item.aprovacao), cartas = {};
     Object.keys(est).forEach(function (id) { if (est[id] !== 'fora') cartas[id] = 'aprovada'; });
-    return { aprovacao: { cartas: cartas, hashes: {} }, previa: true };
+    return { aprovacao: Jogos.mudarAprovacao(item.dado, null, cartas), previa: true };
   }
   function abrirComecarJogo(aula, aluno) {
     var prontos = baralhosProntosDoAluno(aluno.id);
@@ -36761,7 +36761,8 @@
       linhas.push(el('div', { class: 'jc-boneco', 'data-quem': 'professora' }, [
         figuraDeJogador(avP, c.visual, NOME_DA_PROFESSORA, 'Nathália', CORES_DOS_PAPEIS.professora, 'jc-fig', null),
         el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', texto: NOME_DA_PROFESSORA }),
-          el('span', { class: 'jc-apoio', id: 'jogo-boneco-prof-sub', texto: temP ? (teste && c.bonecoProfessora ? 'Boneco só deste teste' : 'Boneco guardado') : 'Sem boneco: aparece o N' })]),
+          el('span', { class: 'jc-apoio', id: 'jogo-boneco-prof-sub', texto: !teste && avP.iniciais && c.visual !== 'ludico' ? 'Só as iniciais' :
+            temP ? (teste && c.bonecoProfessora ? 'Boneco só deste teste' : 'Boneco guardado') : 'Sem boneco: aparece o N' })]),
         el('button', { type: 'button', class: 'btn jc-trocar', id: 'jogo-boneco-professora', texto: temP ? 'Trocar o boneco' : 'Montar o boneco',
           aoClick: function () {
             if (teste) {
@@ -37914,10 +37915,10 @@
     var p = jogoTrilha.partida;
     return figuraDeJogador(avatarDoJogador(p, j.id), visualDaTrilha(), j.nome, nomeInteiroDoJogador(p, j), corDoJogador(j.id), classe, expr);
   }
-  /* O primeiro toque no peão (J3): quem ainda não tem boneco monta o dele. O
-   * do aluno grava; o do convidado vale só nesta partida (fica na partida
-   * guardada no aparelho). A professora fica com a inicial. Com a carta, a
-   * pausa ou a animação por cima, o toque não faz nada. */
+  /* O primeiro toque no peão (J3/J6): quem ainda não tem boneco monta o dele.
+   * O do aluno e o da Nath gravam; o do convidado (ou qualquer peão no modo
+   * teste) vale só nesta partida. Com a carta, a pausa ou a animação por cima,
+   * o toque não faz nada. */
   function tocarNoPeao(k) {
     if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno || jogoTrilha.pausa) return;
     var p = jogoTrilha.partida, e = p.estado, j = e.jogadores[k];
@@ -38789,6 +38790,7 @@
    * histórico do que o aluno já respondeu é guardado (pelos registros dela). */
   function encerrarPartidaSemBaralho(p) {
     if (!p || !podeGravarJogos()) { atualizarBlocoJogar(); return; }
+    if (p.teste) { avisar('O baralho desta partida de teste não está mais neste aparelho.'); return; }
     var doAluno = p.estado.registros.filter(function (r) { return r.jogadorId === p.alunoId; });
     gravarHistoricoDaPartida(p, doAluno, function () {
       apagarPartidaGuardada(p.aulaId);

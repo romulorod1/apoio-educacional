@@ -1461,6 +1461,8 @@
       var doJogo = k.indexOf(PREFIXO_HISTORICO_JOGO) === 0 ? PREFIXO_HISTORICO_JOGO : k.indexOf(PREFIXO_AVATAR_JOGO) === 0 ? PREFIXO_AVATAR_JOGO : null;
       if (doJogo) {
         var dono = k.slice(doJogo.length);
+        // J6: o boneco da Nath ('jogo:avatar:professora') não é de aluno e nunca sai na exclusão de aluno
+        if (doJogo === PREFIXO_AVATAR_JOGO && dono === 'professora') return;
         if (dono === alunoId || !ficam[dono]) delete novo.ajustes[k];
       } else if (k.indexOf(PREFIXO_APROVACAO_JOGO) === 0 && v && typeof v === 'object' && v.alunoId && (v.alunoId === alunoId || !ficam[v.alunoId])) {
         novo.ajustes[k] = Object.assign({}, v, { alunoId: null });

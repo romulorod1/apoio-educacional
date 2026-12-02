@@ -757,6 +757,49 @@ const peao = (pag, k) => pag.evaluate(i => {
   await clicar(pag, '#jogos-voltar');
   await esperar('a lista de Jogos', () => existe(pag, '#jogos-testar'), Boolean, 5000);
   conf('na lista de Jogos, o botão Testar jogo está disponível', await texto(pag, '#jogos-testar'), 'Testar jogo');
+  // prévia no modo teste: baralho com 0 aprovadas (para_conferir + 1 fora) permite começar e nunca grava
+  const previaOk = await pag.evaluate(async () => {
+    const d = await Store.carregar();
+    const base = JSON.parse(JSON.stringify(d.ajustes['jogo:baralho:' + Object.keys(d.ajustes).find(k => k.indexOf('jogo:baralho:') === 0).slice('jogo:baralho:'.length)]));
+    base.baralho.id = 'previa-zero';
+    base.baralho.titulo = 'Baralho em prévia';
+    base.cartas = base.cartas.slice(0, 4);
+    d.ajustes['jogo:baralho:previa-zero'] = base;
+    d.ajustes['jogo:aprovacao:previa-zero'] = Jogos.mudarAprovacao(base, null, { [base.cartas[0].id]: 'fora' });
+    await Store.salvar(d);
+    return JSON.stringify(d.ajustes);
+  });
+  await H.abrirApp(pag, amb.ORIGEM);
+  await H.irParaAba(pag, 'biblioteca');
+  await esperar('atalho Jogos (prévia)', () => existe(pag, '#bib-jogos-topo, #bib-abrir-jogos'), Boolean, 8000);
+  await pag.evaluate(() => { const b = document.querySelector('#bib-jogos-topo, #bib-abrir-jogos'); b.click(); });
+  await esperar('baralho em prévia na lista', () => existe(pag, '.jg-baralho[data-baralho="previa-zero"]'), Boolean, 8000);
+  await clicar(pag, '.jg-baralho[data-baralho="previa-zero"]');
+  await esperar('botão testar prévia', () => existe(pag, '#jogos-testar-baralho'), Boolean, 5000);
+  await clicar(pag, '#jogos-testar-baralho');
+  await esperar('começar prévia abriu', () => aberto(pag, 'modal-jogo-comecar'), Boolean, 5000);
+  const btnPreviaHabilitado = await pag.$eval('#jogo-comecar', b => !b.disabled);
+  await clicar(pag, '#jogo-comecar');
+  await esperar('Trilha em prévia abriu', () => aberto(pag, 'modal-jogo-trilha'), Boolean, 5000);
+  const cartasPrevia = await texto(pag, '#jt-monte-conta');
+  await pausar(pag);
+  await clicar(pag, '#jt-continuar-depois');
+  await esperar('Trilha prévia fechou', () => aberto(pag, 'modal-jogo-trilha'), v => !v, 5000);
+  const previaDepois = JSON.stringify((await banco(pag)).ajustes);
+  conf('modo teste em prévia (0 aprovadas, 1 fora) libera Começar, exclui a fora (3 cartas) e não altera db.ajustes',
+    [btnPreviaHabilitado, cartasPrevia, previaDepois === previaOk], [true, '3 cartas no monte', true]);
+  // exclusão de aluno em cascata NÃO apaga o boneco salvo da Nath (jogo:avatar:professora)
+  const profSobrevive = await pag.evaluate(async () => {
+    const d = await Store.carregar();
+    d.alunos.push({ id: 'a-temp', nome: 'Temp Teste', ativo: true, precos: [] });
+    d.ajustes['jogo:avatar:professora'] = Jogos.mudarAvatar(null, { boneco: Jogos.sortearBoneco('nath-j6') }, new Date());
+    d.ajustes['jogo:avatar:a-temp'] = Jogos.mudarAvatar(null, { boneco: Jogos.sortearBoneco('temp-j6') }, new Date());
+    await Store.salvar(d);
+    const novo = await Store.excluirAlunoEmCascata(d, 'a-temp');
+    return { temProf: !!novo.ajustes['jogo:avatar:professora'], temTemp: !!novo.ajustes['jogo:avatar:a-temp'] };
+  });
+  conf('excluir um aluno em cascata apaga o boneco do aluno e preserva o boneco da Nath (jogo:avatar:professora)',
+    profSobrevive, { temProf: true, temTemp: false });
   conf('nenhum erro de página', pag.errosDePagina, []);
   if (MODO) conf('o veneno ' + MODO + ' foi visto', vistos.indexOf(MODO) >= 0, true);
 })().then(() => H.fim(amb)(), e => H.fim(amb)(e));

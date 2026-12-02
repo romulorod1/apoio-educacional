@@ -5682,9 +5682,9 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-comecar .jc-album-ic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--fio); color: var(--navy); }
 #modal-jogo-comecar .jc-album-ic .jt-ic { width: 28px; height: 28px; }
 /* J6: o modo teste (sem abrir aula) */
-.jg-testar, .jg-testar-baralho { display: inline-flex; align-items: center; gap: 8px; }
-.jg-testar .jt-ic, .jg-testar-baralho .jt-ic { width: 1.15em; height: 1.15em; flex: none; }
-.jg-testar-baralho { width: 100%; justify-content: center; }
+#modal-jogos .jg-testar, #modal-jogos .jg-testar-baralho { display: inline-flex; align-items: center; gap: 8px; }
+#modal-jogos .jg-testar .jt-ic, #modal-jogos .jg-testar-baralho .jt-ic { width: 1.15em; height: 1.15em; flex: none; }
+#modal-jogos .jg-testar-baralho { width: 100%; justify-content: center; }
 #modal-jogo-comecar .jc-aviso-teste, #modal-jogo-fim .jc-aviso-teste { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--raio);
   background: var(--fundo-leve); border: 1px solid var(--fio); color: var(--navy); font-size: var(--letra-14); overflow-wrap: anywhere; }
 #modal-jogo-trilha .jt-badge-teste { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px;
