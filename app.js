@@ -36629,7 +36629,7 @@
     var comDado = c.regra !== 'premio';
     esq.appendChild(blocoDaEscolha('Jogo', [el('div', { class: 'jc-jogo', id: 'jogo-escolhido' }, [desenhoDaTrilha('jc-desenho'),
       el('div', { class: 'jc-texto' }, [el('span', { class: 'jc-forte', texto: 'Trilha de Cartas' }),
-        el('span', { class: 'jc-apoio', id: 'jogo-regra-texto', texto: comDado ? 'Rola o dado, anda no circuito e responde a carta da casa. Acertou, anda o dado e mais 1; errar não volta casa.' :
+        el('span', { class: 'jc-apoio', id: 'jogo-regra-texto', texto: comDado ? 'Rola o dado, anda no circuito e responde a carta da casa. Acertou, anda o dado; errar não volta casa.' :
           'Peões, casas e estrelas. Cada acerto anda as casas da carta; errar não volta casa.' })])]),
       // J4: a regra (o dado é o padrão; só o prêmio é a regra de antes)
       el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Regra' }, REGRAS_DA_TRILHA.map(function (r) {
@@ -37519,7 +37519,7 @@
     var lg = el('div', { class: 'jt-legenda', id: 'jt-legenda' });
     var nCores = Math.min(e.assuntos.length, 4);
     for (var k = 0; k < nCores; k++) lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), e.assuntos[k]]));
-    var tipos = [['desafio', 'desafio: vale o dobro'], ['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']];
+    var tipos = [['desafio', 'desafio: vale o dado + 2'],['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']];
     // J5: a casa de duelo, só quando a partida tem (dois alunos)
     if (e.circuito.some(function (c) { return c.tipo === 'duelo'; })) tipos.push(['duelo', 'duelo: os dois respondem']);
     tipos.forEach(function (t) {
@@ -37579,8 +37579,9 @@
       var cor = corDoJogador(e.dado.jogadorId), anel = casa.querySelector('.jt-t-acesa');
       if (anel) anel.setAttribute('style', 'fill:' + cor + ';stroke:' + cor);
     }
-    // o dado caiu no atalho: a ponte dele acende (é o que a carta vale)
-    var ponte = e.dado.tipo === 'atalho' ? $('#jogo-trilha .jt-ponte[data-de="' + e.dado.casa + '"]') : null;
+    /* o dado caiu no atalho: a ponte dele acende (é o que a carta vale), só se
+     * o acerto cruza mesmo (a ponte que passaria do teto da jogada não acende) */
+    var ponte = e.dado.tipo === 'atalho' && acertoDoDado(e).ponte ? $('#jogo-trilha .jt-ponte[data-de="' + e.dado.casa + '"]') : null;
     if (ponte) ponte.classList.add('jt-ponte-acesa');
     var s = '';
     for (var n = 1; n <= e.dado.valor && e.dado.de + n <= e.meta; n++) {
@@ -37799,15 +37800,19 @@
       return d.resultados[id] === 'certo' ? n + ' acertou e anda 1' : n + ', ainda não';
     }).join('; ') + '.';
   }
-  function fraseDaAjuda(errou, acertou) {
-    return 'Ajuda! ' + jogadorDaTrilha(errou).nome + ' errou, ' + jogadorDaTrilha(acertou).nome + ' acertou a mesma carta: os dois andam 1 casa a mais.';
+  /* cortada: quem acertou já estava no teto da jogada (8 casas) e não anda o +1; só quem errou anda */
+  function fraseDaAjuda(errou, acertou, cortada) {
+    return 'Ajuda! ' + jogadorDaTrilha(errou).nome + ' errou, ' + jogadorDaTrilha(acertou).nome + ' acertou a mesma carta: ' +
+      (cortada ? jogadorDaTrilha(errou).nome + ' anda 1 casa a mais.' : 'os dois andam 1 casa a mais.');
   }
+  function ajudaCortada() { var l = jogoTrilha.ultimoLance; return !!(l && l.ajuda && l.ajuda.cortada); }
   function fraseDoCircuito() {
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, lance = jogoTrilha.ultimoLance, vez = e.jogadores[e.vez];
     if (ret && ret.duelo) return fraseDoDuelo(ret.duelo);
-    if (ret && ret.resultado === 'certo' && ret.ajudou) return comPipa() ? 'Quem ajuda também anda!' : fraseDaAjuda(ret.ajudou, ret.jogadorId);
+    if (ret && ret.resultado === 'certo' && ret.ajudou) return comPipa() ? 'Quem ajuda também anda!' : fraseDaAjuda(ret.ajudou, ret.jogadorId, ajudaCortada());
     if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
-    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
+    // o em parte anda o dado menos 1: com o dado 1, fica na casa
+    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + (ret.andou ? ' anda ' + plural(ret.andou, 'casa', 'casas') : ' fica na casa') + '.';
     if (ret && ret.resultado === 'errado') return 'Essa carta volta daqui a 3 rodadas.';
     var partes = [];
     if (lance && lance.cochilo) {
@@ -37824,14 +37829,14 @@
       if (lance.casa === 'descanso') partes.push('Um respiro para ' + quem + '.');
       // J5: o que o duelo e a ajuda fizeram, depois do pulo
       if (lance.duelo) partes.unshift(fraseDoDuelo(lance.duelo));
-      if (lance.ajuda) partes.unshift(fraseDaAjuda(lance.ajuda.errou, lance.ajuda.acertou));
+      if (lance.ajuda) partes.unshift(fraseDaAjuda(lance.ajuda.errou, lance.ajuda.acertou, !!lance.ajuda.cortada));
     }
     if (jogoTrilha.ultimoRetorno && jogoTrilha.ultimoRetorno.ultimaVoltaAgora && e.ultimaVolta) partes.push('Última volta! ' + jogadorDaTrilha(e.ultimaVolta.jogadorId).nome + ' entrou na volta final.');
     if (e.aberta && e.aberta.tipo === 'duelo') partes.push('Duelo: ' + (e.aberta.duelistas || []).map(function (id) { return jogadorDaTrilha(id).nome; }).join(' e ') + ' respondem.');
     else if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
     else if (e.dado) {
       partes.push('Tirou ' + e.dado.valor + '! Vai para ' + nomeDaCasaDoDado(e) + '.');
-      if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dobro.');
+      if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dado + 2.');
       if (e.dado.tipo === 'duelo') partes.push('No duelo, os dois respondem a mesma carta, cada um escondido do outro.');
     } else partes.push(partes.length ? 'Agora é a vez de ' + vez.nome + '.' : comPipa() ? 'Sua vez, ' + vez.nome + '! Toque no dado para rolar.' : 'Vez de ' + vez.nome + '. Toque no dado ou no botão.');
     return partes.join(' ');
@@ -37858,7 +37863,7 @@
           peaoPequeno(jAcertou, 'jt-peao-grande', 'feliz')]),
         el('div', { class: 'jt-festa-tit', texto: 'Ajuda!' }),
         el('p', { class: 'jt-ajuda-texto', texto: jErrou.nome + ' errou. ' + jAcertou.nome + ' acertou a mesma carta.' }),
-        el('span', { class: 'jt-mais' }, ['+1 casa para os dois'])
+        el('span', { class: 'jt-mais' }, [ajudaCortada() ? '+1 casa para ' + jErrou.nome : '+1 casa para os dois'])
       ]));
     } else if (festa) {
       var jr = jogadorDaTrilha(ret.jogadorId);
@@ -37895,8 +37900,8 @@
     /* A regra do acerto e do erro aparece na hora em que vale: com o dado
      * parado e a carta para abrir (antes ficava fixa, um cartão a mais
      * competindo com a vez e o placar o tempo todo). */
-    var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado e mais 1', chegada: 'anda o dado e mais 1', desafio: 'anda o dobro',
-      atalho: 'cruza a ponte', duelo: 'quem acertar anda 1' }[e.dado.tipo] : null;
+    var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado', chegada: 'completa as voltas', desafio: 'anda o dado + 2',
+      atalho: acertoDoDado(e).ponte ? 'cruza a ponte' : 'anda o dado', duelo: 'quem acertar anda 1' }[e.dado.tipo] : null;
     // (a sorte, o descanso e a largada não têm carta: ali a regra do acerto não vale e não aparece)
     if (premioDaCasa) lado.appendChild(el('div', { class: 'jt-cartao jt-regra' }, [
       el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic ok' }, [iconeDoJogo('certo')]), el('span', {}, [el('b', { texto: 'Acertou: ' }), premioDaCasa])]),
@@ -37926,13 +37931,28 @@
     if (ultima) ultima.hidden = !Jogos.naUltimaVolta(e);
     posicionarPeoesNoCircuito(anim && !anim.girando ? [anim.jogadorId].concat(anim.outros || []) : null);
   }
-  /* O que a carta vale no circuito: o dado + 1 (a dica tira 1), o dobro no
-   * desafio, a ponte no atalho; sem nunca passar da meta. */
+  /* O que a carta vale no circuito: o dado (a dica tira 1), o dado + 2 no
+   * desafio, a ponte no atalho; sem nunca passar da meta nem do teto da
+   * jogada. O ritmo (02/12/2026): a conta vem do motor (Jogos.valeDoAcerto),
+   * a mesma que ele anda; a tela não refaz a regra. */
   function valeNoCircuito(e, dica) {
-    var a = e.aberta, d = a.dado, pos = e.posicoes[a.jogadorId], extra = (Jogos.temAjuda(e, a.jogadorId) ? 1 : 0) + (a.ajudaDe ? 1 : 0);
-    if (a.tipo === 'atalho' && !dica) return { ponte: true, extra: extra };
-    var casas = a.tipo === 'desafio' ? 2 * (d + 1) - (dica ? 1 : 0) : a.tipo === 'atalho' ? d : d + 1 - (dica ? 1 : 0);
-    return { casas: Math.max(0, Math.min(e.meta - pos, casas + extra)) };
+    var a = e.aberta, pos = e.posicoes[a.jogadorId], extra = (Jogos.temAjuda(e, a.jogadorId) ? 1 : 0) + (a.ajudaDe ? 1 : 0);
+    var v = Jogos.valeDoAcerto(e, pos, a.dado, a.tipo, dica, extra);
+    if (v.ponte) return { ponte: true, extra: v.anda - (v.outra - pos) };
+    return { casas: v.anda };
+  }
+  /* O que a dica custa nesta carta, da conta do motor (com e sem a dica): no
+   * teto ou com o dado 1 ela pode não tirar casa, e no atalho tira a ponte. */
+  function custoDaDica(e) {
+    if (e.modo !== 'circuito' || !e.aberta) return 'a dica vale 1 casa a menos';
+    var sem = valeNoCircuito(e, false), com = valeNoCircuito(e, true);
+    if (sem.ponte) return 'com a dica, anda o dado e não cruza a ponte';
+    var n = sem.casas - com.casas;
+    return n > 0 ? 'a dica vale ' + plural(n, 'casa', 'casas') + ' a menos' : 'aqui a dica não tira casa';
+  }
+  /* O que o acerto vale com o dado parado (sem as ajudas de +1): diz se a ponte do atalho vale. */
+  function acertoDoDado(e) {
+    return Jogos.valeDoAcerto(e, e.dado.de, e.dado.valor, e.dado.tipo, false, 0);
   }
 
   function desenharJogoTrilha() {
@@ -38110,13 +38130,13 @@
     var bb = jogoTrilha.baralho.baralho;
     var vale = Math.max(0, (c.premio || 2) - (jogoTrilha.partida.dica ? 1 : 0));
     var caixa = el('div', { class: 'jt-carta jt-tipo-' + c.tipo + (ret ? ' jt-com-retorno' : ''), id: 'jt-carta', 'data-carta': c.id, role: 'dialog', 'aria-label': 'Carta: ' + c.comando });
-    /* J4: no circuito, a carta vale o que a casa diz (o dado + 1, o dobro no
+    /* J4: no circuito, a carta vale o que a casa diz (o dado, o dado + 2 no
      * desafio, a ponte no atalho), e o selo diz de que casa ela veio. */
     var premio = [iconeDoJogo('estrela'), 'Vale ' + plural(vale, 'casa', 'casas')], selo = null;
     if (e.modo === 'circuito' && !ret && e.aberta) {
       var v = valeNoCircuito(e, !!jogoTrilha.partida.dica);
       premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais ' + v.extra : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
-      if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dobro']);
+      if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dado + 2']);
       else if (e.aberta.tipo === 'atalho') selo = el('span', { class: 'jt-tag jt-tag-atalho', id: 'jt-selo-atalho' }, [iconeDoJogo('ponte'), 'Atalho']);
     }
     /* J5: a carta que outro aluno errou e volta agora: acertando, os dois andam 1 a mais */
@@ -38148,7 +38168,7 @@
         apoios.appendChild(el('button', { type: 'button', class: 'jt-leve', id: 'jt-quero-dica', aoClick: function () {
           jogoTrilha.partida.dica = true; guardarPartida(jogoTrilha.partida); desenharCamadaDaTrilha();
         } }, [iconeDoJogo('lampada'), 'Quero uma dica']));
-        apoios.appendChild(el('span', { class: 'jt-dica-custo', texto: e.modo === 'circuito' && e.aberta && e.aberta.tipo === 'atalho' ? 'com a dica, anda o dado e não cruza a ponte' : 'a dica vale 1 casa a menos' }));
+        apoios.appendChild(el('span', { class: 'jt-dica-custo', id: 'jt-dica-custo', texto: custoDaDica(e) }));
       }
     }
     apoios.appendChild(el('span', { class: 'jt-de-quem' }, ['Carta de ' + jog.nome, peaoPequeno(jog)]));

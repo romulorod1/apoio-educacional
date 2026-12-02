@@ -32,6 +32,10 @@
  *   --envenenado-peoes-espalhados   dois peões na mesma casa saem dela (app.js);
  *   --envenenado-seta-para-tras     as setas da estrada apontam ao contrário.
  * A seção 5b (revisão do tabuleiro, 02/12/2026) é a que mede os três.
+ * O ritmo (02/12/2026): a carta da casa de assunto vale o dado (sem o + 1 de
+ * antes), a do desafio o dado + 2; e o caso dos 14 da professora (o dado 6 no
+ * desafio da casa 6), com a regra, o balão, a legenda e a carta dizendo o
+ * dado + 2, e a Ana andando 8 casas. Os prints ritmo-* mostram isso.
  *
  * Opções: --prints <pasta> guarda os prints (dados fictícios); --desempenho
  * mede o tempo de quadro no pulo do peão com o tracing do Chrome e a CPU
@@ -401,7 +405,8 @@ const peao = (pag, k) => pag.evaluate(i => {
 
   // ====================================================================
   secao('3. A partida média inteira, com a semente fixa');
-  const visto = new Set(), mostrado = [], profPerto = [], somDesligado = [], tocou = [];
+  const visto = new Set(), mostrado = [], profPerto = [], somDesligado = [], tocou = [], valeODado = [];
+  const casas = k => k + (k === 1 ? ' casa' : ' casas');
   let n = 0, pulou = null, reduzido = null, fim = null;
   while (n++ < 60) {
     const antes = await partida(pag);
@@ -459,9 +464,14 @@ const peao = (pag, k) => pag.evaluate(i => {
       await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
       const id = await attr(pag, '#jt-carta', 'data-carta');
       const vale = await texto(pag, '#jt-premio');
-      if (tipo === 'desafio') conf('vez ' + n + ': a carta do desafio traz o selo e vale o dobro de (dado + 1)', [await texto(pag, '#jt-selo-desafio'), vale],
-        ['Desafio: vale o dobro', 'Vale ' + Math.min(depois.meta - e.posicoes[jog], 2 * (valor + 1)) + ' casas']);
-      if (tipo === 'atalho') conf('vez ' + n + ': a carta do atalho diz que o acerto cruza a ponte', [await texto(pag, '#jt-selo-atalho'), /cruza a ponte/.test(vale)], ['Atalho', true]);
+      /* o ritmo (02/12/2026): o acerto vale o dado, o desafio o dado + 2, com o +1 da professora perto, sem passar de 8 nem da meta */
+      const extra = Jogos.temAjuda(depois, jog) ? 1 : 0, ate = Math.min(depois.meta - e.posicoes[jog], 8);
+      if (tipo === 'desafio') conf('vez ' + n + ': a carta do desafio traz o selo e vale o dado + 2', [await texto(pag, '#jt-selo-desafio'), vale],
+        ['Desafio: vale o dado + 2', 'Vale ' + casas(Math.min(ate, valor + 2 + extra))]);
+      if (tipo === 'assunto' || tipo === 'chegada') valeODado.push([vale, 'Vale ' + casas(Math.min(ate, valor + extra))]);
+      // a ponte vale só se a jogada couber no teto (o ritmo, 02/12/2026); senão a carta vale o dado
+      if (tipo === 'atalho') conf('vez ' + n + ': a carta do atalho diz se o acerto cruza a ponte', [await texto(pag, '#jt-selo-atalho'), /cruza a ponte/.test(vale)],
+        ['Atalho', Jogos.valeDoAcerto(depois, e.posicoes[jog], valor, 'atalho', false, 0).ponte]);
       await responderCerto(pag, PORID[id]);
       if (n >= 5 && !pulou && reduzido !== 'ligado') {
         // um toque pula o pulo do peão (sem ele, o acerto leva pelo menos 1,2 s)
@@ -502,6 +512,8 @@ const peao = (pag, k) => pag.evaluate(i => {
   console.log('   ' + n + ' vezes; visto: ' + Array.from(visto).sort().join(', ') + '; distância da Ana à professora depois de cada jogada: ' + profPerto.join(' '));
   prop('o número que a tela mostra no dado é sempre o do motor (' + mostrado.length + ' roladas; diferentes: ' + mostrado.filter(m => m[0] !== m[1]).map(m => m.join(' em vez de ')).join('; ') + ')',
     mostrado.length > 8 && mostrado.every(m => m[0] === m[1]), '--envenenado-tela-mostra-outro');
+  conf('a carta da casa de assunto (e da chegada) vale o dado, com o +1 da professora perto (' + valeODado.length + ' cartas; diferentes: ' +
+    (valeODado.filter(v => v[0] !== v[1]).map(v => v.join(' em vez de ')).join('; ') || 'nenhuma') + ')', valeODado.length > 5 && valeODado.every(v => v[0] === v[1]), true);
   conf('a partida passou pelo desafio, pelo atalho com a ponte, pela sorte, pelo descanso, pela surpresa da largada e pelo cochilo',
     ['cochilo', 'desafio', 'atalho', 'ponte', 'sorte', 'descanso', 'largada'].filter(x => !visto.has(x)), []);
   conf('a professora ficou sempre pelo menos 2 casas atrás da Ana (' + profPerto.length + ' jogadas dela medidas)', profPerto.length > 0 && profPerto.every(d => d >= 2), true);
@@ -623,6 +635,70 @@ const peao = (pag, k) => pag.evaluate(i => {
     [await existe(pag, '#jt-tirou'), await existe(pag, '#jt-lado .jt-regra'), await pag.evaluate(() => Array.from(document.querySelectorAll('#jogo-trilha .jt-ponte.jt-ponte-acesa')).map(p => p.getAttribute('data-de')))],
     [true, true, ['4']]);
   conf('no atalho, a regra diz o que o atalho vale (cruza a ponte)', /Acertou: cruza a ponte/.test(await texto(pag, '#jt-lado .jt-regra') || ''), true);
+  /* O ritmo (02/12/2026): o caso dos 14. Da largada, o dado 6 cai no desafio
+   * da casa 6: a regra, o balão, a legenda e a carta dizem o dado + 2, e o
+   * peão anda 8 casas (antes, o dobro de 6 + 1: 14). */
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 0, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 6, jogadorId: 'ana', de: 0, destino: 6, tipo: e.circuito[6].tipo, casa: 6 };");
+  const regra14 = await texto(pag, '#jt-lado .jt-regra') || '', balao14 = await texto(pag, '#jt-balao') || '';
+  conf('o caso dos 14: o dado 6 no desafio da casa 6; a regra diz "Acertou: anda o dado + 2", o balão "Desafio vale o dado + 2." e a legenda "desafio: vale o dado + 2" (' + regra14 + ' | ' + balao14 + ')',
+    [/^Acertou: anda o dado \+ 2\s*Errou: fica na casa, não volta$/.test(regra14), /Tirou 6! Vai para o desafio\. Desafio vale o dado \+ 2\./.test(balao14), await texto(pag, '#jt-legenda .jt-leg[data-tipo="desafio"]')],
+    [true, true, 'desafio: vale o dado + 2']);
+  await print(pag, 'ritmo-1-dado-6-no-desafio');
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('a carta do desafio: o selo "Desafio: vale o dado + 2" e "Vale 8 casas" (eram 14)', [await texto(pag, '#jt-selo-desafio'), await texto(pag, '#jt-premio')], ['Desafio: vale o dado + 2', 'Vale 8 casas']);
+  if (PRINTS) await pausa(500);   // a carta termina de entrar antes do print
+  await print(pag, 'ritmo-2-carta-do-desafio');
+  await responderCerto(pag, PORID[await attr(pag, '#jt-carta', 'data-carta')]);
+  await vezPronta(pag, 12000);
+  conf('acertou: a Ana anda 8 casas, da largada até a casa 8', (await partida(pag)).estado.posicoes.ana, 8);
+  await print(pag, 'ritmo-3-andou-8');
+  // a casa de assunto: o acerto anda o dado (sem o + 1 de antes)
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 0, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 2, jogadorId: 'ana', de: 0, destino: 2, tipo: e.circuito[2].tipo, casa: 2 };");
+  const regraA = await texto(pag, '#jt-lado .jt-regra') || '';
+  /* a ponte além do teto: na Média, da casa 26, o dado 6 cai no atalho da casa 4 da 2ª volta; a ponte
+   * até a 7 daria 9 casas: a regra diz "anda o dado", a ponte não acende e a carta vale 6 casas */
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 26, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 6, jogadorId: 'ana', de: 26, destino: 32, tipo: 'atalho', casa: 4 };");
+  const regraP = await texto(pag, '#jt-lado .jt-regra') || '';
+  conf('o atalho cuja ponte passaria do teto: a regra diz "Acertou: anda o dado" e nenhuma ponte acende (' + regraP + ')',
+    [/^Acertou: anda o dado\s*Errou/.test(regraP), await pag.evaluate(() => document.querySelectorAll('#jogo-trilha .jt-ponte.jt-ponte-acesa').length)], [true, 0]);
+  await print(pag, 'ritmo-5-atalho-sem-ponte');
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('e a carta desse atalho vale 6 casas, sem a ponte', await texto(pag, '#jt-premio'), 'Vale 6 casas');
+  await responderCerto(pag, PORID[await attr(pag, '#jt-carta', 'data-carta')]);
+  await vezPronta(pag, 12000);
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 0, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 2, jogadorId: 'ana', de: 0, destino: 2, tipo: e.circuito[2].tipo, casa: 2 };");
+  conf('na casa de assunto, a regra diz "Acertou: anda o dado" (' + regraA + ')', /^Acertou: anda o dado\s*Errou: fica na casa, não volta$/.test(regraA), true);
+  await print(pag, 'ritmo-4-regra-do-assunto');
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('a carta da casa de assunto com o dado 2 vale 2 casas', await texto(pag, '#jt-premio'), 'Vale 2 casas');
+  await responderCerto(pag, PORID[await attr(pag, '#jt-carta', 'data-carta')]);
+  await vezPronta(pag, 12000);
+  /* O custo da dica sai da conta do motor (a carta fr-01 é a que tem dica):
+   * no assunto com o dado 1, o acerto anda 1 com ou sem a dica; no desafio
+   * com o dado 3, a dica tira 1 casa. */
+  const comDica = (pos, valor, casa, nivel) => "var e = p.estado; e.posicoes = { ana: " + pos + ", professora: 0 }; e.vez = 0; e.aberta = null; e.voltam = []; e.escudos = {};" +   // sem escudo (o desafio traria a regular)
+    " e.monte = ['fr-01'].concat(e.monte.filter(function (x) { return x !== 'fr-01'; })); e.cartas['fr-01'] = { a: 0, n: '" + nivel + "', t: 'alternativas' };" +   // o monte sorteado pode não ter a fr-01: ela entra aqui
+    " e.dado = { valor: " + valor + ", jogadorId: 'ana', de: " + pos + ", destino: " + (pos + valor) + ", tipo: e.circuito[" + casa + "].tipo, casa: " + casa + " };";
+  await mexerNaPartida(pag, comDica(0, 1, 1, 'regular'));
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('no assunto com o dado 1, a carta com dica diz que aqui a dica não tira casa', [await attr(pag, '#jt-carta', 'data-carta'), await texto(pag, '#jt-premio'), await texto(pag, '#jt-dica-custo')],
+    ['fr-01', 'Vale 1 casa', 'aqui a dica não tira casa']);
+  await responderCerto(pag, PORID['fr-01']);
+  await vezPronta(pag, 12000);
+  await mexerNaPartida(pag, comDica(3, 3, 6, 'aprofundamento'));
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('no desafio com o dado 3, a mesma carta diz que a dica vale 1 casa a menos', [await attr(pag, '#jt-carta', 'data-carta'), await texto(pag, '#jt-dica-custo')], ['fr-01', 'a dica vale 1 casa a menos']);
+  await responderCerto(pag, PORID['fr-01']);
+  await vezPronta(pag, 12000);
+  // a chegada: acertar completa as voltas, e a regra diz isso
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: e.meta - 2, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 6, jogadorId: 'ana', de: e.meta - 2, destino: e.meta, tipo: 'chegada', casa: 0 };");
+  conf('na chegada, a regra diz "Acertou: completa as voltas"', /^Acertou: completa as voltas\s*Errou/.test(await texto(pag, '#jt-lado .jt-regra') || ''), true);
+  await mexerNaPartida(pag, "p.estado.dado = null; p.estado.posicoes = { ana: 0, professora: 0 };");
   await mexerNaPartida(pag, "var e = p.estado; var s = e.circuito.findIndex(function (c) { return c.tipo === 'sorte'; }); e.posicoes = { ana: s - 2, professora: 0 }; e.vez = 0; e.aberta = null; " +
     "e.dado = { valor: 2, jogadorId: 'ana', de: s - 2, destino: s, tipo: 'sorte', casa: s };");
   conf('na sorte (sem carta), a regra do acerto não aparece', [await existe(pag, '#jt-tirou'), await existe(pag, '#jt-lado .jt-regra')], [true, false]);

@@ -878,20 +878,30 @@
    * casa de destino (posição + dado) diz o que acontece:
    *   assunto   a carta é desse assunto (se não houver, qualquer uma);
    *   desafio   a carta é de aprofundamento (ou regular); acertou, anda o
-   *             dobro de (dado + 1);
+   *             dado + 2;
    *   atalho    qualquer carta; acertou, o peão vai até o atalho e cruza a
    *             ponte (a ponte vale no lugar do bônus); com a dica, anda o dado
-   *             e não cruza;
+   *             e não cruza (nem quando a ponte passaria do teto da jogada);
    *   sorte     sem carta: anda o dado e ganha uma surpresa boa;
    *   descanso  sem carta: anda o dado e a vez passa ("um respiro");
    *   largada   sem carta: anda o dado (e passar pela largada dá a surpresa);
    *   chegada   o dado passa da meta: qualquer carta; só ACERTAR completa as
    *             voltas (em parte e a surpresa param na casa antes da chegada).
-   * Acertou anda o dado + 1 (a dica tira 1); em parte anda o dado; errou fica
-   * onde está, sem voltar, e a carta volta 3 rodadas depois. Passar pela
+   * Acertou anda o dado (a dica tira 1); em parte anda o dado menos 1; errou
+   * fica onde está, sem voltar, e a carta volta 3 rodadas depois.
+   *
+   * O ritmo (feedback da professora, 02/12/2026: "a criança andou 14 casas na
+   * primeira rodada"; era o dado 6 no desafio, que andava o dobro de 6 + 1):
+   * nenhuma jogada anda mais que TETO_DA_JOGADA (8) casas com a carta e as
+   * ajudas de +1 somadas; só as surpresas passam do teto. A ponte que levaria
+   * a jogada além do teto não é cruzada (o peão fica no atalho, como com a
+   * dica). A medida que escolheu os números está no _teste/_simula_ritmo.js, e
+   * a trava de ritmo (testa_trilha_ritmo.js) reprova se o ritmo sair do alvo.
+   *
+   * Passar pela
    * largada (sem ser a chegada) dá uma surpresa. A surpresa é só coisa boa:
    * avançar 1 ou 2, mais uma rolada, escudo (a próxima casa de desafio traz
-   * carta regular, e ainda vale o dobro).
+   * carta regular, e ainda vale o dado + 2).
    *
    * A professora sempre atrás (pedido do dono, 01/12/2026), com a opção
    * `professoraAtras` ligada e a professora na partida: o dado dela é sorteado
@@ -907,8 +917,11 @@
   var TIPOS_DE_CASA = ['largada', 'assunto', 'desafio', 'atalho', 'sorte', 'descanso', 'duelo'];
   var MINIMO_DO_TIPO = { largada: 1, assunto: 12, desafio: 2, atalho: 2, sorte: 2, descanso: 1 };
   /* As pontes saem do atalho e chegam numa casa de assunto mais à frente, na
-   * mesma volta (nunca cruzam a largada). */
-  var PONTES = { 4: 11, 18: 25 };
+   * mesma volta (nunca cruzam a largada). Curtas (o ritmo, 02/12/2026): 3 e 2
+   * casas. A de 18 não pode ter 3 (a 21 é desafio); com 4 (até a 22), a
+   * jogada passaria do teto com o dado 5 ou 6, e em 1 de cada 3 vezes a ponte
+   * acesa no atalho não valeria. Com 2, ela vale com todo dado. */
+  var PONTES = { 4: 7, 18: 20 };
   /* As casas especiais de cada tamanho; o resto é casa de assunto. */
   var ESPECIAIS_DA_MEDIA = { 3: 'sorte', 4: 'atalho', 6: 'desafio', 9: 'descanso', 12: 'sorte', 15: 'desafio', 17: 'sorte', 18: 'atalho',
     21: 'desafio', 23: 'descanso', 26: 'sorte' };
@@ -954,6 +967,10 @@
   var ANDA_DA_SURPRESA = { avanca1: 1, avanca2: 2, mais_uma: 0, escudo: 0 };
   var PESO_DA_AJUDA = { avanca1: 1, avanca2: 3, mais_uma: 2, escudo: 1 };
   var FOLGA_DA_PROFESSORA = 2, PERTO_DA_PROFESSORA = 3;
+  /* O ritmo: o teto de casas de uma jogada (a carta e as ajudas de +1; as
+   * surpresas ficam fora), o que o desafio anda a mais que o dado e o que o
+   * "em parte" anda a menos. */
+  var TETO_DA_JOGADA = 8, A_MAIS_NO_DESAFIO = 2, A_MENOS_EM_PARTE = 1;
   var TIPOS_DO_DUELO = ['alternativas', 'vf', 'numero'];
   var MAX_ASSUNTOS_NO_CIRCUITO = 4;
 
@@ -1019,13 +1036,35 @@
     var distancia = e.posicoes[id] - e.posicoes[e.professora];
     return distancia > 0 && distancia <= PERTO_DA_PROFESSORA;
   }
-  /* Quanto o jogador andaria no melhor caso com o dado d (acertar sem dica). */
+  /* O que o ACERTO vale, saindo da posição `pos` com o dado `d` numa casa de
+   * carta do tipo `tipo`, com `extras` ajudas de +1 (a professora perto e a
+   * ajuda entre alunos): { anda, ponte, outra }. `anda` é o total de casas a
+   * partir de `pos`, nunca além da meta nem do teto da jogada; com a ponte,
+   * `outra` é a casa (absoluta) onde ela chega. É a conta que o motor anda e
+   * que a carta mostra ("Vale N casas"), uma só para os dois. */
+  function valeDoAcerto(e, pos, d, tipo, dica, extras) {
+    var destino = Math.min(e.meta, pos + d), mais = extras || 0, base;
+    if (tipo === 'atalho' && !dica && destino < e.meta) {
+      var h = destino % CASAS_DO_CIRCUITO, c = e.circuito[h];
+      var outra = c && typeof c.ponte === 'number' ? destino + (c.ponte - h) : destino;
+      // a ponte só vale se a jogada inteira (o dado e a ponte) couber no teto
+      if (outra > destino && outra - pos <= TETO_DA_JOGADA) return { anda: Math.min(TETO_DA_JOGADA, outra - pos + mais), ponte: true, outra: outra };
+    }
+    if (tipo === 'chegada') return { anda: e.meta - pos, ponte: false };   // acertar sempre completa as voltas, com ou sem a dica
+    if (tipo === 'desafio') base = d + A_MAIS_NO_DESAFIO - (dica ? 1 : 0);
+    else if (tipo === 'atalho') base = d;           // com a dica (ou a ponte além do teto): fica no atalho
+    else base = Math.max(1, d - (dica ? 1 : 0));    // assunto: o acerto anda pelo menos 1, mesmo com a dica
+    return { anda: Math.max(0, Math.min(e.meta - pos, TETO_DA_JOGADA, base + mais)), ponte: false };
+  }
+  /* O que o "em parte" anda: o dado menos 1, nunca completando as voltas. */
+  function andaEmParte(e, pos, d) { return Math.max(0, Math.min(e.meta - 1 - pos, d - A_MENOS_EM_PARTE)); }
+  /* Quanto o jogador andaria no melhor caso com o dado d: o maior entre
+   * acertar sem dica e o em parte (que hoje anda menos, mas a professora não
+   * pode depender disso para ficar atrás). */
   function andarNoMelhorCaso(e, pos, d) {
     var destino = Math.min(e.meta, pos + d), tipo = tipoNaPosicao(e, destino);
     if (tipo === 'chegada') return e.meta - pos;
-    if (tipo === 'desafio') return Math.min(e.meta - pos, 2 * (d + 1));
-    if (tipo === 'atalho') { var c = e.circuito[destino % CASAS_DO_CIRCUITO]; return d + (c.ponte - destino % CASAS_DO_CIRCUITO); }
-    if (tipo === 'assunto') return Math.min(e.meta - pos, d + 1);
+    if (tipo === 'desafio' || tipo === 'atalho' || tipo === 'assunto') return Math.max(valeDoAcerto(e, pos, d, tipo, false, 0).anda, andaEmParte(e, pos, d));
     return d;   // sorte (a surpresa dela não anda), descanso, largada
   }
   /* As faces que o dado deste jogador pode mostrar agora. */
@@ -1193,23 +1232,26 @@
       var ajudou = res === 'certo' && a.ajudaDe && a.ajudaDe !== jog.id && jog.id !== e.professora ? a.ajudaDe : null;
       var cam = [], larg = 0, ponte = false;
       if (res === 'certo') {
-        if (a.tipo === 'atalho' && !dica) {
+        var vale = valeDoAcerto(e, pos, dado, a.tipo, dica, 0);
+        // a professora (com a opção) nunca cruza a ponte para perto do aluno
+        if (vale.ponte && !(ehProfessoraSegura(e, jog.id) && vale.outra > limiteDaProfessora(e))) {
           larg += andarAte(e, jog.id, d.destino, cam, false);
-          var h = d.destino % CASAS_DO_CIRCUITO, outra = d.destino + (e.circuito[h].ponte - h);
-          // a professora (com a opção) nunca cruza a ponte para perto do aluno
-          if (!(ehProfessoraSegura(e, jog.id) && outra > limiteDaProfessora(e))) { andarAte(e, jog.id, outra, cam, true); ponte = true; }
+          andarAte(e, jog.id, vale.outra, cam, true);
+          ponte = true;
         } else {
-          var anda = a.tipo === 'desafio' ? 2 * (dado + 1) - (dica ? 1 : 0) : a.tipo === 'atalho' ? dado : dado + 1 - (dica ? 1 : 0);
-          var alvo = pos + anda;
+          var alvo = pos + (vale.ponte ? dado : vale.anda);
           if (ehProfessoraSegura(e, jog.id)) alvo = Math.max(pos, Math.min(alvo, limiteDaProfessora(e)));
           larg += andarAte(e, jog.id, alvo, cam, false);
         }
-        if (ajuda) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
-        // J5: a ajuda entre alunos: quem acertou a carta que o outro errou anda 1 a mais
-        if (ajudou) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
+        /* As ajudas de +1 (a professora perto; J5: quem acertou a carta que o
+         * outro errou), cada uma enquanto a jogada couber no teto. */
+        if (ajuda && e.posicoes[jog.id] - pos < TETO_DA_JOGADA) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
+        var antesDaAjuda = e.posicoes[jog.id];
+        if (ajudou && e.posicoes[jog.id] - pos < TETO_DA_JOGADA) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
+        var ajudaCortada = !!ajudou && e.posicoes[jog.id] === antesDaAjuda;
       } else if (res === 'em_parte') {
-        // em parte nunca completa as voltas: para na casa antes da chegada
-        larg += andarAte(e, jog.id, Math.min(e.meta - 1, pos + dado), cam, false);
+        // em parte anda o dado menos 1 e nunca completa as voltas: para na casa antes da chegada
+        larg += andarAte(e, jog.id, pos + andaEmParte(e, pos, dado), cam, false);
       }
       var sp = aplicarSurpresas(e, jog.id, larg, cam);
       /* J5: e quem errou a carta antes também anda 1, fora da vez dele: sem
@@ -1230,7 +1272,7 @@
       e.registros.push(reg);
       if (res === 'errado') e.voltam.push({ cartaId: a.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
       e.lance = { jogadorId: jog.id, de: pos, caminho: cam, surpresas: sp.feitas, casa: a.tipo, dado: dado, ponte: ponte };
-      if (outros.length) { e.lance.outros = outros; e.lance.ajuda = { errou: ajudou, acertou: jog.id }; }
+      if (outros.length) { e.lance.outros = outros; e.lance.ajuda = { errou: ajudou, acertou: jog.id }; if (ajudaCortada) e.lance.ajuda.cortada = true; }
       if (sp.feitas.length) e.surpresa = { tipo: sp.feitas[sp.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
       e.aberta = null;
       e.dado = null;
@@ -1778,6 +1820,9 @@
     FOLGA_DA_PROFESSORA: FOLGA_DA_PROFESSORA, PERTO_DA_PROFESSORA: PERTO_DA_PROFESSORA,
     casasDoCircuito: casasDoCircuito, tipoNaPosicao: tipoNaPosicao, casaDaPosicao: casaDaPosicao, voltaDaPosicao: voltaDaPosicao,
     facesPossiveis: facesPossiveis, temAjuda: temAjuda, alunoMaisAtrasado: alunoMaisAtrasado,
+    // o ritmo (02/12/2026): o teto da jogada e a conta do acerto, a mesma no motor e na carta
+    TETO_DA_JOGADA: TETO_DA_JOGADA, A_MAIS_NO_DESAFIO: A_MAIS_NO_DESAFIO, A_MENOS_EM_PARTE: A_MENOS_EM_PARTE,
+    valeDoAcerto: valeDoAcerto, andaEmParte: andaEmParte,
     // J5: as figurinhas, a ajuda entre jogadores e o duelo
     CARTAS_DA_FIGURINHA: CARTAS_DA_FIGURINHA, CARTAS_DA_DOURADA: CARTAS_DA_DOURADA, DUELOS_DO_TAMANHO: DUELOS_DO_TAMANHO,
     MINIMO_DE_DUELOS: MINIMO_DE_DUELOS, MAXIMO_DE_DUELOS: MAXIMO_DE_DUELOS, TIPOS_DO_DUELO: TIPOS_DO_DUELO,

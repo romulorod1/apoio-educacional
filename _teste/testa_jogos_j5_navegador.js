@@ -314,7 +314,7 @@ function vezNaCasa(quem, assunto, carta, comoVolta) {
   await clicar(pag, '#jt-abrir-carta');
   await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
   conf('a carta volta para o Convidado com o selo da ajuda, e vale a casa a mais', [await attr(pag, '#jt-carta', 'data-carta'), await texto(pag, '#jt-selo-ajuda'), await texto(pag, '#jt-premio')],
-    ['fr-10', 'Ajuda: acertou, Ana anda 1 também', 'Vale 4 casas']);
+    ['fr-10', 'Ajuda: acertou, Ana anda 1 também', 'Vale 3 casas']);   // o dado 2 e a ajuda 1 (o ritmo, 02/12/2026: o acerto anda o dado)
   await print(pag, 'j5-2-carta-da-ajuda');
   await clicar(pag, '#jt-verdadeiro');
   const cartao = await esperar('o cartão da ajuda', () => pag.evaluate(() => { const c = document.querySelector('#jt-ajuda'); return c ? [c.querySelectorAll('.jt-ajuda-par .jg-fig').length,
@@ -324,9 +324,9 @@ function vezNaCasa(quem, assunto, carta, comoVolta) {
     [2, 'Ajuda!', 'Ana errou. Convidado acertou a mesma carta.', '+1 casa para os dois']);
   await vezPronta(pag);
   const depoisAjuda = (await partida(pag)).estado;
-  conf('os dois andaram: o Convidado o dado + 1 e mais 1 (4), a Ana 1 fora da vez; o registro diz a ajuda',
+  conf('os dois andaram: o Convidado o dado e mais 1 (3), a Ana 1 fora da vez; o registro diz a ajuda',
     [depoisAjuda.posicoes.convidado - antesAjuda.posicoes.convidado, depoisAjuda.posicoes[ALUNO] - antesAjuda.posicoes[ALUNO], depoisAjuda.registros.slice(-1)[0].ajudou],
-    [4, 1, ALUNO]);
+    [3, 1, ALUNO]);
   conf('o balão conta a ajuda', /^Ajuda! Ana errou, Convidado acertou a mesma carta: os dois andam 1 casa a mais\./.test(await texto(pag, '#jt-balao') || ''), true);
 
   // ====================================================================
