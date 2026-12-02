@@ -429,7 +429,7 @@ roda "jogos --envenenado-visual-nao-segue-ano"  node _teste/testa_jogos.js --env
 # partidas) e a professora sempre atras, com os venenos dos dois lados
 for v in desafio-sem-bonus ponte-para-tras sorte-tira-casa erro-anda largada-sem-surpresa dado-fora \
          professora-passa dado-mostra-outro desligada-segura figura-entrega-resposta \
-         em-parte-vence surpresa-vence figura-1e17 sem-teto em-parte-igual-acerto; do
+         em-parte-vence surpresa-vence figura-1e17 sem-teto em-parte-igual-acerto dica-anda-zero dica-nao-chega; do
   roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
 done
 # O ritmo da Trilha (feedback da professora, 02/12/2026: "a crianca andou 14

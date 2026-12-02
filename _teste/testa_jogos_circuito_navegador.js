@@ -469,7 +469,9 @@ const peao = (pag, k) => pag.evaluate(i => {
       if (tipo === 'desafio') conf('vez ' + n + ': a carta do desafio traz o selo e vale o dado + 2', [await texto(pag, '#jt-selo-desafio'), vale],
         ['Desafio: vale o dado + 2', 'Vale ' + casas(Math.min(ate, valor + 2 + extra))]);
       if (tipo === 'assunto' || tipo === 'chegada') valeODado.push([vale, 'Vale ' + casas(Math.min(ate, valor + extra))]);
-      if (tipo === 'atalho') conf('vez ' + n + ': a carta do atalho diz que o acerto cruza a ponte', [await texto(pag, '#jt-selo-atalho'), /cruza a ponte/.test(vale)], ['Atalho', true]);
+      // a ponte vale só se a jogada couber no teto (o ritmo, 02/12/2026); senão a carta vale o dado
+      if (tipo === 'atalho') conf('vez ' + n + ': a carta do atalho diz se o acerto cruza a ponte', [await texto(pag, '#jt-selo-atalho'), /cruza a ponte/.test(vale)],
+        ['Atalho', Jogos.valeDoAcerto(depois, e.posicoes[jog], valor, 'atalho', false, 0).ponte]);
       await responderCerto(pag, PORID[id]);
       if (n >= 5 && !pulou && reduzido !== 'ligado') {
         // um toque pula o pulo do peão (sem ele, o acerto leva pelo menos 1,2 s)
@@ -654,6 +656,19 @@ const peao = (pag, k) => pag.evaluate(i => {
   // a casa de assunto: o acerto anda o dado (sem o + 1 de antes)
   await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 0, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 2, jogadorId: 'ana', de: 0, destino: 2, tipo: e.circuito[2].tipo, casa: 2 };");
   const regraA = await texto(pag, '#jt-lado .jt-regra') || '';
+  /* a ponte além do teto: na Média, da casa 26, o dado 6 cai no atalho da casa 4 da 2ª volta; a ponte
+   * até a 7 daria 9 casas: a regra diz "anda o dado", a ponte não acende e a carta vale 6 casas */
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 26, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 6, jogadorId: 'ana', de: 26, destino: 32, tipo: 'atalho', casa: 4 };");
+  const regraP = await texto(pag, '#jt-lado .jt-regra') || '';
+  conf('o atalho cuja ponte passaria do teto: a regra diz "Acertou: anda o dado" e nenhuma ponte acende (' + regraP + ')',
+    [/^Acertou: anda o dado\s*Errou/.test(regraP), await pag.evaluate(() => document.querySelectorAll('#jogo-trilha .jt-ponte.jt-ponte-acesa').length)], [true, 0]);
+  await print(pag, 'ritmo-5-atalho-sem-ponte');
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('e a carta desse atalho vale 6 casas, sem a ponte', await texto(pag, '#jt-premio'), 'Vale 6 casas');
+  await responderCerto(pag, PORID[await attr(pag, '#jt-carta', 'data-carta')]);
+  await vezPronta(pag, 12000);
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 0, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 2, jogadorId: 'ana', de: 0, destino: 2, tipo: e.circuito[2].tipo, casa: 2 };");
   conf('na casa de assunto, a regra diz "Acertou: anda o dado" (' + regraA + ')', /^Acertou: anda o dado\s*Errou: fica na casa, não volta$/.test(regraA), true);
   await print(pag, 'ritmo-4-regra-do-assunto');
   await clicar(pag, '#jt-abrir-carta');

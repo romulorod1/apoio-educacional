@@ -36,7 +36,7 @@ const VENENOS = {
   '--envenenado-ritmo-antigo': [
     ['  var TETO_DA_JOGADA = 8, A_MAIS_NO_DESAFIO = 2, A_MENOS_EM_PARTE = 1;', '  var TETO_DA_JOGADA = 99, A_MAIS_NO_DESAFIO = 2, A_MENOS_EM_PARTE = 0;'],
     ["    if (tipo === 'desafio') base = d + A_MAIS_NO_DESAFIO - (dica ? 1 : 0);", "    if (tipo === 'desafio') base = 2 * (d + 1) - (dica ? 1 : 0);"],
-    ['    else base = d - (dica ? 1 : 0);                 // assunto e chegada', '    else base = d + 1 - (dica ? 1 : 0);'],
+    ['    else base = Math.max(1, d - (dica ? 1 : 0));    // assunto: o acerto anda pelo menos 1, mesmo com a dica', '    else base = d + 1 - (dica ? 1 : 0);'],
     ['  var PONTES = { 4: 7, 18: 20 };', '  var PONTES = { 4: 11, 18: 25 };']
   ],
   '--envenenado-ritmo-lentissimo': [
@@ -50,7 +50,12 @@ const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENE
 
 const ALVO_DE_CARTAS = { curta: 8, media: 14, longa: 20 };
 const TOLERANCIA = 0.2, TETO = 8, ACERTO_MIN = 2.5, ACERTO_MAX = 4.5;
-const PARTIDAS = 120, SEMENTE = 'trava-ritmo';
+/* 250 partidas por cenário: a revisão mediu 20 sementes com 120 e a Curta foi
+ * de 6,5 a 7,1 cartas, a 0,1 do piso (6,4) na pior. Com 250 o erro da média
+ * cai para cerca de 0,1 carta. A regra fica do lado rápido do alvo (Curta
+ * perto de -15%, Média -13%, Longa -7%): é o que o dado de 1 a 6 com o acerto
+ * andando o dado dá; está dito no PR. */
+const PARTIDAS = 250, SEMENTE = 'trava-ritmo';
 
 let passes = 0, falhas = 0;
 const vistos = [];

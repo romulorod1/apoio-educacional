@@ -918,8 +918,9 @@
   var MINIMO_DO_TIPO = { largada: 1, assunto: 12, desafio: 2, atalho: 2, sorte: 2, descanso: 1 };
   /* As pontes saem do atalho e chegam numa casa de assunto mais à frente, na
    * mesma volta (nunca cruzam a largada). Curtas (o ritmo, 02/12/2026): 3 e 2
-   * casas. A de 18 não pode ter 3 (a 21 é desafio), e com 4 (até a 22) a
-   * jogada passaria do teto com o dado 5 ou 6 e a ponte quase nunca valeria. */
+   * casas. A de 18 não pode ter 3 (a 21 é desafio); com 4 (até a 22), a
+   * jogada passaria do teto com o dado 5 ou 6, e em 1 de cada 3 vezes a ponte
+   * acesa no atalho não valeria. Com 2, ela vale com todo dado. */
   var PONTES = { 4: 7, 18: 20 };
   /* As casas especiais de cada tamanho; o resto é casa de assunto. */
   var ESPECIAIS_DA_MEDIA = { 3: 'sorte', 4: 'atalho', 6: 'desafio', 9: 'descanso', 12: 'sorte', 15: 'desafio', 17: 'sorte', 18: 'atalho',
@@ -1049,9 +1050,10 @@
       // a ponte só vale se a jogada inteira (o dado e a ponte) couber no teto
       if (outra > destino && outra - pos <= TETO_DA_JOGADA) return { anda: Math.min(TETO_DA_JOGADA, outra - pos + mais), ponte: true, outra: outra };
     }
+    if (tipo === 'chegada') return { anda: e.meta - pos, ponte: false };   // acertar sempre completa as voltas, com ou sem a dica
     if (tipo === 'desafio') base = d + A_MAIS_NO_DESAFIO - (dica ? 1 : 0);
     else if (tipo === 'atalho') base = d;           // com a dica (ou a ponte além do teto): fica no atalho
-    else base = d - (dica ? 1 : 0);                 // assunto e chegada
+    else base = Math.max(1, d - (dica ? 1 : 0));    // assunto: o acerto anda pelo menos 1, mesmo com a dica
     return { anda: Math.max(0, Math.min(e.meta - pos, TETO_DA_JOGADA, base + mais)), ponte: false };
   }
   /* O que o "em parte" anda: o dado menos 1, nunca completando as voltas. */
@@ -1244,7 +1246,9 @@
         /* As ajudas de +1 (a professora perto; J5: quem acertou a carta que o
          * outro errou), cada uma enquanto a jogada couber no teto. */
         if (ajuda && e.posicoes[jog.id] - pos < TETO_DA_JOGADA) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
+        var antesDaAjuda = e.posicoes[jog.id];
         if (ajudou && e.posicoes[jog.id] - pos < TETO_DA_JOGADA) larg += andarAte(e, jog.id, e.posicoes[jog.id] + 1, cam, false);
+        var ajudaCortada = !!ajudou && e.posicoes[jog.id] === antesDaAjuda;
       } else if (res === 'em_parte') {
         // em parte anda o dado menos 1 e nunca completa as voltas: para na casa antes da chegada
         larg += andarAte(e, jog.id, pos + andaEmParte(e, pos, dado), cam, false);
@@ -1268,7 +1272,7 @@
       e.registros.push(reg);
       if (res === 'errado') e.voltam.push({ cartaId: a.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
       e.lance = { jogadorId: jog.id, de: pos, caminho: cam, surpresas: sp.feitas, casa: a.tipo, dado: dado, ponte: ponte };
-      if (outros.length) { e.lance.outros = outros; e.lance.ajuda = { errou: ajudou, acertou: jog.id }; }
+      if (outros.length) { e.lance.outros = outros; e.lance.ajuda = { errou: ajudou, acertou: jog.id }; if (ajudaCortada) e.lance.ajuda.cortada = true; }
       if (sp.feitas.length) e.surpresa = { tipo: sp.feitas[sp.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
       e.aberta = null;
       e.dado = null;
