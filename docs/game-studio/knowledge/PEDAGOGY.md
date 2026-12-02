@@ -5,7 +5,7 @@ Preenchido a partir do código (`jogos.js`, telas no `app.js`) e do plano dos jo
 | campo | Trilha de Cartas (estado em 02/12/2026) |
 |---|---|
 | objetivo pedagógico | praticar o conteúdo do baralho (ex.: frações, horas, multiplicação), com cartas escritas pela professora, tiradas das listas ou geradas e conferidas por ela |
-| mecânica | rolar o dado, cair numa casa, responder a carta da casa; acertou anda o dado e mais 1; desafio dobra; atalho cruza a ponte; sorte e descanso sem carta |
+| mecânica | rolar o dado, cair numa casa, responder a carta da casa; acertou anda o dado; desafio anda o dado + 2; atalho cruza a ponte curta (3 ou 2 casas); nenhuma jogada passa de 8 casas sem as surpresas (o ritmo, 02/12/2026, pelo _teste/_simula_ritmo.js); sorte e descanso sem carta |
 | vínculo | a resposta certa É o movimento: o aprendizado move o peão (integração parcial no sentido de Habgood e Ainsworth; a pergunta ainda é uma parada explícita) |
 | decisão | a criança resolve a carta; não há escolha de caminho (a ponte é automática no acerto) |
 | retorno | o app corrige na hora (alternativas, número, fração, verdadeiro ou falso, pares); a aberta é marcada pela professora; a explicação vem na carta; a carta errada volta 3 rodadas depois |

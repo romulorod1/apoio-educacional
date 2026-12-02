@@ -427,11 +427,19 @@ roda "jogos --envenenado-boneco-cor-livre"       node _teste/testa_jogos.js --en
 roda "jogos --envenenado-visual-nao-segue-ano"  node _teste/testa_jogos.js --envenenado-visual-nao-segue-ano
 # J4: o circuito com dado (a particao das casas, a conta refeita do zero em 800
 # partidas) e a professora sempre atras, com os venenos dos dois lados
-for v in desafio-nao-dobra ponte-para-tras sorte-tira-casa erro-anda largada-sem-surpresa dado-fora \
+for v in desafio-sem-bonus ponte-para-tras sorte-tira-casa erro-anda largada-sem-surpresa dado-fora \
          professora-passa dado-mostra-outro desligada-segura figura-entrega-resposta \
-         em-parte-vence surpresa-vence figura-1e17; do
+         em-parte-vence surpresa-vence figura-1e17 sem-teto em-parte-igual-acerto; do
   roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
 done
+# O ritmo da Trilha (feedback da professora, 02/12/2026: "a crianca andou 14
+# casas na primeira rodada"): o motor de verdade com a semente fixa, 80% de
+# acerto, 1 e 2 alunos, nos tres tamanhos. Reprova dos DOIS lados: rapido demais
+# (jogada sem surpresa acima de 8 casas, cartas abaixo do alvo) e lento demais
+# (cartas acima do alvo); e a professora sempre 2 casas atras.
+roda "trilha (ritmo)"                             node _teste/testa_trilha_ritmo.js
+roda "trilha (ritmo) --envenenado-ritmo-antigo"   node _teste/testa_trilha_ritmo.js --envenenado-ritmo-antigo
+roda "trilha (ritmo) --envenenado-ritmo-lentissimo" node _teste/testa_trilha_ritmo.js --envenenado-ritmo-lentissimo
 # J5: as figurinhas pelo historico (3 e 8 cartas diferentes), a ajuda entre
 # alunos e a casa de duelo, com a particao das casas e 600 partidas
 for v in carta-conta-duas figurinha-sem-3 professora-ganha-ajuda duelo-com-1-aluno duelo-tira-casa; do
