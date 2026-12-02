@@ -1112,6 +1112,9 @@ roda "jogos --envenenado-escala-vaza"               node "_teste/testa_jogos_bon
 roda "jogos (J4, dado e circuito)"                  node "_teste/testa_jogos_circuito_navegador.js"
 roda "jogos --envenenado-tela-mostra-outro"         node "_teste/testa_jogos_circuito_navegador.js" --envenenado-tela-mostra-outro
 roda "jogos --envenenado-figura-entrega-resposta (tela)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-figura-entrega-resposta
+roda "jogos --envenenado-peao-fora-da-casa (revisão do tabuleiro)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-peao-fora-da-casa
+roda "jogos --envenenado-peoes-espalhados (revisão do tabuleiro)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-peoes-espalhados
+roda "jogos --envenenado-seta-para-tras (revisão do tabuleiro)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-seta-para-tras
 # Os jogos (J5), sem nuvem, com a Ana sintetica, o Convidado e um baralho de 18 cartas: o album
 # pela janela de comecar (uma conquistada e as silhuetas), a casa de duelo no tabuleiro, a ajuda
 # (a Ana erra, o Convidado acerta a mesma carta, os dois andam 1), o duelo com a resposta escondida

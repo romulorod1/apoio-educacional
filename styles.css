@@ -5449,12 +5449,9 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-casa.jt-acesa .jt-t-acesa { opacity: .45; }
 #modal-jogo-trilha .jt-t-num-fundo { fill: var(--jogo-num-fundo); }
 #modal-jogo-trilha .jt-t-num-passo { fill: var(--jogo-num-texto); }
-/* a ponte: o tabuleiro de madeira em arco, o corrimão, a água e as setas */
-#modal-jogo-trilha .jt-t-agua { fill: var(--jogo-agua); }
+/* a ponte: o tabuleiro de tábuas em arco e as setas (a água e o corrimão saíram na revisão do tabuleiro) */
 #modal-jogo-trilha .jt-t-ponte-deck { stroke: var(--jogo-ponte); }
 #modal-jogo-trilha .jt-t-ponte-tabua { stroke: var(--jogo-ponte-tabua); }
-#modal-jogo-trilha .jt-t-ponte-corrimao { stroke: var(--jogo-ponte-corrimao); }
-#modal-jogo-trilha .jt-t-ponte-poste { fill: var(--jogo-ponte-corrimao); }
 #modal-jogo-trilha .jt-t-ponte-seta { stroke: var(--jogo-ponte-seta); }
 /* a meta e o dado */
 #modal-jogo-trilha .jt-t-meta { fill: var(--jogo-papel); stroke: var(--jogo-fio); stroke-width: 2; }
@@ -5689,3 +5686,46 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   background: var(--fundo-leve); border: 1px solid var(--fio); color: var(--navy); font-size: var(--letra-14); overflow-wrap: anywhere; }
 #modal-jogo-trilha .jt-badge-teste { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px;
   background: var(--jogo-sol); color: var(--jogo-sol-texto); font: var(--jogo-peso-forte) var(--jogo-l-apoio)/1.1 var(--jogo-fonte-titulo); }
+
+/* ==================== jogos (revisão do tabuleiro): a estrada, as setas e a calma ==================== */
+/* A queixa da professora: o tabuleiro confuso, cheio, com peças soltas, e o
+   circuito que não se lê como circuito. A especificação e o antes e depois
+   estão em docs/game-studio/games/trilha-de-cartas. Aqui ficam só os tokens
+   novos e as regras do circuito:
+   - a estrada contínua (borda e leito) e a seta do sentido entre as casas;
+   - no lúdico, as casas de assunto em tom claro com a forma em cor cheia (antes
+     eram 28 quadrados de cor cheia, todos com o mesmo peso, e o peão coral
+     sumia na casa coral);
+   - a ponte calma, que acende só quando é a vez dela;
+   - a sombra do peão, que agora fica em cima da casa;
+   - a legenda sem caixa, como informação de apoio. */
+#modal-jogo-trilha {
+  --jogo-estrada: #EFD8A4; --jogo-estrada-borda: #CFA85A; --jogo-seta: #9A7428; --jogo-peao-sombra: rgba(59,42,74,.2);
+  --jogo-a0: #FFE6DD; --jogo-a1: #DFEEFF; --jogo-a2: #DAF5EA; --jogo-a3: #FDE3EE;
+  --jogo-a0-forma: #D94A26; --jogo-a1-forma: #1F7AD6; --jogo-a2-forma: #138A63; --jogo-a3-forma: #D03A78;
+  --jogo-desafio: #F1ECFF; --jogo-desafio-forma: #5B3FC4; --jogo-desafio-borda: #8B6CF0;
+  --jogo-atalho: #FFF4D1; --jogo-atalho-forma: #8A5A00; --jogo-atalho-borda: #F2B200;
+  --jogo-descanso: #F4F0FB; --jogo-descanso-borda: #C9B8F8; --jogo-descanso-traco: 7 6;
+  --jogo-duelo: #E3EEFA; --jogo-duelo-forma: #1D4E89; --jogo-duelo-borda: #5B8FCB;
+  --jogo-ponte: #D9B57A; --jogo-ponte-tabua: #F4E2BC; --jogo-ponte-seta: #8A5A00;
+}
+#modal-jogo-trilha[data-visual="meio"] {
+  --jogo-estrada: #E6DFCF; --jogo-estrada-borda: #CFC5AE; --jogo-seta: #8A7F68; --jogo-peao-sombra: rgba(30,37,48,.16);
+}
+#modal-jogo-trilha[data-visual="sobrio"] {
+  --jogo-estrada: #1A2637; --jogo-estrada-borda: #2B3B51; --jogo-seta: #6B7F99; --jogo-peao-sombra: rgba(0,0,0,.45);
+}
+#modal-jogo-trilha .jt-t-estrada { stroke: var(--jogo-estrada); }
+#modal-jogo-trilha .jt-t-estrada-borda { stroke: var(--jogo-estrada-borda); }
+#modal-jogo-trilha .jt-t-seta { stroke: var(--jogo-seta); }
+#modal-jogo-trilha .jt-t-peao-sombra { fill: var(--jogo-peao-sombra); }
+#modal-jogo-trilha .jt-t-peao-contorno { stroke: var(--jogo-tinta); }
+#modal-jogo-trilha .jt-ponte { opacity: .55; transition: opacity 200ms ease-out; }
+#modal-jogo-trilha .jt-ponte.jt-ponte-acesa { opacity: 1; }
+#modal-jogo-trilha .jt-casa.jt-acesa .jt-t-acesa { opacity: .6; }
+#modal-jogo-trilha .jt-legenda { background: transparent; color: var(--jogo-apoio); font-weight: var(--jogo-peso-texto); gap: 4px 16px; padding: 2px 10px; }
+#modal-jogo-trilha .jt-mini-casa { width: 24px; height: 25px; }
+@media (prefers-reduced-motion: reduce) {
+  #modal-jogo-trilha .jt-ponte { transition: none; }
+}
+#modal-jogo-trilha .jt-menos-movimento .jt-ponte { transition: none; }
