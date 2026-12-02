@@ -62,6 +62,10 @@ _teste/provas_tocadas.js	-
 # portao-rapido (testa_versao_publicada, testa_publica_cloudflare, testa_ordem_versao).
 _teste/versao_publicada.js	-
 novidades/*	-
+# A documentação do estúdio de jogos (protótipos, prints e skills) e o fotógrafo do
+# tabuleiro (_prints_tabuleiro.js, ferramenta de evidência, não é prova): nada no app.
+docs/*	-
+_teste/_prints_tabuleiro.js	-
 _teste/testa_livros_impressa.js	-
 _teste/testa_chaves_capitulos.py	-
 _teste/testa_*.js	-

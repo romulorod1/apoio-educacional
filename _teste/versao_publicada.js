@@ -53,13 +53,13 @@ const NOVIDADE = /^novidades\/[^/]+\.txt$/;
 
 /* O arquivo sobe ao site? A regra do monta_site.sh (que lista por aqui), por
  * caminho do repositório. Fica de fora o que só serve a quem trabalha no
- * repositório: provas, geradores da biblioteca, workflows, endpoint de IA (o
+ * repositório: provas, geradores da biblioteca, workflows, a documentação (docs/), endpoint de IA (o
  * wrangler o empacota pela raiz), as novidades (vão dentro do app.js), .md, .py,
  * .sh e todo caminho com um pedaço que começa por "_" ou ponto. */
 function ehDoSite(f) {
   f = String(f || '');
   if (!f) return false;
-  if (/^(_teste|biblioteca|\.github|functions|servidor|novidades)\//.test(f)) return false;
+  if (/^(_teste|biblioteca|\.github|functions|servidor|novidades|docs)\//.test(f)) return false;
   if (f === 'README.md' || /\.(md|py|sh)$/.test(f)) return false;
   if (/^_|\/_|^\.|\/\./.test(f)) return false;
   return true;

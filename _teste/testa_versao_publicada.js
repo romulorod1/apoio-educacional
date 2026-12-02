@@ -40,7 +40,7 @@ const lanca = f => { try { f(); return ''; } catch (e) { return e.message; } };
 console.log('\n=== 1. O que sobe ao site e o que conta para a publicacao ===');
 [['app.js', true], ['sw.js', true], ['index.html', true], ['banco/topicos/fisica.json', true], ['figuras/solidos.js', true],
  ['icons/icon-192.png', true], ['_teste/testa_x.js', false], ['biblioteca/gerar.py', false], ['.github/workflows/portao.yml', false],
- ['functions/api/ia.js', false], ['servidor/ia.js', false], ['README.md', false], ['docs/notas.md', false], ['banco/_ids.json', false],
+ ['functions/api/ia.js', false], ['servidor/ia.js', false], ['README.md', false], ['docs/notas.md', false], ['docs/game-studio/games/x/evidence/a.png', false], ['docs/game-studio/prototipos.html', false], ['docs/game-studio/gerar.js', false], ['banco/_ids.json', false],
  ['novidades/x.txt', false], ['.gitignore', false], ['x.sh', false]].forEach(([f, esp]) => conf('ehDoSite(' + f + ') = ' + esp, VP.ehDoSite(f), esp));
 conf('a novidade conta para a publicacao', VP.contaParaPublicacao('novidades/x.txt'), true);
 conf('o montador conta para a publicacao', VP.contaParaPublicacao('.github/monta_site.sh'), true);

@@ -37289,10 +37289,14 @@
   /* O circuito (Jogos.casasDoCircuito): 28 casas em volta do tabuleiro, 9 por 7
    * com o tablet deitado e 7 por 9 em pé, a largada no canto de baixo à
    * esquerda. As pontes do atalho ficam POR BAIXO das casas e dos peões, com a
-   * ponta recuada da casa, e o peão parado na ponta de uma ponte sai de lado. O
-   * dado e a meta ficam no meio. As cores saem dos tokens do visual. */
+   * ponta recuada da casa. As cores saem dos tokens do visual.
+   * Revisão do tabuleiro (docs/game-studio/games/trilha-de-cartas): as casas
+   * ficam sobre uma estrada contínua, com uma seta do sentido entre cada duas;
+   * o peão fica EM CIMA da casa dele (antes ficava do lado de dentro, longe da
+   * casa); a ponte é um traço calmo que só acende quando é a vez dela; o dado
+   * fica sozinho no meio e a meta fica junto da largada. */
   function ehCircuito() { return !!(jogoTrilha && jogoTrilha.partida.estado.modo === 'circuito'); }
-  var CELULA = 112, MARGEM_DO_CIRCUITO = 74, LADO_DA_CASA = 88, AFASTA_DO_PEAO = 78, DESVIO_DA_PONTE = 46;
+  var CELULA = 112, MARGEM_DO_CIRCUITO = 74, LADO_DA_CASA = 88, LARGURA_DA_ESTRADA = 104;
   function geometriaDoCircuito() {
     var W = window.innerWidth || 1280, H = window.innerHeight || 800, deitado = W >= H;
     var C = deitado ? 9 : 7, R = deitado ? 7 : 9;
@@ -37310,30 +37314,22 @@
   function paraDentro(p, g) {
     return { x: p.col === 0 ? 1 : p.col === g.C - 1 ? -1 : 0, y: p.lin === 0 ? 1 : p.lin === g.R - 1 ? -1 : 0 };
   }
-  function outraPontaDaPonte(e, casa) {
-    var outra = null;
-    e.circuito.forEach(function (c, i) { if (c.tipo === 'atalho') { if (i === casa) outra = c.ponte; else if (c.ponte === casa) outra = i; } });
-    return outra;
+  /* Para onde a estrada segue a partir da casa i (a direção da casa seguinte). */
+  function sentidoNaCasa(i, g) {
+    var p = centroDaCasa(i, g), q = centroDaCasa(i + 1, g), dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
+    return { x: dx / l, y: dy / l };
   }
-  /* Onde o peão fica: do lado de dentro, apontando para a casa. Na ponta de uma
-   * ponte, ele vai para o lado oposto ao da ponte, para nunca ficar em cima dela. */
+  /* Onde o peão fica: em cima da casa dele, no centro. A ponte sai da borda de
+   * dentro da casa, então o peão no centro nunca fica em cima dela. O t é o
+   * sentido da estrada ali (dois peões na mesma casa ficam lado a lado nele). */
   function ancoraNoCircuito(e, casa, g) {
-    var p = centroDaCasa(casa, g), d = paraDentro(p, g), canto = d.x !== 0 && d.y !== 0, k = canto ? AFASTA_DO_PEAO * 0.8 : AFASTA_DO_PEAO;
-    var a = { x: p.x + d.x * k, y: p.y + d.y * k };
-    var t = canto ? { x: 1, y: 0 } : { x: -d.y, y: d.x };
-    var outra = outraPontaDaPonte(e, casa % Jogos.CASAS_DO_CIRCUITO);
-    if (outra !== null && !canto) {
-      var q = centroDaCasa(outra, g), lado = (q.x - p.x) * t.x + (q.y - p.y) * t.y > 0 ? -1 : 1;
-      a.x += t.x * lado * DESVIO_DA_PONTE; a.y += t.y * lado * DESVIO_DA_PONTE;
-    }
-    a.angulo = Math.round(Math.atan2(-(p.x - a.x), p.y - a.y) * 180 / Math.PI);
-    a.t = t;
-    return a;
+    var p = centroDaCasa(casa, g);
+    return { x: p.x, y: p.y, angulo: 0, t: sentidoNaCasa(casa, g) };
   }
   function curvaDaPonte(e, de, para, g) {
     var a = centroDaCasa(de, g), b = centroDaCasa(para, g), da = paraDentro(a, g), db = paraDentro(b, g), r = LADO_DA_CASA / 2 + 12;
-    /* a ponta da ponte sai da casa um pouco para o lado da outra ponta; o peão
-     * parado ali vai para o lado oposto (ancoraNoCircuito) */
+    /* a ponta da ponte sai da borda de dentro da casa, um pouco para o lado da
+     * outra ponta; o peão fica no centro da casa e não encosta nela */
     var ponta = function (p, d, outra) {
       var t = { x: -d.y, y: d.x }, lado = (outra.x - p.x) * t.x + (outra.y - p.y) * t.y > 0 ? 1 : -1;
       return { x: p.x + d.x * r + t.x * lado * 18, y: p.y + d.y * r + t.y * lado * 18 };
@@ -37347,29 +37343,22 @@
     return { x: u * u * q.p0.x + 2 * u * t * q.c.x + t * t * q.p1.x, y: u * u * q.p0.y + 2 * u * t * q.c.y + t * t * q.p1.y };
   }
   function n1(v) { return Math.round(v * 10) / 10; }
-  /* A ponte: um tabuleiro de madeira em arco, com as tábuas, o corrimão dos
-   * dois lados com os postes, a água por baixo e as setas para a frente. */
-  function desenhoDaPonte(q) {
+  /* A ponte: um tabuleiro de tábuas em arco e as setas para a frente. Fica
+   * calma (um pouco apagada) e acende quando o dado cai na casa dela (classe
+   * jt-ponte-acesa, posta no acenderDestino; com a carta aberta o véu cobre o
+   * tabuleiro). Antes
+   * tinha água, corrimão e postes, e pesava mais que a própria estrada. */
+  function desenhoDaPonte(q, de) {
     var d = function (k, nx, ny) { return 'M' + n1(q.p0.x + nx * k) + ' ' + n1(q.p0.y + ny * k) + ' Q' + n1(q.c.x + nx * k) + ' ' + n1(q.c.y + ny * k) + ' ' + n1(q.p1.x + nx * k) + ' ' + n1(q.p1.y + ny * k); };
-    var dx = q.p1.x - q.p0.x, dy = q.p1.y - q.p0.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-    var meio = pontoNaCurva(q, 0.5), ang = Math.round(Math.atan2(dy, dx) * 180 / Math.PI);
-    var s = '<g class="jt-ponte" aria-hidden="true">';
-    s += '<ellipse class="jt-t-agua" cx="' + n1(meio.x) + '" cy="' + n1(meio.y) + '" rx="' + n1(len * 0.3) + '" ry="40" transform="rotate(' + ang + ' ' + n1(meio.x) + ' ' + n1(meio.y) + ')"/>';
-    s += '<path class="jt-t-ponte-deck" d="' + d(0, 0, 0) + '" fill="none" stroke-width="40" stroke-linecap="round"/>';
-    s += '<path class="jt-t-ponte-tabua" d="' + d(0, 0, 0) + '" fill="none" stroke-width="30" stroke-dasharray="7 5"/>';
-    [1, -1].forEach(function (lado) {
-      s += '<path class="jt-t-ponte-corrimao" d="' + d(21 * lado, nx, ny) + '" fill="none" stroke-width="5" stroke-linecap="round"/>';
-      [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (t) {
-        var p = pontoNaCurva(q, t);
-        s += '<circle class="jt-t-ponte-poste" cx="' + n1(p.x + nx * 21 * lado) + '" cy="' + n1(p.y + ny * 21 * lado) + '" r="5.5"/>';
-      });
-    });
-    [0.36, 0.62].forEach(function (t) {
+    var s = '<g class="jt-ponte" data-de="' + de + '" aria-hidden="true">';
+    s += '<path class="jt-t-ponte-deck" d="' + d(0, 0, 0) + '" fill="none" stroke-width="26" stroke-linecap="round"/>';
+    s += '<path class="jt-t-ponte-tabua" d="' + d(0, 0, 0) + '" fill="none" stroke-width="18" stroke-dasharray="4 6"/>';
+    [0.3, 0.7].forEach(function (t) {
       var p = pontoNaCurva(q, t), u = 1 - t;
       var tx = 2 * u * (q.c.x - q.p0.x) + 2 * t * (q.p1.x - q.c.x), ty = 2 * u * (q.c.y - q.p0.y) + 2 * t * (q.p1.y - q.c.y), tl = Math.hypot(tx, ty) || 1;
       tx /= tl; ty /= tl;
-      s += '<path class="jt-t-ponte-seta" d="M' + n1(p.x - tx * 7 - ty * 10) + ' ' + n1(p.y - ty * 7 + tx * 10) + ' L' + n1(p.x + tx * 8) + ' ' + n1(p.y + ty * 8) + ' L' +
-        n1(p.x - tx * 7 + ty * 10) + ' ' + n1(p.y - ty * 7 - tx * 10) + '" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
+      s += '<path class="jt-t-ponte-seta" d="M' + n1(p.x - tx * 8 - ty * 11) + ' ' + n1(p.y - ty * 8 + tx * 11) + ' L' + n1(p.x + tx * 8) + ' ' + n1(p.y + ty * 8) + ' L' +
+        n1(p.x - tx * 8 + ty * 11) + ' ' + n1(p.y - ty * 8 - tx * 11) + '" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
     });
     return s + '</g>';
   }
@@ -37387,8 +37376,8 @@
   /* Uma casa de um tipo, centrada em (x, y): no tabuleiro e na legenda. */
   function desenhoDaCasa(tipo, assunto, x, y) {
     var w = LADO_DA_CASA, s = '';
-    s += '<rect class="jt-t-acesa" x="' + (x - w / 2 - 14) + '" y="' + (y - w / 2 - 14) + '" width="' + (w + 28) + '" height="' + (w + 28) + '" rx="32"/>';
-    s += '<rect class="jt-t-sombra" x="' + (x - w / 2) + '" y="' + (y - w / 2 + 6) + '" width="' + w + '" height="' + w + '" rx="22"/>';
+    // sem a sombra de botão de antes: a casa não se toca, então não finge ser botão
+    s += '<rect class="jt-t-acesa" x="' + (x - w / 2 - 12) + '" y="' + (y - w / 2 - 12) + '" width="' + (w + 24) + '" height="' + (w + 24) + '" rx="30"/>';
     var k = tipo === 'assunto' ? (assunto > 0 ? assunto : 0) % 4 : 0;
     s += '<rect class="jt-t-c-' + tipo + (tipo === 'assunto' ? ' jt-t-a' + k : '') + '" x="' + (x - w / 2) + '" y="' + (y - w / 2) + '" width="' + w + '" height="' + w + '" rx="22" stroke-width="4"/>';
     if (tipo === 'largada') {
@@ -37457,29 +37446,37 @@
     var g = geometriaDoCircuito(), s = '', i;
     jogoTrilha.geo = g;
     var visual = visualDaTrilha(), partida = jogoTrilha.partida;
-    // o caminho por baixo das casas
-    s += '<rect class="jt-t-caminho" x="' + MARGEM_DO_CIRCUITO + '" y="' + MARGEM_DO_CIRCUITO + '" width="' + (g.larg - 2 * MARGEM_DO_CIRCUITO) + '" height="' + (g.alt - 2 * MARGEM_DO_CIRCUITO) +
-      '" rx="34" fill="none"/>';
+    // a estrada contínua por baixo das casas (a borda e o leito): o circuito se lê como UM caminho
+    var estrada = ' x="' + MARGEM_DO_CIRCUITO + '" y="' + MARGEM_DO_CIRCUITO + '" width="' + (g.larg - 2 * MARGEM_DO_CIRCUITO) + '" height="' + (g.alt - 2 * MARGEM_DO_CIRCUITO) + '" rx="40" fill="none"';
+    s += '<rect class="jt-t-estrada-borda"' + estrada + ' stroke-width="' + (LARGURA_DA_ESTRADA + 10) + '"/>';
+    s += '<rect class="jt-t-estrada"' + estrada + ' stroke-width="' + LARGURA_DA_ESTRADA + '"/>';
+    // o sentido: uma seta pequena na estrada entre cada casa e a seguinte
+    s += '<g class="jt-setas" aria-hidden="true">';
+    for (i = 0; i < Jogos.CASAS_DO_CIRCUITO; i++) {
+      var pa = centroDaCasa(i, g), pb = centroDaCasa(i + 1, g), ang = Math.round(Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI);
+      s += '<path class="jt-t-seta" d="M-4.5 -7.5 L4 0 L-4.5 7.5" transform="translate(' + n1((pa.x + pb.x) / 2) + ' ' + n1((pa.y + pb.y) / 2) + ') rotate(' + ang + ')" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    s += '</g>';
     // as pontes, por baixo das casas e dos peões
-    e.circuito.forEach(function (c, k) { if (c.tipo === 'atalho') s += desenhoDaPonte(curvaDaPonte(e, k, c.ponte, g)); });
+    e.circuito.forEach(function (c, k) { if (c.tipo === 'atalho') s += desenhoDaPonte(curvaDaPonte(e, k, c.ponte, g), k); });
     for (i = 0; i < Jogos.CASAS_DO_CIRCUITO; i++) {
       var c = e.circuito[i], p = centroDaCasa(i, g);
       s += '<g class="jt-casa" data-casa="' + i + '" data-tipo="' + c.tipo + '"' + (c.tipo === 'assunto' ? ' data-assunto="' + c.assunto + '"' : '') + '>' + desenhoDaCasa(c.tipo, c.assunto, p.x, p.y) + '</g>';
     }
-    // a meta, no meio (num canto sem ponte)
-    var mw = g.deitado ? 330 : 300, mx = g.deitado ? g.larg * 0.66 : g.larg * 0.56, my = MARGEM_DO_CIRCUITO + CELULA * (g.deitado ? 1.15 : 1.35);
-    s += '<g class="jt-meta" id="jt-meta"><rect class="jt-t-meta" x="' + n1(mx - mw / 2) + '" y="' + n1(my) + '" width="' + mw + '" height="92" rx="22"/>';
-    s += iconeNoTabuleiro('bandeira', mx - mw / 2 + 34, my + 32, 30, 'jt-t-cor-meta');
-    s += '<text class="jt-t-meta-tit" x="' + n1(mx - mw / 2 + 58) + '" y="' + n1(my + 43) + '" font-size="30">Meta: ' + plural(e.voltas, 'volta', 'voltas') + '</text>';
-    s += '<text class="jt-t-meta-sub" x="' + n1(mx - mw / 2 + 20) + '" y="' + n1(my + 75) + '" font-size="18">Passou pela largada: surpresa!</text></g>';
-    // o dado, no meio: toque para rolar (frontal em repouso para leitura inequívoca)
-    var cx = g.larg / 2, cy = g.alt / 2 + (g.deitado ? 18 : 0);
+    // a meta, junto da largada (é dela que se contam as voltas), no canto de dentro sem ponte
+    var mw = 300, mx = MARGEM_DO_CIRCUITO + LARGURA_DA_ESTRADA / 2 + 22, my = g.alt - MARGEM_DO_CIRCUITO - LARGURA_DA_ESTRADA / 2 - 22 - 92;
+    s += '<g class="jt-meta" id="jt-meta"><rect class="jt-t-meta" x="' + n1(mx) + '" y="' + n1(my) + '" width="' + mw + '" height="92" rx="22"/>';
+    s += iconeNoTabuleiro('bandeira', mx + 34, my + 32, 30, 'jt-t-cor-meta');
+    s += '<text class="jt-t-meta-tit" x="' + n1(mx + 58) + '" y="' + n1(my + 43) + '" font-size="30">Meta: ' + plural(e.voltas, 'volta', 'voltas') + '</text>';
+    s += '<text class="jt-t-meta-sub" x="' + n1(mx + 20) + '" y="' + n1(my + 75) + '" font-size="18">Passou pela largada: surpresa!</text></g>';
+    // o dado, sozinho no meio: toque para rolar (frontal em repouso para leitura inequívoca)
+    var cx = g.larg / 2, cy = g.alt / 2;
     var valor = e.dado ? e.dado.valor : (jogoTrilha.ultimoDado || 5);
     s += '<g class="jt-dado-alvo" id="jt-dado" role="button" tabindex="0" aria-label="Rolar o dado" transform="translate(' + n1(cx) + ' ' + n1(cy) + ')">' +
       '<circle class="jt-t-dado-anel" r="84"/><g class="jt-dado-giro" id="jt-dado-giro" data-face="' + valor + '" data-modo="frontal">' + dadoFrontal(valor, 110, !!e.dado) + '</g></g>';
-    if (visual === 'ludico') s += '<text class="jt-t-toque" x="' + n1(cx) + '" y="' + n1(cy + 128) + '" text-anchor="middle" font-size="26">Toque no dado</text>';
+    if (visual === 'ludico') s += '<text class="jt-t-toque" id="jt-toque" x="' + n1(cx) + '" y="' + n1(cy + 128) + '" text-anchor="middle" font-size="26">Toque no dado</text>';
     s += '<g id="jt-contagem"></g>';
-    // os peões (o boneco, as iniciais ou a inicial), com a ponta que aponta para a casa
+    // os peões (o boneco, as iniciais ou a inicial), em cima da casa, com sombra, contorno e o anel da vez
     e.jogadores.forEach(function (j, k) {
       var cor = corDoJogador(j.id);
       var fig = Jogos.figuraDoJogador(avatarDoJogador(partida, j.id), visual);
@@ -37492,9 +37489,12 @@
         dentro = '<text y="10" text-anchor="middle" font-size="' + (letras.length > 1 ? 24 : 30) + '" fill="' + cor + '">' + textoSvg(letras) + '</text>';
       }
       s += '<g class="jt-peao" id="jt-peao-' + k + '" data-k="' + k + '" data-figura="' + fig.tipo + '" data-jogador="' + String(j.id).replace(/[^A-Za-z0-9_:-]/g, '') + '">' +
-        '<circle class="jt-peao-halo" r="42" fill="' + cor + '" opacity=".22"/>' +
-        '<g class="jt-peao-ponta"><path d="M-10 22 L0 42 L10 22 Z" fill="' + cor + '"/></g>' +
-        '<circle class="jt-t-peao" r="30" stroke="' + cor + '" stroke-width="6"/>' + dentro + '</g>';
+        // a vez: um anel na cor do jogador em volta do peão (o halo cheio sumia na casa clara)
+        '<circle class="jt-peao-halo" r="46" fill="none" stroke="' + cor + '" stroke-width="6"/>' +
+        '<ellipse class="jt-t-peao-sombra" cx="0" cy="30" rx="25" ry="7"/>' +
+        // o contorno escuro separa o peão de qualquer casa (figura e fundo), em todo visual
+        '<circle class="jt-t-peao-contorno" r="35.5" fill="none" stroke-width="2.5"/>' +
+        '<circle class="jt-t-peao" r="31" stroke="' + cor + '" stroke-width="7"/>' + dentro + '</g>';
     });
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'jt-tabuleiro jt-circuito');
@@ -37528,37 +37528,60 @@
     return lg;
   }
   /* Os peões na casa de cada um; dois na mesma casa ficam lado a lado. */
+  /* O lugar do peão de um jogador, com quem divide a casa: dois (ou três) na
+   * mesma casa ficam menores, lado a lado no sentido da estrada, dentro dela.
+   * fora: os ids que não contam (os que ainda estão pulando); posicoes: as
+   * posições a usar (o padrão é a do estado). O repouso e o último pulo da
+   * animação usam a mesma conta, então o peão não muda de tamanho aos saltos. */
+  function lugarNoCircuito(e, id, g, fora, posicoes) {
+    var pos = posicoes || e.posicoes, casa = Jogos.casaDaPosicao(e, pos[id]);
+    var grupo = e.jogadores.map(function (j) { return j.id; }).filter(function (j) {
+      return (j === id || !fora || fora.indexOf(j) < 0) && Jogos.casaDaPosicao(e, pos[j]) === casa;
+    });
+    var n = grupo.length, idx = grupo.indexOf(id);
+    var a = ancoraNoCircuito(e, casa, g), desvio = n > 1 ? (idx - (n - 1) / 2) * (n > 2 ? 26 : 34) : 0;
+    return { x: a.x + a.t.x * desvio, y: a.y + a.t.y * desvio, angulo: a.angulo, t: a.t, escala: n > 2 ? 0.58 : n > 1 ? 0.72 : 1 };
+  }
   function posicionarPeoesNoCircuito(menos) {
-    var e = jogoTrilha.partida.estado, g = jogoTrilha.geo || geometriaDoCircuito(), porCasa = {};
-    var casaDe = function (j) { return Jogos.casaDaPosicao(e, e.posicoes[j.id]); };
-    e.jogadores.forEach(function (j) { var c = casaDe(j); (porCasa[c] = porCasa[c] || []).push(j.id); });
+    var e = jogoTrilha.partida.estado, g = jogoTrilha.geo || geometriaDoCircuito();
+    var fora = !menos ? [] : Array.isArray(menos) ? menos : [menos];
     e.jogadores.forEach(function (j, k) {
       // J5: os que estão pulando (quem jogou e, no duelo e na ajuda, o outro) ficam com a animação
-      if (menos && (menos === j.id || (Array.isArray(menos) && menos.indexOf(j.id) >= 0))) return;
+      if (fora.indexOf(j.id) >= 0) return;
       var no = $('#jt-peao-' + k);
       if (!no) return;
-      var c = casaDe(j), grupo = porCasa[c], n = grupo.length, idx = grupo.indexOf(j.id);
-      var a = ancoraNoCircuito(e, c, g), desvio = n > 1 ? (idx - (n - 1) / 2) * 54 : 0;
-      colocarPeao(no, { x: a.x + a.t.x * desvio, y: a.y + a.t.y * desvio, angulo: a.angulo });
+      // quem está pulando não conta no agrupamento de quem está parado, até pousar
+      colocarPeao(no, lugarNoCircuito(e, j.id, g, fora));
       var daVez = !e.fim && e.jogadores[e.vez].id === j.id;
       no.classList.toggle('jt-da-vez', daVez);
       if (daVez && no.parentNode && no.parentNode.lastChild !== no) no.parentNode.appendChild(no);
     });
   }
-  function transformDoPeao(a, sobe) { return 'translate(' + n1(a.x) + 'px, ' + n1(a.y - (sobe || 0)) + 'px)'; }
+  function transformDoPeao(a, sobe) { return 'translate(' + n1(a.x) + 'px, ' + n1(a.y - (sobe || 0)) + 'px)' + (a.escala && a.escala !== 1 ? ' scale(' + a.escala + ')' : ''); }
   function colocarPeao(no, a) {
     no.style.transform = transformDoPeao(a);
-    var ponta = no.querySelector('.jt-peao-ponta');
-    if (ponta) ponta.setAttribute('transform', 'rotate(' + a.angulo + ')');
   }
   /* A casa de destino acende, e as casas do caminho ganham o número (1, 2, 3...). */
   function acenderDestino() {
     var e = jogoTrilha.partida.estado, camada = $('#jt-contagem');
     document.querySelectorAll('#jogo-trilha .jt-casa.jt-acesa').forEach(function (n) { n.classList.remove('jt-acesa'); });
+    document.querySelectorAll('#jogo-trilha .jt-ponte.jt-ponte-acesa').forEach(function (n) { n.classList.remove('jt-ponte-acesa'); });
     if (camada) camada.innerHTML = '';
+    // "Toque no dado" só quando tocar no dado é o que se faz (com o dado parado, a ação é a da carta)
+    var toque = $('#jt-toque');
+    if (toque) toque.style.display = e.dado || e.aberta || e.fim ? 'none' : '';
     if (!e.dado || e.aberta) return;
     var g = jogoTrilha.geo, casa = $('#jogo-trilha .jt-casa[data-casa="' + e.dado.casa + '"]');
-    if (casa) casa.classList.add('jt-acesa');
+    if (casa) {
+      casa.classList.add('jt-acesa');
+      /* o destino na cor de quem vai andar (o dourado é a cor da sorte e do
+       * atalho; a cor do jogador liga o destino ao peão, e o anel se vê em cinza) */
+      var cor = corDoJogador(e.dado.jogadorId), anel = casa.querySelector('.jt-t-acesa');
+      if (anel) anel.setAttribute('style', 'fill:' + cor + ';stroke:' + cor);
+    }
+    // o dado caiu no atalho: a ponte dele acende (é o que a carta vale)
+    var ponte = e.dado.tipo === 'atalho' ? $('#jogo-trilha .jt-ponte[data-de="' + e.dado.casa + '"]') : null;
+    if (ponte) ponte.classList.add('jt-ponte-acesa');
     var s = '';
     for (var n = 1; n <= e.dado.valor && e.dado.de + n <= e.meta; n++) {
       var p = centroDaCasa(e.dado.de + n, g);
@@ -37667,7 +37690,25 @@
     var k = -1;
     e.jogadores.forEach(function (j, i) { if (j.id === lance.jogadorId) k = i; });
     var no = $('#jt-peao-' + k), t = 0;
-    var antes = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, lance.de), g);
+    var idsOutros = outros.map(function (o) { return o.jogadorId; });
+    var posAntes = {};
+    Object.keys(e.posicoes).forEach(function (id) { posAntes[id] = e.posicoes[id]; });
+    posAntes[lance.jogadorId] = lance.de;
+    outros.forEach(function (o) { posAntes[o.jogadorId] = o.de; });
+    var antes = lugarNoCircuito(e, lance.jogadorId, g, null, posAntes);
+    /* o último pulo pousa no lugar final (com quem já está na casa); os outros
+     * que ainda vão pular não contam; ao pousar, os parados se arrumam junto */
+    var pousar = function (id, faltam) {
+      var l = lugarNoCircuito(e, id, g, faltam);
+      return { lugar: l, arrumar: function () {
+        // os parados abrem espaço para quem pousa (sem mexer em quem ainda pula)
+        e.jogadores.forEach(function (j, kk) {
+          if (j.id === id || faltam.indexOf(j.id) >= 0) return;
+          var n2 = $('#jt-peao-' + kk);
+          if (n2) colocarPeao(n2, lugarNoCircuito(e, j.id, g, faltam));
+        });
+      } };
+    };
     /* J5: depois de quem jogou, pula quem andou fora da vez (o +1 da ajuda e o
      * acerto no duelo), casa a casa, do mesmo jeito. */
     var pularOutros = function () {
@@ -37676,10 +37717,13 @@
         e.jogadores.forEach(function (j, i) { if (j.id === o.jogadorId) ko = i; });
         var noO = $('#jt-peao-' + ko);
         if (!noO || typeof noO.animate !== 'function') return;
-        var deO = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, o.de), g);
-        o.caminho.forEach(function (passo) {
-          var paraO = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), daqui = deO;
+        var deO = lugarNoCircuito(e, o.jogadorId, g, null, posAntes);
+        var faltamO = idsOutros.slice(idsOutros.indexOf(o.jogadorId) + 1);
+        o.caminho.forEach(function (passo, ip) {
+          var ultimo = ip === o.caminho.length - 1, pouso = ultimo ? pousar(o.jogadorId, faltamO) : null;
+          var paraO = pouso ? pouso.lugar : ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), daqui = deO;
           anim.timers.push(setTimeout(function () {
+            if (pouso) pouso.arrumar();
             var meio = { x: (daqui.x + paraO.x) / 2, y: (daqui.y + paraO.y) / 2 };
             anim.movendo.push(noO.animate([{ transform: transformDoPeao(daqui) }, { transform: transformDoPeao(meio, 34), offset: 0.5 }, { transform: transformDoPeao(paraO) }],
               { duration: PULO_DO_PEAO_MS, easing: 'ease-in-out' }));
@@ -37692,14 +37736,18 @@
       });
     };
     if (!reduzir && no && typeof no.animate === 'function') {
-      (lance.caminho || []).forEach(function (passo) {
-        var depois = ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), de = antes;
+      (lance.caminho || []).forEach(function (passo, ip) {
+        var pouso = ip === lance.caminho.length - 1 ? pousar(lance.jogadorId, idsOutros) : null;
+        var depois = pouso ? pouso.lugar : ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), de = antes;
         if (passo.voa) {
           var q = { p0: de, p1: depois, c: { x: (de.x + depois.x) / 2 + (g.larg / 2 - (de.x + depois.x) / 2) * 0.25, y: (de.y + depois.y) / 2 + (g.alt / 2 - (de.y + depois.y) / 2) * 0.25 - 70 } };
           anim.timers.push(setTimeout(function () {
             var quadros = [];
-            for (var s = 0; s <= 10; s++) { var p = pontoNaCurva(q, s / 10); quadros.push({ transform: transformDoPeao(p) }); }
+            // a escala vai junto no voo (pousar numa casa dividida não pula de tamanho no fim)
+            var e0 = de.escala || 1, e1 = depois.escala || 1;
+            for (var s = 0; s <= 10; s++) { var p = pontoNaCurva(q, s / 10); p.escala = e0 + (e1 - e0) * s / 10; quadros.push({ transform: transformDoPeao(p) }); }
             anim.movendo.push(no.animate(quadros, { duration: VOO_DA_PONTE_MS, easing: 'ease-in-out' }));
+            if (pouso) pouso.arrumar();
             colocarPeao(no, depois);
             tocarSom('sorte');
           }, t));
@@ -37709,6 +37757,7 @@
             var meio = { x: (de.x + depois.x) / 2, y: (de.y + depois.y) / 2 };
             anim.movendo.push(no.animate([{ transform: transformDoPeao(de) }, { transform: transformDoPeao(meio, 34), offset: 0.5 }, { transform: transformDoPeao(depois) }],
               { duration: PULO_DO_PEAO_MS, easing: 'ease-in-out' }));
+            if (pouso) pouso.arrumar();
             colocarPeao(no, depois);
             tocarSom('passo');
           }, t));
@@ -37843,9 +37892,15 @@
       lado.appendChild(el('button', { type: 'button', class: 'jt-principal jt-rolar', id: 'jt-rolar', disabled: !podeRolar, aoClick: rolarDado },
         [iconeDoJogo('dado'), anim && anim.girando ? 'Rolando...' : 'Rolar o dado']));
     }
-    lado.appendChild(el('div', { class: 'jt-cartao jt-regra' }, [
-      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic ok' }, [iconeDoJogo('certo')]), el('span', {}, [el('b', { texto: 'Acertou: ' }), 'anda o dado e mais 1'])]),
-      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic' }, [iconeDoJogo('volta')]), el('span', {}, [el('b', { texto: 'Errou: ' }), 'fica na casa, não volta'])])
+    /* A regra do acerto e do erro aparece na hora em que vale: com o dado
+     * parado e a carta para abrir (antes ficava fixa, um cartão a mais
+     * competindo com a vez e o placar o tempo todo). */
+    var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado e mais 1', chegada: 'anda o dado e mais 1', desafio: 'anda o dobro',
+      atalho: 'cruza a ponte', duelo: 'quem acertar anda 1' }[e.dado.tipo] : null;
+    // (a sorte, o descanso e a largada não têm carta: ali a regra do acerto não vale e não aparece)
+    if (premioDaCasa) lado.appendChild(el('div', { class: 'jt-cartao jt-regra' }, [
+      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic ok' }, [iconeDoJogo('certo')]), el('span', {}, [el('b', { texto: 'Acertou: ' }), premioDaCasa])]),
+      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic' }, [iconeDoJogo('volta')]), el('span', {}, [el('b', { texto: 'Errou: ' }), e.dado && e.dado.tipo === 'duelo' ? 'não anda mais, e ninguém volta' : 'fica na casa, não volta'])])
     ]));
     var placar = el('div', { class: 'jt-cartao jt-placar', id: 'jt-placar' });
     e.jogadores.forEach(function (j) {

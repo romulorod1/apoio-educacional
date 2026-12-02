@@ -1,0 +1,22 @@
+# Trilha de Cartas: revisão do tabuleiro (dezembro de 2026)
+
+O jogo de percurso do NW: circuito de 28 casas, dado, cartas de pergunta, voltas, três visuais por idade. Esta pasta registra a revisão feita depois da queixa da professora ("confuso, elementos demais, peças soltas, o circuito não se comunica").
+
+| etapa | arquivo |
+|---|---|
+| como estava, com prints reais | `01-BASELINE.md` |
+| o que causava a confusão (ISSUE-01 a 13) | `02-DIAGNOSTICO.md` |
+| três direções e a escolha | `03-DIRECOES-VISUAIS.md` |
+| especificação implementável | `04-ESPECIFICACAO-REDESIGN.md` |
+| o que mudou no código | `05-IMPLEMENTACAO.md` |
+| provas e evidências | `06-TESTES-E-EVIDENCIAS.md` |
+| revisão, matriz e gates | `07-REVISAO-FINAL.md` |
+| roteiro para a professora | `08-PLAYTEST-PROFESSORA.md` |
+| para continuar | `09-HANDOFF.md` |
+
+## As imagens
+
+- `evidence/before/`: prints do app na main (dados sintéticos); `B03-tablet-deitado-ludico-anotado.png` marca cada problema.
+- `evidence/after/`: os mesmos estados no ramo da revisão.
+- `evidence/comparisons/`: antes e depois lado a lado, e em cinza.
+- `evidence/concepts/`: os protótipos (greybox e direções A, B, C). São desenhos programáticos, NÃO o app.

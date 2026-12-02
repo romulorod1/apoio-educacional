@@ -309,7 +309,7 @@ try {
       if (e.isDirectory()) anda(path.join(d, e.name), r); else todos.push(r);
     });
   })(destino, '');
-  const proibidos = todos.filter(r => /^(_teste|biblioteca|\.github|functions|servidor)\//.test(r) || /\.(md|py|sh)$/.test(r) ||
+  const proibidos = todos.filter(r => /^(_teste|biblioteca|\.github|functions|servidor|docs)\//.test(r) || /\.(md|py|sh)$/.test(r) ||
     r.split('/').some(p => p[0] === '_' || p[0] === '.'));
   conf('nada de _teste, biblioteca, .github, functions, servidor, .md, .py ou "_" no site (' + todos.length + ' arquivos)',
     proibidos.length === 0 && todos.length > 0, proibidos.slice(0, 5).join(','));

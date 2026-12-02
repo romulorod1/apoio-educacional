@@ -27,6 +27,11 @@
  * Veneno (a prova TEM de ver o defeito, e passa dizendo que viu):
  *   --envenenado-tela-mostra-outro  a tela mostra um número no dado e o motor
  *                                   anda outro (app.js).
+ *   --envenenado-peao-fora-da-casa  o peão fica fora da casa dele (para o lado
+ *                                   de fora do anel, longe das pontes) (app.js);
+ *   --envenenado-peoes-espalhados   dois peões na mesma casa saem dela (app.js);
+ *   --envenenado-seta-para-tras     as setas da estrada apontam ao contrário.
+ * A seção 5b (revisão do tabuleiro, 02/12/2026) é a que mede os três.
  *
  * Opções: --prints <pasta> guarda os prints (dados fictícios); --desempenho
  * mede o tempo de quadro no pulo do peão com o tracing do Chrome e a CPU
@@ -48,6 +53,10 @@ const VENENOS = {
   '--envenenado-figura-entrega-resposta': [['jogos', "      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>",
     "      s += '<text class=\"jg-fig-texto\" x=\"80\" y=\"' + yv + '\" font-size=\"12\">' + g + '°</text>';\n      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>"]]
 };
+// a revisão do tabuleiro (02/12/2026): o peão longe da casa, os peões que dividem a casa espalhados, a seta ao contrário
+VENENOS['--envenenado-peao-fora-da-casa'] = [['app', 'return { x: p.x, y: p.y, angulo: 0, t: sentidoNaCasa(casa, g) };', 'return { x: p.x + (p.x < g.larg / 2 ? -60 : 60), y: p.y + (p.y < g.alt / 2 ? -60 : 60), angulo: 0, t: sentidoNaCasa(casa, g) };']];
+VENENOS['--envenenado-peoes-espalhados'] = [['app', '(idx - (n - 1) / 2) * (n > 2 ? 26 : 34) : 0;', '(idx - (n - 1) / 2) * 54 : 0;']];
+VENENOS['--envenenado-seta-para-tras'] = [['app', 'var pa = centroDaCasa(i, g), pb = centroDaCasa(i + 1, g), ang', 'var pb = centroDaCasa(i, g), pa = centroDaCasa(i + 1, g), ang']];
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
 const iPrints = process.argv.indexOf('--prints');
@@ -557,6 +566,67 @@ const peao = (pag, k) => pag.evaluate(i => {
     await pag.setViewport({ width: 1280, height: 800, hasTouch: true });
     await pausa(300);
   }
+
+  // ====================================================================
+  secao('5b. (revisão do tabuleiro) O peão mora na casa dele, as setas dão o sentido, a regra vem na hora');
+  /* A queixa da professora (02/12/2026): o tabuleiro confuso. O peão ficava do
+   * lado de dentro, longe da casa, e entre duas casas quando dividia a casa ou
+   * estava perto de ponte; o sentido não aparecia. Mede-se a posição do peão
+   * contra o retângulo da PRÓPRIA casa (e não contra uma conta), as setas
+   * contra a casa seguinte, e a regra só com o dado parado. */
+  const dentroDaCasa = () => pag.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('jogo-partida:aula-ana'));
+    const e = p.estado;
+    return Array.from(document.querySelectorAll('#jogo-trilha .jt-peao')).map(no => {
+      const j = e.jogadores[Number(no.getAttribute('data-k'))];
+      const casa = ((e.posicoes[j.id] % 28) + 28) % 28;
+      const r = document.querySelector('#jogo-trilha .jt-casa[data-casa="' + casa + '"] [class^="jt-t-c-"]').getBoundingClientRect();
+      const c = no.querySelector('.jt-t-peao').getBoundingClientRect();
+      const cx = c.x + c.width / 2, cy = c.y + c.height / 2;
+      // o centro do peão dentro da casa dele, e o círculo dele sem passar da casa (folga de 2 px)
+      const dentro = cx > r.left && cx < r.right && cy > r.top && cy < r.bottom;
+      const cabe = c.left >= r.left - 2 && c.right <= r.right + 2 && c.top >= r.top - 2 && c.bottom <= r.bottom + 2;
+      return j.id + '@' + casa + ':' + (dentro ? 'dentro' : 'FORA') + (cabe ? '' : ',passa');
+    });
+  });
+  for (const [l, a] of [[1280, 800], [800, 1280]]) {
+    await pag.setViewport({ width: l, height: a, hasTouch: true });
+    for (const pos of [[11, 9], [0, 0], [18, 18], [4, 25], [8, 22]]) {
+      await mexerNaPartida(pag, "p.estado.posicoes = { ana: " + pos[0] + ", professora: " + pos[1] + " }; p.estado.dado = null; p.estado.aberta = null; p.estado.vez = 0;");
+      const v = await dentroDaCasa();
+      prop('a ' + l + ' x ' + a + ', Ana na ' + pos[0] + ' e Nath na ' + pos[1] + ': cada peão está dentro da sua casa, sem passar dela (' + v.join(' | ') + ')',
+        v.length === 2 && v.every(x => /:dentro$/.test(x)), pos[0] === pos[1] ? ['--envenenado-peao-fora-da-casa', '--envenenado-peoes-espalhados'] : ['--envenenado-peao-fora-da-casa']);
+    }
+  }
+  await pag.setViewport({ width: 1280, height: 800, hasTouch: true });
+  await pausa(300);
+  const setas = await pag.evaluate(() => {
+    const centro = i => { const r = document.querySelector('#jogo-trilha .jt-casa[data-casa="' + (i % 28) + '"] [class^="jt-t-c-"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    const lista = Array.from(document.querySelectorAll('#jogo-trilha .jt-setas .jt-t-seta'));
+    // cada seta: a ponta (o vértice, que é o meio do comprimento do traço, medido no desenho) fica mais perto da casa seguinte que da anterior
+    return { n: lista.length, erradas: lista.map((s, i) => {
+      const meio = s.getPointAtLength(s.getTotalLength() / 2), pt = s.ownerSVGElement.createSVGPoint(); pt.x = meio.x; pt.y = meio.y;
+      const ponta = pt.matrixTransform(s.getScreenCTM()), a = centro(i), b = centro(i + 1);
+      return Math.hypot(ponta.x - b.x, ponta.y - b.y) < Math.hypot(ponta.x - a.x, ponta.y - a.y) ? null : i;
+    }).filter(x => x !== null) };
+  });
+  prop('a estrada tem uma seta em cada vão (' + setas.n + ' de 28), e cada uma aponta para a casa seguinte (erradas: ' + (setas.erradas.join(', ') || 'nenhuma') + ')',
+    setas.n === 28 && setas.erradas.length === 0, ['--envenenado-seta-para-tras']);
+  conf('a estrada contínua está desenhada (a borda e o leito, por baixo das casas)', await pag.evaluate(() => {
+    const b = document.querySelector('#jogo-trilha .jt-t-estrada'), c = document.querySelector('#jogo-trilha .jt-casa');
+    return !!b && !!document.querySelector('#jogo-trilha .jt-t-estrada-borda') && !!(b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }), true);
+  // a regra do acerto e do erro: só com o dado parado; e a ponte acende quando o dado cai no atalho
+  conf('com a vez para rolar, a regra não ocupa o painel', await existe(pag, '#jt-lado .jt-regra'), false);
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 1, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 3, jogadorId: 'ana', de: 1, destino: 4, tipo: e.circuito[4].tipo, casa: 4 };");
+  conf('com o dado parado no atalho: a regra aparece junto do Abrir a carta, e só a ponte do atalho acende',
+    [await existe(pag, '#jt-tirou'), await existe(pag, '#jt-lado .jt-regra'), await pag.evaluate(() => Array.from(document.querySelectorAll('#jogo-trilha .jt-ponte.jt-ponte-acesa')).map(p => p.getAttribute('data-de')))],
+    [true, true, ['4']]);
+  conf('no atalho, a regra diz o que o atalho vale (cruza a ponte)', /Acertou: cruza a ponte/.test(await texto(pag, '#jt-lado .jt-regra') || ''), true);
+  await mexerNaPartida(pag, "var e = p.estado; var s = e.circuito.findIndex(function (c) { return c.tipo === 'sorte'; }); e.posicoes = { ana: s - 2, professora: 0 }; e.vez = 0; e.aberta = null; " +
+    "e.dado = { valor: 2, jogadorId: 'ana', de: s - 2, destino: s, tipo: 'sorte', casa: s };");
+  conf('na sorte (sem carta), a regra do acerto não aparece', [await existe(pag, '#jt-tirou'), await existe(pag, '#jt-lado .jt-regra')], [true, false]);
+  await mexerNaPartida(pag, "p.estado.dado = null; p.estado.posicoes = { ana: 0, professora: 0 };");
 
   // ====================================================================
   secao('6. O transbordo da Trilha nova nos três visuais');
