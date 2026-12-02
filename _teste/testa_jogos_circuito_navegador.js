@@ -679,7 +679,7 @@ const peao = (pag, k) => pag.evaluate(i => {
   /* O custo da dica sai da conta do motor (a carta fr-01 é a que tem dica):
    * no assunto com o dado 1, o acerto anda 1 com ou sem a dica; no desafio
    * com o dado 3, a dica tira 1 casa. */
-  const comDica = (pos, valor, casa, nivel) => "var e = p.estado; e.posicoes = { ana: " + pos + ", professora: 0 }; e.vez = 0; e.aberta = null; e.voltam = [];" +
+  const comDica = (pos, valor, casa, nivel) => "var e = p.estado; e.posicoes = { ana: " + pos + ", professora: 0 }; e.vez = 0; e.aberta = null; e.voltam = []; e.escudos = {};" +   // sem escudo (o desafio traria a regular)
     " e.monte = ['fr-01'].concat(e.monte.filter(function (x) { return x !== 'fr-01'; })); e.cartas['fr-01'] = { a: 0, n: '" + nivel + "', t: 'alternativas' };" +   // o monte sorteado pode não ter a fr-01: ela entra aqui
     " e.dado = { valor: " + valor + ", jogadorId: 'ana', de: " + pos + ", destino: " + (pos + valor) + ", tipo: e.circuito[" + casa + "].tipo, casa: " + casa + " };";
   await mexerNaPartida(pag, comDica(0, 1, 1, 'regular'));
