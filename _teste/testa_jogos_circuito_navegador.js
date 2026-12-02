@@ -411,12 +411,21 @@ const peao = (pag, k) => pag.evaluate(i => {
     if (rolou.valor === 'cochilo') {
       visto.add('cochilo');
       conf('vez ' + n + ': a professora tirou um cochilo (sem dado, sem carta) e a vez passou', [jog, depois.dado, depois.aberta, depois.vez, await texto(pag, '#jt-balao')],
-        ['professora', null, null, 0, 'A professora tirou um cochilo. Agora é a vez de Ana.']);
+        ['professora', null, null, 0, 'Nath tirou um cochilo. Agora é a vez de Ana.']);
       continue;
     }
     if (!rolou.ok) throw new Error('o dado não parou na vez ' + n);
     const valor = depois.dado.valor;
     mostrado.push([await texto(pag, '#jt-tirou-num'), 'Tirou ' + valor + '!']);
+    // J6: ao parar, o dado fica frontal e mostra SÓ as pintas da face sorteada (nenhuma pinta lateral)
+    const dadoParado = await pag.evaluate(() => ({
+      modo: (document.querySelector('#jt-dado-giro') || {}).getAttribute ? document.querySelector('#jt-dado-giro').getAttribute('data-modo') : null,
+      pintas: document.querySelectorAll('#jt-dado-giro .jt-t-dado-pinta').length,
+      miniPintas: document.querySelectorAll('#jt-tirou .jt-dado-mini .jt-t-dado-pinta').length
+    }));
+    if (dadoParado.modo !== 'frontal' || dadoParado.pintas !== valor || dadoParado.miniPintas !== valor) {
+      conf('vez ' + n + ': dado frontal com só as ' + valor + ' pintas da face sorteada', dadoParado, { modo: 'frontal', pintas: valor, miniPintas: valor });
+    }
     const acesa = await pag.evaluate(() => Array.from(document.querySelectorAll('#jogo-trilha .jt-casa.jt-acesa')).map(c => Number(c.getAttribute('data-casa'))));
     const passos = await pag.evaluate(() => document.querySelectorAll('#jt-contagem .jt-num-passo').length);
     if (JSON.stringify(acesa) !== JSON.stringify([Jogos.casaDaPosicao(depois, Math.min(depois.meta, e.posicoes[jog] + valor))]) || passos !== Math.min(valor, depois.meta - e.posicoes[jog])) {
@@ -707,6 +716,90 @@ const peao = (pag, k) => pag.evaluate(i => {
     ['Figura: termômetro em 28 °C', 'Figura: relógio às 3h20']);
   await pag.evaluate(() => { const c = document.querySelector('#corpo-modal-jogos .jg-carta[data-carta="fr-07"]'); if (c) c.scrollIntoView(); });
   await print(pag, 'j4-8-conferencia-figuras');
+
+  // ====================================================================
+  secao('10. (J6) Jogo teste direto de Jogos (sem abrir aula) e peão N da Nath');
+  const ajustesAntesTeste = JSON.stringify((await banco(pag)).ajustes);
+  conf('dentro do baralho aparece o botão Testar este baralho', await existe(pag, '#jogos-testar-baralho'), true);
+  await clicar(pag, '#jogos-testar-baralho');
+  await esperar('o começar do teste abriu', () => aberto(pag, 'modal-jogo-comecar'), Boolean, 5000);
+  conf('a janela de começar abre em modo teste com o aviso e a Nath (N) ligada',
+    [await texto(pag, '#titulo-modal-jogo-comecar'), await existe(pag, '#jogo-aviso-teste'), await texto(pag, '#jogo-comecar'), await texto(pag, '[data-quem="professora"] .jc-fig')],
+    ['Jogo teste', true, 'Começar teste', 'N']);
+  await semTransbordo(pag, '#modal-jogo-comecar .modal', 'o começar do modo teste a 1280 x 800');
+  await clicar(pag, '#jogo-comecar');
+  await esperar('a Trilha de teste abriu', () => aberto(pag, 'modal-jogo-trilha'), Boolean, 5000);
+  conf('a Trilha de teste mostra o selo Modo teste, o dado frontal e o peão N da Nath',
+    [await texto(pag, '#jt-badge-teste'), await attr(pag, '#jt-dado-giro', 'data-modo'),
+     await pag.evaluate(() => Array.from(document.querySelectorAll('#jogo-trilha .jt-peao')).map(g => g.textContent.trim()).sort())],
+    ['Modo teste', 'frontal', ['N', 'T']]);
+  await clicar(pag, '#jt-rolar');
+  await esperar('o dado do teste parou', () => existe(pag, '#jt-tirou'), Boolean, 5000);
+  const faceTeste = await pag.evaluate(() => ({
+    face: Number(document.querySelector('#jt-dado-giro').getAttribute('data-face')),
+    pintas: document.querySelectorAll('#jt-dado-giro .jt-t-dado-pinta').length,
+    modo: document.querySelector('#jt-dado-giro').getAttribute('data-modo')
+  }));
+  conf('no teste, o dado para frontal com o número exato de pintas', [faceTeste.modo, faceTeste.pintas === faceTeste.face && faceTeste.face >= 1 && faceTeste.face <= 6], ['frontal', true]);
+  await pausar(pag);
+  await clicar(pag, '#jt-encerrar');
+  await esperar('o fim do teste abriu', () => aberto(pag, 'modal-jogo-fim'), Boolean, 5000);
+  conf('o fim do teste não oferece Pôr no relato e tem Fechar e Testar de novo',
+    [await existe(pag, '#jogo-fim-aviso-teste'), await existe(pag, '#jogo-fim-relato'), await existe(pag, '#jogo-fim-teste-fechar'), await existe(pag, '#jogo-fim-teste-novo')],
+    [true, false, true, true]);
+  await clicar(pag, '#jogo-fim-teste-fechar');
+  await esperar('o fim do teste fechou', () => aberto(pag, 'modal-jogo-fim'), v => !v, 5000);
+  const ajustesDepoisTeste = JSON.stringify((await banco(pag)).ajustes);
+  const partidaTesteNoStorage = await pag.evaluate(() => localStorage.getItem('jogo-partida:__teste__'));
+  conf('o modo teste não alterou nenhuma chave em db.ajustes nem deixou lixo no localStorage',
+    [ajustesDepoisTeste === ajustesAntesTeste, partidaTesteNoStorage], [true, null]);
+  // também pela lista de Jogos (botão Testar jogo no rodapé)
+  await clicar(pag, '#jogos-voltar');
+  await esperar('a lista de Jogos', () => existe(pag, '#jogos-testar'), Boolean, 5000);
+  conf('na lista de Jogos, o botão Testar jogo está disponível', await texto(pag, '#jogos-testar'), 'Testar jogo');
+  // prévia no modo teste: baralho com 0 aprovadas (para_conferir + 1 fora) permite começar e nunca grava
+  const previaOk = await pag.evaluate(async () => {
+    const d = await Store.carregar();
+    const base = JSON.parse(JSON.stringify(d.ajustes['jogo:baralho:' + Object.keys(d.ajustes).find(k => k.indexOf('jogo:baralho:') === 0).slice('jogo:baralho:'.length)]));
+    base.baralho.id = 'previa-zero';
+    base.baralho.titulo = 'Baralho em prévia';
+    base.cartas = base.cartas.slice(0, 4);
+    d.ajustes['jogo:baralho:previa-zero'] = base;
+    d.ajustes['jogo:aprovacao:previa-zero'] = Jogos.mudarAprovacao(base, null, { [base.cartas[0].id]: 'fora' });
+    await Store.salvar(d);
+    return JSON.stringify(d.ajustes);
+  });
+  await H.abrirApp(pag, amb.ORIGEM);
+  await H.irParaAba(pag, 'biblioteca');
+  await esperar('atalho Jogos (prévia)', () => existe(pag, '#bib-jogos-topo, #bib-abrir-jogos'), Boolean, 8000);
+  await pag.evaluate(() => { const b = document.querySelector('#bib-jogos-topo, #bib-abrir-jogos'); b.click(); });
+  await esperar('baralho em prévia na lista', () => existe(pag, '.jg-baralho[data-baralho="previa-zero"]'), Boolean, 8000);
+  await clicar(pag, '.jg-baralho[data-baralho="previa-zero"]');
+  await esperar('botão testar prévia', () => existe(pag, '#jogos-testar-baralho'), Boolean, 5000);
+  await clicar(pag, '#jogos-testar-baralho');
+  await esperar('começar prévia abriu', () => aberto(pag, 'modal-jogo-comecar'), Boolean, 5000);
+  const btnPreviaHabilitado = await pag.$eval('#jogo-comecar', b => !b.disabled);
+  await clicar(pag, '#jogo-comecar');
+  await esperar('Trilha em prévia abriu', () => aberto(pag, 'modal-jogo-trilha'), Boolean, 5000);
+  const cartasPrevia = await texto(pag, '#jt-monte-conta');
+  await pausar(pag);
+  await clicar(pag, '#jt-continuar-depois');
+  await esperar('Trilha prévia fechou', () => aberto(pag, 'modal-jogo-trilha'), v => !v, 5000);
+  const previaDepois = JSON.stringify((await banco(pag)).ajustes);
+  conf('modo teste em prévia (0 aprovadas, 1 fora) libera Começar, exclui a fora (3 cartas) e não altera db.ajustes',
+    [btnPreviaHabilitado, cartasPrevia, previaDepois === previaOk], [true, '3 cartas no monte', true]);
+  // exclusão de aluno em cascata NÃO apaga o boneco salvo da Nath (jogo:avatar:professora)
+  const profSobrevive = await pag.evaluate(async () => {
+    const d = await Store.carregar();
+    d.alunos.push({ id: 'a-temp', nome: 'Temp Teste', ativo: true, precos: [] });
+    d.ajustes['jogo:avatar:professora'] = Jogos.mudarAvatar(null, { boneco: Jogos.sortearBoneco('nath-j6') }, new Date());
+    d.ajustes['jogo:avatar:a-temp'] = Jogos.mudarAvatar(null, { boneco: Jogos.sortearBoneco('temp-j6') }, new Date());
+    await Store.salvar(d);
+    const novo = await Store.excluirAlunoEmCascata(d, 'a-temp');
+    return { temProf: !!novo.ajustes['jogo:avatar:professora'], temTemp: !!novo.ajustes['jogo:avatar:a-temp'] };
+  });
+  conf('excluir um aluno em cascata apaga o boneco do aluno e preserva o boneco da Nath (jogo:avatar:professora)',
+    profSobrevive, { temProf: true, temTemp: false });
   conf('nenhum erro de página', pag.errosDePagina, []);
   if (MODO) conf('o veneno ' + MODO + ' foi visto', vistos.indexOf(MODO) >= 0, true);
 })().then(() => H.fim(amb)(), e => H.fim(amb)(e));

@@ -466,7 +466,7 @@ const malformados = [
   ['cor de cabelo fora da paleta', { corCabelo: '#123456' }], ['camisa desconhecida', { camisa: 'xadrez' }], ['lisa com duas cores', { camisa: 'lisa', cores: ['#FF7A59', '#FFC533'] }],
   ['listrada com uma cor', { cores: ['#FF7A59'] }], ['listrada com quatro cores', { cores: ['#FF7A59', '#FFC533', '#2DBE8F', '#4DA8FF'] }],
   ['cor de camisa fora da paleta', { cores: ['#FF7A59', 'red'] }], ['cor que tenta escapar do atributo', { cores: ['#FF7A59', '#FFC533" onload="x'] }],
-  ['óculos desconhecidos', { oculos: 'escuro' }], ['acessório desconhecido', { acessorio: 'laco' }],
+  ['óculos desconhecidos', { oculos: 'escuro' }], ['acessório desconhecido', { acessorio: 'capa' }],
   ['acessório sem cor', { acessorio: 'bone' }], ['acessório com cor fora da paleta', { acessorio: 'fone', corAcessorio: '#000000' }]
 ];
 const recusados = malformados.filter(m => J.normalizarBoneco(Object.assign({}, ANA_B, m[1])) === null).map(m => m[0]);
@@ -482,6 +482,18 @@ J.CORTES.forEach(cabelo => J.OCULOS.forEach(oculos => J.ACESSORIOS.forEach(acess
   if (/^<svg[^>]*viewBox="0 0 120 132"/.test(svg) && /clipPath/.test(svg) && /<ellipse cx="60" cy="57"/.test(svg)) desenhados++;
 })));
 conf('todas as ' + combos + ' combinações de corte, óculos e acessório desenham', desenhados, combos);
+// J6: os novos cortes femininos, acessórios e a cobertura da coroa (sem faixa careca acima de y=25)
+conf('os 11 cortes (incluindo ondulado, chanel, rabo e maria_chiquinha) e os 5 acessórios (incluindo laco e tiara) estão nas listas',
+  [J.CORTES.length, ['ondulado', 'chanel', 'rabo', 'maria_chiquinha'].every(k => J.CORTES.indexOf(k) >= 0),
+   J.ACESSORIOS.length, ['laco', 'tiara'].every(k => J.ACESSORIOS.indexOf(k) >= 0)], [11, true, 5, true]);
+{
+  const semCoroa = J.CORTES.filter(corte => {
+    const svg = J.desenharBoneco({ pele: 1, cabelo: corte, corCabelo: '#6B4423', camisa: 'lisa', cores: ['#4DA8FF'], oculos: null, acessorio: null, corAcessorio: null });
+    // nenhum corte usa a curva antiga yCtrl=18..22 que ficava abaixo de y=25; todos cobrem a coroa acima do topo da cabeça
+    return /M30 54 C(?:27 18|30 22)/.test(svg) || /M31 50 C30 22/.test(svg);
+  });
+  conf('nenhum corte usa a curva baixa que deixava o topo da cabeça exposto', semCoroa, []);
+}
 const d1 = J.desenharBoneco(ANA_B), d2 = J.desenharBoneco(ANA_B);
 conf('dois desenhos do mesmo boneco na mesma tela têm recortes de id diferente', (d1.match(/clipPath id="([^"]+)"/) || [])[1] !== (d2.match(/clipPath id="([^"]+)"/) || [])[1], true);
 conf('boneco inválido não desenha nada (fica o círculo com a inicial)', J.desenharBoneco({ pele: 9 }), '');

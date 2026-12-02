@@ -5466,19 +5466,28 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-t-dado-anel { fill: var(--jogo-papel); fill-opacity: .55; stroke: var(--jogo-dado-anel); stroke-width: 5; }
 #modal-jogo-trilha .jt-dado-alvo:focus-visible .jt-t-dado-anel { stroke-width: 9; }
 #modal-jogo-trilha .jt-t-dado-frente { fill: var(--jogo-dado-frente); }
+#modal-jogo-trilha .jt-t-dado-borda { stroke: var(--jogo-dado-contorno); }
 #modal-jogo-trilha .jt-t-dado-topo { fill: var(--jogo-dado-topo); }
 #modal-jogo-trilha .jt-t-dado-lado { fill: var(--jogo-dado-lado); }
 #modal-jogo-trilha .jt-t-dado-corpo { fill: var(--jogo-dado-lado); stroke: var(--jogo-dado-contorno); }
 #modal-jogo-trilha .jt-t-dado-pinta { fill: var(--jogo-dado-pinta); }
 #modal-jogo-trilha .jt-t-dado-sombra { fill: var(--jogo-dado-sombra); }
+#modal-jogo-trilha .jt-t-dado-raios { stroke: var(--jogo-sol); opacity: .9; }
 #modal-jogo-trilha .jt-dado-giro { transform-box: fill-box; transform-origin: center; }
-#modal-jogo-trilha .jt-dado-giro.jt-girando { animation: jt-gira 700ms ease-out; }
+#modal-jogo-trilha .jt-dado-giro.jt-girando { animation: jt-gira 760ms cubic-bezier(.22, .68, .35, 1); }
+#modal-jogo-trilha .jt-dado-giro.jt-dado-pousou { animation: jt-pousa 240ms cubic-bezier(.22, 1, .36, 1); }
 @keyframes jt-gira {
-  0% { transform: rotate(0) translate(0, 0); }
-  25% { transform: rotate(-160deg) translate(-8px, -14px); }
-  50% { transform: rotate(-330deg) translate(6px, -6px); }
-  75% { transform: rotate(-400deg) translate(-3px, 2px); }
-  100% { transform: rotate(-360deg) translate(0, 0); }
+  0% { transform: translate(0, 0) rotate(0) scale(1); }
+  18% { transform: translate(-10px, -28px) rotate(-135deg) scale(1.12); }
+  42% { transform: translate(12px, -32px) rotate(-295deg) scale(1.15); }
+  68% { transform: translate(-6px, -10px) rotate(-420deg) scale(1.06); }
+  86% { transform: translate(2px, 5px) rotate(-370deg) scale(1.07, .93); }
+  100% { transform: translate(0, 0) rotate(-360deg) scale(1); }
+}
+@keyframes jt-pousa {
+  0% { transform: scale(1.10, .90); }
+  55% { transform: scale(.97, 1.04); }
+  100% { transform: scale(1); }
 }
 /* o peão no circuito anda pela animação (Web Animations), sem a transição do J2 */
 #modal-jogo-trilha .jt-circuito .jt-peao { transition: none; }
@@ -5501,10 +5510,11 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   #modal-jogo-trilha .jt-com-circuito .jt-lado .jt-fala { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #modal-jogo-trilha .jt-dado-giro.jt-girando { animation: none; }
+  #modal-jogo-trilha .jt-dado-giro.jt-girando, #modal-jogo-trilha .jt-dado-giro.jt-dado-pousou { animation: none; }
   #modal-jogo-trilha .jt-t-acesa { transition: none; }
 }
-#modal-jogo-trilha .jt-menos-movimento .jt-dado-giro.jt-girando { animation: none; }
+#modal-jogo-trilha .jt-menos-movimento .jt-dado-giro.jt-girando,
+#modal-jogo-trilha .jt-menos-movimento .jt-dado-giro.jt-dado-pousou { animation: none; }
 
 /* ==================== jogos (J5): as figurinhas, a ajuda e o duelo ==================== */
 /* Os tokens do J5 (a casa de duelo e a figurinha), em cada visual. A figurinha
@@ -5671,3 +5681,11 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 .jal-abrir { flex: none; }
 #modal-jogo-comecar .jc-album-ic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--fio); color: var(--navy); }
 #modal-jogo-comecar .jc-album-ic .jt-ic { width: 28px; height: 28px; }
+/* J6: o modo teste (sem abrir aula) */
+#modal-jogos .jg-testar, #modal-jogos .jg-testar-baralho { display: inline-flex; align-items: center; gap: 8px; }
+#modal-jogos .jg-testar .jt-ic, #modal-jogos .jg-testar-baralho .jt-ic { width: 1.15em; height: 1.15em; flex: none; }
+#modal-jogos .jg-testar-baralho { width: 100%; justify-content: center; }
+#modal-jogo-comecar .jc-aviso-teste, #modal-jogo-fim .jc-aviso-teste { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--raio);
+  background: var(--fundo-leve); border: 1px solid var(--fio); color: var(--navy); font-size: var(--letra-14); overflow-wrap: anywhere; }
+#modal-jogo-trilha .jt-badge-teste { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px;
+  background: var(--jogo-sol); color: var(--jogo-sol-texto); font: var(--jogo-peso-forte) var(--jogo-l-apoio)/1.1 var(--jogo-fonte-titulo); }
