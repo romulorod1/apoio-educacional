@@ -18,7 +18,9 @@
    - ISSUE-09: o balão da Pipa sem repetir o cartão "Tirou" (mexe na linha de status: prova junto);
    - ISSUE-08: legenda em uma linha a 1280 x 800 (ou só os tipos presentes);
    - largada com dois peões a 1024 x 640 (a bandeira some);
-   - tokens mortos `--jogo-agua` e `--jogo-ponte-corrimao`.
+   - tokens mortos `--jogo-agua` e `--jogo-ponte-corrimao`;
+   - prova do tamanho do peão no meio do pouso numa casa dividida (achado C da segunda revisão): pôr a Nath numa casa, fazer a Ana pousar nela com movimento normal e comparar a escala computada logo depois do pouso e no fim da animação;
+   - no sóbrio, a ponte segue com contraste baixo contra o fundo (cerca de 1,4:1); quem a sinaliza são as setas.
 5. **Medir no tablet real** o tempo de quadro do pulo (`--desempenho` da prova do circuito) e o toque.
 
 ## Para continuar, carregue

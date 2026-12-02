@@ -37743,7 +37743,9 @@
           var q = { p0: de, p1: depois, c: { x: (de.x + depois.x) / 2 + (g.larg / 2 - (de.x + depois.x) / 2) * 0.25, y: (de.y + depois.y) / 2 + (g.alt / 2 - (de.y + depois.y) / 2) * 0.25 - 70 } };
           anim.timers.push(setTimeout(function () {
             var quadros = [];
-            for (var s = 0; s <= 10; s++) { var p = pontoNaCurva(q, s / 10); quadros.push({ transform: transformDoPeao(p) }); }
+            // a escala vai junto no voo (pousar numa casa dividida não pula de tamanho no fim)
+            var e0 = de.escala || 1, e1 = depois.escala || 1;
+            for (var s = 0; s <= 10; s++) { var p = pontoNaCurva(q, s / 10); p.escala = e0 + (e1 - e0) * s / 10; quadros.push({ transform: transformDoPeao(p) }); }
             anim.movendo.push(no.animate(quadros, { duration: VOO_DA_PONTE_MS, easing: 'ease-in-out' }));
             if (pouso) pouso.arrumar();
             colocarPeao(no, depois);
@@ -37898,7 +37900,7 @@
     // (a sorte, o descanso e a largada não têm carta: ali a regra do acerto não vale e não aparece)
     if (premioDaCasa) lado.appendChild(el('div', { class: 'jt-cartao jt-regra' }, [
       el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic ok' }, [iconeDoJogo('certo')]), el('span', {}, [el('b', { texto: 'Acertou: ' }), premioDaCasa])]),
-      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic' }, [iconeDoJogo('volta')]), el('span', {}, [el('b', { texto: 'Errou: ' }), 'fica na casa, não volta'])])
+      el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic' }, [iconeDoJogo('volta')]), el('span', {}, [el('b', { texto: 'Errou: ' }), e.dado && e.dado.tipo === 'duelo' ? 'não anda mais, e ninguém volta' : 'fica na casa, não volta'])])
     ]));
     var placar = el('div', { class: 'jt-cartao jt-placar', id: 'jt-placar' });
     e.jogadores.forEach(function (j) {

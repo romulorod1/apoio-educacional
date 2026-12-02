@@ -41,6 +41,18 @@ A segunda rodada da revisão cega sobre o depois corrigido NÃO foi feita (econo
 | tokens mortos (`--jogo-agua`, `--jogo-ponte-corrimao`) | menor | não removidos (blocos antigos; sem efeito) |
 | fundos claros parecidos (desafio e descanso; assunto azul e duelo) | menor | registrado; quem diferencia é o ícone e a borda (o descanso tem borda tracejada) |
 
+## Segunda rodada da revisão adversarial (sobre a correção, cabeça 5f0753e)
+
+Confirmou os achados 1, 2, 3, 4, 6 e 8 corrigidos e conferiu sem defeito o movimento reduzido, a casa de partida dividida, o duelo e a ajuda com `outros`, o pular animação e o anel da vez. Três achados menores novos:
+
+| achado | feito |
+|---|---|
+| A. o voo da ponte ainda trocava de tamanho no fim ao pousar em casa dividida | a escala é interpolada nos quadros do voo |
+| B. no duelo, "Errou: fica na casa" não vale para quem rolou (ele anda até a casa do duelo) | no duelo: "Errou: não anda mais, e ninguém volta" |
+| C. o tamanho do peão no pouso (durante a animação) não tem prova | pendente: a 5b mede o repouso (dentro da casa, menor), não o meio da animação |
+
+Veredito dela: aprova com ressalvas (as três acima, todas menores).
+
 ## Os ISSUE do diagnóstico
 
 | ISSUE | situação | prova |
