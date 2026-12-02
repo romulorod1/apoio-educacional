@@ -37900,7 +37900,7 @@
     /* A regra do acerto e do erro aparece na hora em que vale: com o dado
      * parado e a carta para abrir (antes ficava fixa, um cartão a mais
      * competindo com a vez e o placar o tempo todo). */
-    var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado', chegada: 'anda o dado', desafio: 'anda o dado + 2',
+    var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado', chegada: 'completa as voltas', desafio: 'anda o dado + 2',
       atalho: acertoDoDado(e).ponte ? 'cruza a ponte' : 'anda o dado', duelo: 'quem acertar anda 1' }[e.dado.tipo] : null;
     // (a sorte, o descanso e a largada não têm carta: ali a regra do acerto não vale e não aparece)
     if (premioDaCasa) lado.appendChild(el('div', { class: 'jt-cartao jt-regra' }, [

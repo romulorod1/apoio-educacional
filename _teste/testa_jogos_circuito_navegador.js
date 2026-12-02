@@ -676,6 +676,29 @@ const peao = (pag, k) => pag.evaluate(i => {
   conf('a carta da casa de assunto com o dado 2 vale 2 casas', await texto(pag, '#jt-premio'), 'Vale 2 casas');
   await responderCerto(pag, PORID[await attr(pag, '#jt-carta', 'data-carta')]);
   await vezPronta(pag, 12000);
+  /* O custo da dica sai da conta do motor (a carta fr-01 é a que tem dica):
+   * no assunto com o dado 1, o acerto anda 1 com ou sem a dica; no desafio
+   * com o dado 3, a dica tira 1 casa. */
+  const comDica = (pos, valor, casa, nivel) => "var e = p.estado; e.posicoes = { ana: " + pos + ", professora: 0 }; e.vez = 0; e.aberta = null; e.voltam = [];" +
+    " e.monte = ['fr-01'].concat(e.monte.filter(function (x) { return x !== 'fr-01'; })); e.cartas['fr-01'] = { a: 0, n: '" + nivel + "', t: 'alternativas' };" +   // o monte sorteado pode não ter a fr-01: ela entra aqui
+    " e.dado = { valor: " + valor + ", jogadorId: 'ana', de: " + pos + ", destino: " + (pos + valor) + ", tipo: e.circuito[" + casa + "].tipo, casa: " + casa + " };";
+  await mexerNaPartida(pag, comDica(0, 1, 1, 'regular'));
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('no assunto com o dado 1, a carta com dica diz que aqui a dica não tira casa', [await attr(pag, '#jt-carta', 'data-carta'), await texto(pag, '#jt-premio'), await texto(pag, '#jt-dica-custo')],
+    ['fr-01', 'Vale 1 casa', 'aqui a dica não tira casa']);
+  await responderCerto(pag, PORID['fr-01']);
+  await vezPronta(pag, 12000);
+  await mexerNaPartida(pag, comDica(3, 3, 6, 'aprofundamento'));
+  await clicar(pag, '#jt-abrir-carta');
+  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 5000 });
+  conf('no desafio com o dado 3, a mesma carta diz que a dica vale 1 casa a menos', [await attr(pag, '#jt-carta', 'data-carta'), await texto(pag, '#jt-dica-custo')], ['fr-01', 'a dica vale 1 casa a menos']);
+  await responderCerto(pag, PORID['fr-01']);
+  await vezPronta(pag, 12000);
+  // a chegada: acertar completa as voltas, e a regra diz isso
+  await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: e.meta - 2, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 6, jogadorId: 'ana', de: e.meta - 2, destino: e.meta, tipo: 'chegada', casa: 0 };");
+  conf('na chegada, a regra diz "Acertou: completa as voltas"', /^Acertou: completa as voltas\s*Errou/.test(await texto(pag, '#jt-lado .jt-regra') || ''), true);
+  await mexerNaPartida(pag, "p.estado.dado = null; p.estado.posicoes = { ana: 0, professora: 0 };");
   await mexerNaPartida(pag, "var e = p.estado; var s = e.circuito.findIndex(function (c) { return c.tipo === 'sorte'; }); e.posicoes = { ana: s - 2, professora: 0 }; e.vez = 0; e.aberta = null; " +
     "e.dado = { valor: 2, jogadorId: 'ana', de: s - 2, destino: s, tipo: 'sorte', casa: s };");
   conf('na sorte (sem carta), a regra do acerto não aparece', [await existe(pag, '#jt-tirou'), await existe(pag, '#jt-lado .jt-regra')], [true, false]);
