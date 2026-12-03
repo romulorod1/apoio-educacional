@@ -38114,7 +38114,7 @@
       var fim = jogoTrilha.partida.estado.fim;
       if (fim) { if (fim.motivo === 'chegada') festaDoFimNoMundo(); else irParaOFim(); }
     };
-    var ate = reduzir ? 600 : t + 120;
+    var ate = reduzir ? 450 : t + 120;   // menos movimento: os números do caminho ficam à vista 450 ms
     anim.timers.push(setTimeout(anim.fim, ate));
   }
   function textoSvg(t) { return String(t).replace(/[<>&"]/g, ''); }

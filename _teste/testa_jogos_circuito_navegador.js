@@ -289,7 +289,10 @@ const peao = (pag, k) => pag.evaluate(i => {
   const n = document.getElementById('jt-peao-' + i);
   if (!n) return null;
   const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(n.style.transform || '');
-  return { x: m ? Number(m[1]) : null, y: m ? Number(m[2]) : null, animando: n.getAnimations ? n.getAnimations().filter(a => a.playState === 'running').length : 0 };
+  /* animando = animações de DESLOCAMENTO (transform) correndo no peão. Com menos movimento o personagem do mundo
+   * esmaece e reaparece na casa nova (só opacidade, 12-GAME-POLISH 9.3): isso não é movimento e não conta. */
+  return { x: m ? Number(m[1]) : null, y: m ? Number(m[2]) : null, animando: n.getAnimations ? n.getAnimations().filter(a => a.playState === 'running' &&
+    (!a.effect || !a.effect.getKeyframes || a.effect.getKeyframes().some(q => q.transform !== undefined))).length : 0 };
 }, k);
 
 (async function () {

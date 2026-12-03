@@ -185,7 +185,7 @@ O crítico achou 9 itens ALTO. **Esta seção vence as tabelas acima onde elas d
 | M | marcos: duas bandeiras enfraquecem o "único"; peixe é sprite novo | Floresta: a bandeira do acampamento ganha uma fita por volta completa (a história se acumula); Montanha: luz na boca da caverna (casa com o segredo do eco), sem bandeirinha; Rio: névoa e brilho que corre, sem peixe |
 | M | a aura do Vale disputa com o destino | hierarquia: destino e vez acima de gesto de marco, gesto acima de ambiente; a aura em repouso é a mais fraca |
 | M | neve e brilho por cima das casas | o ambiente mora ABAIXO do SVG das casas: nada passa por cima de casa, número ou personagem |
-| M | movimento reduzido: "vai direto" é teletransporte | o personagem esmaece na casa de saída e aparece na de chegada (200 ms, só opacidade), e os números do caminho ficam 600 ms |
+| M | movimento reduzido: "vai direto" é teletransporte | o personagem esmaece na casa de saída e aparece na de chegada (200 ms, só opacidade), e os números do caminho ficam 450 ms |
 | M | retrato com pintura própria pede coordenadas próprias | sim: a tabela de centros do retrato é a da paisagem transformada (0,8 e 1,156), e marcos e segredos usam a mesma transformação. Enquanto não houver pintura própria, o retrato mostra a composição de paisagem inteira, SEM esticar |
 | M | branco sobre coral sem medida; barra de volta só por cor | medir e registrar em `TOKENS.md`; a barra de volta continua barra, com o personagem na ponta |
 | B | luz que corre na ponte não tem finalidade; neve que muda com alguém na Montanha ninguém lê | cortadas |
@@ -230,8 +230,8 @@ Lentes cegas (Sonnet, só folhas de quadros e quadros das gravações): UI e gam
 | os selos mostravam a região de quem jogaria depois, sem dizer de quem (UX, professora) | **corrigido:** acompanham quem anda e levam o nome |
 | o cartão "Tirou" não dizia de quem era o dado (UX) | **corrigido:** "Ana vai para..." |
 | a Pipa repetia o acerto e o erro (UI, UX, professora) | **corrigido:** calada quando o cartão ou a carta já dizem |
-| com menos movimento o personagem "pulava" sem marca (UI) | **corrigido:** os números do caminho ficam 600 ms e ele esmaece na casa nova |
-| a placa do Vale era coberta pelo nome de quem parava embaixo (UI, UX, adversarial) | **corrigido:** mudou de lugar |
+| com menos movimento o personagem "pulava" sem marca (UI) | **corrigido:** os números do caminho ficam 450 ms e ele esmaece na casa nova |
+| a placa do Vale era coberta pelo nome de quem parava embaixo (UI, UX) | **corrigido:** mudou de lugar |
 | a luz da tarde tirava contraste (UI) | **corrigido:** mais leve (ainda por baixo das casas) |
 | respirar e piscar em SVG acordam todo quadro (front-end, ALTO) | **corrigido:** só no personagem da vez, e parados durante o lance |
 | leitura de layout no quadro do pouso (front-end) | **corrigido:** reinício em dois quadros, sem ler layout |
@@ -293,6 +293,20 @@ Máquina: o computador do dono, Chrome sem interface pelo `_teste/_valida_mundo.
 
 Leitura: **com a CPU 4x, todo momento fica na mediana de 16,7 ms e no p95 abaixo de 17 ms** (o alvo era p95 abaixo de 20). Com 6x, o p95 chega a 33 ms em metade dos momentos (meio quadro perdido de cada 20) e o retrato a 6x perde quadros até parado: é o caso mais pesado (moldura de 800 px de largura em escala 1,5, cerca de 1200 px físicos de pintura e ambiente). Os piores quadros isolados (83 a 150 ms) caem no redesenho do painel no começo e no fim do lance (INFERÊNCIA pela posição no tempo), não na caminhada. **Ação se o tablet confirmar o retrato pesado:** cortar o ambiente pela metade em pé, e medir sem o recorte arredondado da moldura (achado da lente de front-end).
 
+**Depois das correções da lente de front-end** (respirar e piscar só no personagem da vez e parados no lance, números do caminho no SVG dos personagens, reinício sem ler layout), re-medido no caso mais pesado: **em pé, CPU 6x**, o p95 caiu de 33 ms para 17 ms em parado, dado, caminhada, região, erro, volta e fim (ponte e baú seguem em 33 ms); deitado a 4x, tudo com p95 abaixo de 17 ms.
+
+| momento (800x1280, CPU 6x, depois) | mediana / p95 / pior / acima de 33 ms |
+|---|---|
+| parado | 16,7 / 16,9 / 50 / 1 |
+| dado | 16,7 / 16,9 / 50 / 2 |
+| caminhada | 16,7 / 16,9 / 117 / 6 |
+| região | 16,7 / 17,0 / 100 / 9 |
+| ponte | 16,7 / 33,3 / 117 / 11 |
+| baú | 16,7 / 33,3 / 84 / 4 |
+| erro | 16,7 / 16,9 / 133 / 5 |
+| volta | 16,7 / 16,9 / 67 / 4 |
+| fim | 16,7 / 17,0 / 133 / 7 |
+
 ### 12.2 Peso e memória
 
 | item | MEDIDO |
@@ -313,6 +327,6 @@ Bancada `_teste/_valida_mundo.js longa`: a mesma página jogando sem parar (rola
 Leitura:
 - **O som continuou funcionando** a sessão inteira (as notas sobem a cada minuto) e a página não travou nem deu erro.
 - **Os nós no documento ficam estáveis** (cerca de 2.000): o mundo não acumula peças na tela.
-- **Os nós totais e os ouvintes crescem com o jogo** (cerca de 900 nós e 60 ouvintes por minuto de jogo, e param quando o jogo para), e **crescem igual no tabuleiro de antes (do meio), que esta etapa não tocou**: é comportamento anterior ao polimento, provavelmente nós destacados do painel que a coleta forçada do Chrome não recolhe na hora (INFERÊNCIA). O heap de JavaScript cresce pouco (0,1 MB por minuto). Fica como investigação à parte, com instantâneo de memória, antes de afirmar vazamento.
+- **Os nós totais e os ouvintes crescem com o jogo** (cerca de 900 nós e 60 ouvintes por minuto de jogo, e param quando o jogo para), e **crescem igual no tabuleiro de antes (do meio), que esta etapa não tocou** (salvo o transform dos peões, que passou a levar `scale(1)` sempre, com o mesmo desenho): é comportamento anterior ao polimento, provavelmente nós destacados do painel que a coleta forçada do Chrome não recolhe na hora (INFERÊNCIA). O heap de JavaScript cresce pouco (0,1 MB por minuto). Fica como investigação à parte, com instantâneo de memória, antes de afirmar vazamento.
 - **Limite honesto:** a meta era 20 a 30 minutos. As rodadas de 25 minutos pararam na troca de partida da bancada (o descarte do resultado e o começar de novo pela tela), sem relação com o jogo; a bancada ganhou teto de 45 s por jogada e registro de onde trava. Os 6 minutos contínuos acima cobrem 4 partidas. A sessão de 20 a 30 minutos fica para o tablet (roteiro da seção 11) ou para uma bancada que comece cada partida pelo modo teste.
 
