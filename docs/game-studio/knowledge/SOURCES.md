@@ -174,3 +174,32 @@ O detalhe de cada uma (o que a página diz, o princípio tirado e o que não cop
 | S34 | narrativa ambiental | https://gamedesignskills.com/game-design/environmental-storytelling/ | NÃO ACESSADA (403) | sem princípio extraído |
 
 Não achado: entrevista de quem desenhou os tabuleiros do Mario Party; iluminação e camadas do Rayman Legends; qualquer fonte sobre Rayman Adventures; o caminho pintado do Kingdom Rush Origins.
+
+## Fontes da etapa de Game Polish (03/12/2026)
+
+LIDO = página aberta pelo subagente de pesquisa (o leitor devolve um resumo); BUSCA = só o resultado de busca. Síntese e decisões: `games/trilha-de-cartas/12-GAME-POLISH.md`, seção 9.
+
+| id | tema | fonte | estado | o que se tirou |
+|---|---|---|---|---|
+| S35 | excesso de juice | https://www.gamedeveloper.com/design/6-mistakes-that-ll-drain-the-juice-out-of-your-game | LIDO | cena parada parece morta; hierarquia de efeitos |
+| S36 | excesso de juice | https://wayline.io/blog/the-perils-of-over-juicing | LIDO | repetição gasta o impacto; tirar tudo e ver se diverte |
+| S37 | game feel | https://arxiv.org/abs/2011.09201 | LIDO | juice como polimento de amplificação a serviço da clareza |
+| S38 | 12 princípios | https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation | LIDO | antecipação, arco, amassar com volume constante, "moving hold" |
+| S39 | 12 princípios em interface | https://ixdf.org/literature/article/ui-animation-how-to-apply-disney-s-12-principles-of-animation-to-ui-design | LIDO | exagero com contenção |
+| S40 | duração de animação | https://www.nngroup.com/articles/animation-duration/ | LIDO | 100 a 500 ms; 500 ms começa a arrastar; entrada mais longa que a saída |
+| S41 | tokens de movimento | https://github.com/material-components/material-components-android/blob/master/docs/theming/Motion.md | LIDO | durações de 50 a 1000 ms e curvas padrão |
+| S42 | apps para criança | https://developers.google.com/building-for-kids/designing-engaging-apps | LIDO | retorno positivo no erro e volta rápida à atividade |
+| S43 | som em jogo infantil | https://www.gamedeveloper.com/audio/the-sound-of-money-down-the-potty-common-audio-mistakes-in-kids-games | LIDO | sem laço sem fim, sem erro gritado |
+| S44 | variação de tom | https://www.gamedeveloper.com/audio/the-power-of-pitch-shifting | LIDO | variar o tom reduz a fadiga |
+| S45 | microinterações | https://builtin.com/design-ux/microinteractions | LIDO (segunda mão de Saffer) | gatilho, regras, retorno, laços e modos |
+| S46 | desempenho de animação | https://web.dev/articles/animations-guide | LIDO | só transform e opacity |
+| S47 | imagem | https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/decode | LIDO | decodificar antes de mostrar |
+| S48 | aba oculta | https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event | LIDO | pausar áudio e laços |
+| S49 | movimento reduzido | https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion | LIDO | trocar deslocamento por esmaecer |
+| S50 | áudio no Chrome | https://developer.chrome.com/blog/autoplay | LIDO | contexto nasce suspenso e retoma no gesto |
+| S51 | envelope de áudio | https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime | LIDO | rampa exponencial não chega a zero |
+| S52 | desempenho do Web Audio | https://padenot.github.io/web-audio-perf/ | LIDO | latência de 12 a 150 ms no Android barato |
+| S53 | marcos | https://cs.wellesley.edu/~pmwh/mvmap/papers/open_world_elements/open_world_elements.html | LIDO | orientação por marcos, fixos e visíveis de longe |
+| S54 | narrativa ambiental | https://www.gamedeveloper.com/design/environmental-storytelling-creating-immersive-3d-worlds-using-lessons-learned-from-the-theme-park-industry | LIDO | causa e efeito; detalhe rico que atrai |
+| S55 | elogio e mentalidade | Mueller e Dweck (1998), JPSP 75:33-52 | BUSCA | elogio ao esforço, nunca à inteligência |
+| S56 | retorno formativo | Hattie e Timperley (2007) | BUSCA | para onde vou, como estou, o que vem |

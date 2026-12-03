@@ -1,6 +1,6 @@
 # 12. Game Polish: do mundo bonito ao jogo prazeroso
 
-**Estado: especificação para crítica (03/12/2026).** Base: o baseline A aprovado pelo dono (documento 11, seção 10) e o ramo `jogos/mundo-polimento`. Regras, ritmo e pedagogia do `jogos.js` não mudam (28 casas, especiais, pontes 4 para 7 e 18 para 20, teto de 8, professora 2 atrás, voltas). O mundo pintado vale só no visual lúdico; o do meio e o sóbrio continuam com o tabuleiro atual.
+**Estado (03/12/2026): especificado, criticado (9.3) e implementado em duas fatias: F1 no PR #266 (o mundo no app) e F2 no PR seguinte (game feel, som, painel e desempenho; a F2 e a F3 do plano foram juntas, porque cada som é do mesmo momento da animação e as lentes precisam ver os dois).** Base: o baseline A aprovado pelo dono (documento 11, seção 10) e o ramo `jogos/mundo-polimento`. Regras, ritmo e pedagogia do `jogos.js` não mudam (28 casas, especiais, pontes 4 para 7 e 18 para 20, teto de 8, professora 2 atrás, voltas). O mundo pintado vale só no visual lúdico; o do meio e o sóbrio continuam com o tabuleiro atual.
 
 **O pedido, em uma linha:** transformar um jogo visualmente bonito em um jogo prazeroso de jogar, com refinamento e não excesso: toda animação, som ou peça nova tem uma finalidade que a criança entende ou sente.
 
@@ -185,7 +185,7 @@ O crítico achou 9 itens ALTO. **Esta seção vence as tabelas acima onde elas d
 | M | marcos: duas bandeiras enfraquecem o "único"; peixe é sprite novo | Floresta: a bandeira do acampamento ganha uma fita por volta completa (a história se acumula); Montanha: luz na boca da caverna (casa com o segredo do eco), sem bandeirinha; Rio: névoa e brilho que corre, sem peixe |
 | M | a aura do Vale disputa com o destino | hierarquia: destino e vez acima de gesto de marco, gesto acima de ambiente; a aura em repouso é a mais fraca |
 | M | neve e brilho por cima das casas | o ambiente mora ABAIXO do SVG das casas: nada passa por cima de casa, número ou personagem |
-| M | movimento reduzido: "vai direto" é teletransporte | o personagem esmaece na casa de saída e aparece na de chegada (200 ms, só opacidade), e os números do caminho ficam 600 ms |
+| M | movimento reduzido: "vai direto" é teletransporte | o personagem esmaece na casa de saída e aparece na de chegada (200 ms, só opacidade), e os números do caminho ficam 450 ms |
 | M | retrato com pintura própria pede coordenadas próprias | sim: a tabela de centros do retrato é a da paisagem transformada (0,8 e 1,156), e marcos e segredos usam a mesma transformação. Enquanto não houver pintura própria, o retrato mostra a composição de paisagem inteira, SEM esticar |
 | M | branco sobre coral sem medida; barra de volta só por cor | medir e registrar em `TOKENS.md`; a barra de volta continua barra, com o personagem na ponta |
 | B | luz que corre na ponte não tem finalidade; neve que muda com alguém na Montanha ninguém lê | cortadas |
@@ -218,9 +218,115 @@ Lentes cegas (Sonnet, só prints e PRINCIPIOS): UI visual, UX do fluxo, professo
 | casas e segredos não alcançáveis por teclado e leitor de tela (front-end) | registrado: o toque nas casas e nos segredos é enfeite que só fala; o jogo inteiro continua pelos botões |
 | 50 peças animadas sob um recorte arredondado (front-end) | medir na F2 (tempo de quadro durante a animação, CPU a 4x e 6x) antes de mudar |
 
+## 9.5 O que as revisões da F2 (PR #267) acharam e o que foi feito
+
+Lentes cegas (Sonnet, só folhas de quadros e quadros das gravações): UI e game feel; UX do fluxo e criança de 7 a 10 (as duas no mesmo agente, para economizar, em seções separadas); professora. Lente de front-end (lê o código). Revisão adversarial (Fable): aprova (e6214ad), reprova (f782a1c, um ALTO), aprova (2555e71).
+
+| achado (quem) | decisão |
+|---|---|
+| "Volta completa!" no alto parecia ser de quem estava perto do aviso (UI, UX) | **corrigido:** o aviso diz quem ("Ana completou a volta!", "Ana chegou ao Rio!") |
+| o aviso de região nunca aparecia (UI, UX, front-end) | **corrigido:** as regiões vistas nasciam no meio do lance, já com a posição nova; agora nascem com a partida aberta |
+| o fim dizia "Agora é a vez de Ana" com o botão apagado e a festa caindo (UI, UX, professora, criança) | **corrigido:** o cartão da vez vira "Ana completou a viagem!", o aviso diz o mesmo, e com menos movimento a festa fica 1,4 s no mapa antes do resultado |
+| os selos mostravam a região de quem jogaria depois, sem dizer de quem (UX, professora) | **corrigido:** acompanham quem anda e levam o nome |
+| o cartão "Tirou" não dizia de quem era o dado (UX) | **corrigido:** "Ana vai para..." |
+| a Pipa repetia o acerto e o erro (UI, UX, professora) | **corrigido:** calada quando o cartão ou a carta já dizem |
+| com menos movimento o personagem "pulava" sem marca (UI) | **corrigido:** os números do caminho ficam 450 ms e ele esmaece na casa nova |
+| a placa do Vale era coberta pelo nome de quem parava embaixo (UI, UX) | **corrigido:** mudou de lugar |
+| a luz da tarde tirava contraste (UI) | **corrigido:** mais leve (ainda por baixo das casas) |
+| respirar e piscar em SVG acordam todo quadro (front-end, ALTO) | **corrigido:** só no personagem da vez, e parados durante o lance |
+| leitura de layout no quadro do pouso (front-end) | **corrigido:** reinício em dois quadros, sem ler layout |
+| os números do caminho no SVG das casas, com filtro (front-end) | **corrigido:** passaram para o SVG dos personagens; **a revisão adversarial achou o ALTO que isso criou** (as regras ficaram no SVG antigo e os números não apagavam): corrigido, e a prova do circuito passou a ler a opacidade de um número pisado |
+| o leitor de tela não ouvia os eventos (front-end) | **corrigido:** anúncio persistente do aviso e do baú |
+| relógios do mundo não limpos no caminho do resultado (front-end) | **corrigido** |
+| pausar no lance da chegada (adversarial) | **corrigido:** vai ao resultado |
+| sons e "em parte" mudavam fora do mundo (adversarial) | **corrigido:** fora do mundo, os de antes |
+| "Porque sim, com a conta feita." no erro (professora, criança) | **não é do app:** é a explicação da carta sintética da bancada |
+| "Tirou 3" e anda 4 (professora) | **regra do motor:** com a professora 3 casas ou menos atrás, o aluno ganha 1 casa no acerto (documento de ritmo); a tela já mostra "+4 casas" no acerto. Decisão do dono se a regra deve aparecer antes da carta |
+| o fim leva à janela da professora, com diagnóstico que a criança pode ler (UX, criança) | fora desta etapa (tela de fim e texto do relato); registrado para o dono |
+| as fichas e as expressões são pequenas a 40 px (UI) | aceito como atmosfera; a expressão grande está no cartão da vez |
+| 51 peças e o recorte arredondado (front-end) | medido (seção 12): a 4x, p95 abaixo de 17 ms; a 6x em pé, perde quadros: se o tablet confirmar, reduzir o ambiente em pé |
+
 ## 10. Decisões e o que fica para o dono
 
 - O confete sai do acerto comum e fica para a volta e o fim (proporção).
-- O dado do mundo fica no painel, numa bandeja fixa no alto, grande (é o lugar de sempre: a criança aprende onde rolar); a pintura não ganha um dado por cima.
+- O dado do mundo fica no painel, no mesmo canto do cartão da vez e do "Tirou" (é o lugar de sempre: a criança aprende onde rolar); a pintura não ganha um dado por cima.
+- A câmera que se inclina para quem joga (protótipo) não foi levada ao app: com o painel e a moldura fixos, ela mexeria o mapa inteiro a cada vez, o canal mais caro e o menos informativo.
+- A pintura de retrato não foi gerada (HTTP 429 às 06:24, franquia do dia ainda gasta, sem consumo). O retrato mostra a composição de paisagem inteira, sem esticar. A tentativa pode ser refeita depois das 21:00 (a franquia volta à 00:00 UTC), com o mesmo esboço `r2.png` e o prompt `A_livro2.txt`; a decisão de usar é do dono.
 - Sem música e sem som de ambiente.
 - A pintura de retrato própria: uma passada, no máximo 1.500 neurons; se perder o encanto, fica a de paisagem adaptada.
+
+## 11. Roteiro de 10 minutos no tablet real (o que a emulação não prova)
+
+Quem: a Nathália ou o Rômulo, no tablet Samsung da aula, com o app atualizado. Dados: um aluno de teste (o "Testar este baralho" da Biblioteca, que não grava nada), visual colorido.
+
+| min | o que fazer | o que observar | anotar |
+|---|---|---|---|
+| 0 a 1 | abrir a Trilha deitada | o mapa aparece inteiro de uma vez (sem casas sobre fundo verde vazio); o bichinho respira | tempo até o mapa aparecer |
+| 1 a 3 | rolar e jogar três vezes, acertando | o bichinho anda casa por casa sem engasgar; os números apagam quando ele passa; o baú abre se cair na sorte | algum tranco? (sim ou não, e em que momento) |
+| 3 a 4 | errar uma carta de propósito | a carta mostra a certa; o bichinho só inclina a cabeça; nada volta | a criança entenderia que não perdeu nada? |
+| 4 a 5 | ligar o som (botão no alto) com o volume do tablet em 50% | dá para ouvir o passo, o acerto e o erro sem incomodar? algum som alto demais? | os três volumes: baixo, bom ou alto |
+| 5 a 6 | girar o tablet para em pé e voltar | o mapa não estica; o painel fica embaixo; nada corta; o bichinho não pula de lugar | algum texto cortado? |
+| 6 a 7 | jogar até cruzar uma ponte e chegar a uma região nova | a ponte acende e o bichinho atravessa; aparece "Chegou ao Rio!" no alto do mapa sem atrapalhar o dado | o aviso atrapalhou? |
+| 7 a 8 | apertar o botão de início (sair do app) com o bichinho andando e voltar | o jogo volta parado e inteiro; o som volta (se estava ligado) | voltou igual? |
+| 8 a 9 | Pausar, ligar "Menos movimento", voltar ao jogo e jogar uma vez | nada se desloca; o bichinho some e aparece na casa nova; o resto igual | ficou claro para onde ele foi? |
+| 9 a 10 | jogar sem parar até completar uma volta | a luz do mapa muda; a fita aparece na Largada; uma festa curta | o tablet esquentou ou ficou lento? |
+
+Para quem puder ligar o tablet ao computador (depuração remota do Chrome por cabo USB): repetir a medida da seção 12 com o "Performance" do DevTools no próprio aparelho, caminhada e ponte. É a única medida de quadro que vale como prova de Android.
+
+## 12. Medidas (MEDIDO em emulação, 03/12/2026)
+
+Máquina: o computador do dono, Chrome sem interface pelo `_teste/_valida_mundo.js`, emulação de tablet Android (agente Android 14, toque, `isMobile`), **escala de pixel 1,5** (a do tablet de 1920 x 1200 em 1280 x 800 CSS), CPU limitada pelo `Emulation.setCPUThrottlingRate`. O tempo de quadro foi medido DURANTE cada momento (do toque até o fim da animação), com `requestAnimationFrame`. **Nada aqui é o tablet:** a limitação de CPU não simula a GPU, a memória nem o calor do aparelho.
+
+### 12.1 Tempo de quadro durante a animação (ms): mediana, p95, pior, quadros acima de 33 ms
+
+| momento | 1280x800, CPU 4x | 1280x800, CPU 6x | 1024x640, CPU 4x | 800x1280, CPU 4x | 800x1280, CPU 6x |
+|---|---|---|---|---|---|
+| parado (ambiente) | 16,7 / 16,8 / 33 / 1 | 16,7 / 16,9 / 33 / 0 | 16,7 / 16,8 / 17 / 0 | 16,7 / 16,8 / 17 / 0 | 16,7 / 33,1 / 67 / 7 |
+| dado | 16,7 / 16,9 / 34 / 2 | 16,7 / 33,4 / 83 / 5 | 16,7 / 16,9 / 33 / 1 | 16,7 / 16,9 / 50 / 1 | 16,7 / 33,1 / 50 / 4 |
+| caminhada (acerto, 5 casas) | 16,7 / 16,8 / 100 / 1 | 16,7 / 33,1 / 100 / 10 | 16,7 / 16,9 / 83 / 1 | 16,7 / 16,8 / 67 / 3 | 16,7 / 33,2 / 150 / 7 |
+| chegada a região | 16,7 / 16,9 / 67 / 1 | 16,7 / 16,9 / 100 / 4 | 16,7 / 16,9 / 50 / 2 | 16,7 / 16,8 / 50 / 2 | 16,7 / 33,3 / 134 / 7 |
+| ponte | 16,7 / 16,9 / 83 / 3 | 16,7 / 16,9 / 83 / 8 | 16,7 / 16,9 / 50 / 1 | 16,7 / 16,8 / 67 / 2 | 16,7 / 33,4 / 150 / 19 |
+| baú | 16,7 / 16,8 / 50 / 1 | 16,7 / 33,5 / 100 / 16 | 16,7 / 16,8 / 34 / 1 | 16,7 / 16,9 / 33 / 0 | 16,7 / 16,9 / 67 / 3 |
+| erro | 16,7 / 16,9 / 50 / 3 | 16,7 / 16,9 / 117 / 8 | 16,7 / 16,8 / 67 / 4 | 16,7 / 16,9 / 67 / 3 | 16,7 / 33,2 / 83 / 8 |
+| volta completa | 16,7 / 16,9 / 50 / 1 | 16,7 / 33,4 / 67 / 15 | 16,7 / 16,8 / 50 / 1 | 16,7 / 16,9 / 33 / 1 | 16,7 / 33,4 / 67 / 18 |
+| fim | 16,7 / 16,9 / 67 / 4 | 16,7 / 33,2 / 133 / 7 | 16,7 / 16,9 / 50 / 3 | 16,7 / 16,9 / 67 / 2 | 16,7 / 33,4 / 133 / 17 |
+
+Leitura: **com a CPU 4x, todo momento fica na mediana de 16,7 ms e no p95 abaixo de 17 ms** (o alvo era p95 abaixo de 20). Com 6x, o p95 chega a 33 ms em metade dos momentos (meio quadro perdido de cada 20) e o retrato a 6x perde quadros até parado: é o caso mais pesado (moldura de 800 px de largura em escala 1,5, cerca de 1200 px físicos de pintura e ambiente). Os piores quadros isolados (83 a 150 ms) caem no redesenho do painel no começo e no fim do lance (INFERÊNCIA pela posição no tempo), não na caminhada. **Ação se o tablet confirmar o retrato pesado:** cortar o ambiente pela metade em pé, e medir sem o recorte arredondado da moldura (achado da lente de front-end).
+
+**Depois das correções da lente de front-end** (respirar e piscar só no personagem da vez e parados no lance, números do caminho no SVG dos personagens, reinício sem ler layout), re-medido no caso mais pesado: **em pé, CPU 6x**, o p95 caiu de 33 ms para 17 ms em parado, dado, caminhada, região, erro, volta e fim (ponte e baú seguem em 33 ms); deitado a 4x, tudo com p95 abaixo de 17 ms.
+
+| momento (800x1280, CPU 6x, depois) | mediana / p95 / pior / acima de 33 ms |
+|---|---|
+| parado | 16,7 / 16,9 / 50 / 1 |
+| dado | 16,7 / 16,9 / 50 / 2 |
+| caminhada | 16,7 / 16,9 / 117 / 6 |
+| região | 16,7 / 17,0 / 100 / 9 |
+| ponte | 16,7 / 33,3 / 117 / 11 |
+| baú | 16,7 / 33,3 / 84 / 4 |
+| erro | 16,7 / 16,9 / 133 / 5 |
+| volta | 16,7 / 16,9 / 67 / 4 |
+| fim | 16,7 / 17,0 / 133 / 7 |
+
+### 12.2 Peso e memória
+
+| item | MEDIDO |
+|---|---|
+| peso novo no cache | 341.296 bytes (a pintura); o resto é código no `app.js` e no `styles.css` |
+| pintura decodificada | 1280 x 1024 x 4 = 5,0 MiB, uma só na tela |
+| peças de ambiente | 51 (50 do protótipo e a luz da caverna) |
+
+### 12.3 Sessão longa (MEDIDO em emulação; parcial)
+
+Bancada `_teste/_valida_mundo.js longa`: a mesma página jogando sem parar (rolar, abrir, responder 85% certo, continuar; ao fim da partida, descartar e começar outra sem recarregar), som ligado, coleta de lixo forçada antes de cada medida, uma medida por minuto.
+
+| visual | minutos | jogadas | partidas | heap JS | nós do DOM (todos) | nós no documento | ouvintes | notas tocadas |
+|---|---|---|---|---|---|---|---|---|
+| lúdico (o mundo) | 0,1 a 6,0 | 72 | 4 | 3,24 a 3,76 MB | 3.955 a 9.390 | 2.007 a 2.053 | 502 a 851 | 12 a 791 |
+| do meio (o tabuleiro de antes, controle) | 0,1 a 5,1 | 58 | 3 | 3,19 a 3,59 MB | 3.598 a 7.696 | 1.625 a 1.668 | 502 a 801 | 10 a 658 |
+
+Leitura:
+- **O som continuou funcionando** a sessão inteira (as notas sobem a cada minuto) e a página não travou nem deu erro.
+- **Os nós no documento ficam estáveis** (cerca de 2.000): o mundo não acumula peças na tela.
+- **Os nós totais e os ouvintes crescem com o jogo** (cerca de 900 nós e 60 ouvintes por minuto de jogo, e param quando o jogo para), e **crescem igual no tabuleiro de antes (do meio), que esta etapa não tocou** (salvo o transform dos peões, que passou a levar `scale(1)` sempre, com o mesmo desenho): é comportamento anterior ao polimento, provavelmente nós destacados do painel que a coleta forçada do Chrome não recolhe na hora (INFERÊNCIA). O heap de JavaScript cresce pouco (0,1 MB por minuto). Fica como investigação à parte, com instantâneo de memória, antes de afirmar vazamento.
+- **Limite honesto:** a meta era 20 a 30 minutos. As rodadas de 25 minutos pararam na troca de partida da bancada (o descarte do resultado e o começar de novo pela tela), sem relação com o jogo; a bancada ganhou teto de 45 s por jogada e registro de onde trava. Os 6 minutos contínuos acima cobrem 4 partidas. A sessão de 20 a 30 minutos fica para o tablet (roteiro da seção 11) ou para uma bancada que comece cada partida pelo modo teste.
+

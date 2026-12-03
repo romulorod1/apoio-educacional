@@ -37,3 +37,10 @@ Tempo limite; texto pequeno; pop-up que cobre a ação; ranking entre alunos; mo
 - **Texto do nome:** 15 unidades do desenho, cerca de 14 px a 1280 x 800. Fica abaixo do mínimo de 16 px de texto obrigatório; por isso o nome também está sempre no painel, a 19 px. Não tire um dos dois.
 - **Tocar numa casa** explica a casa pela voz da Pipa. É exploração, não regra; não abre janela e não cobre a ação.
 - **Mundo bonito não pode custar a pergunta:** com a carta aberta, o mundo para e escurece. Observar no playtest se a criança olha para o mapa durante a carta.
+
+## Personagem no app (Game Polish, 03/12/2026; o que ficou)
+
+- Decidido no app: o **boneco do ateliê** quando existe; sem boneco, o **bicho do papel** (raposa para aluno e convidado, coruja para a professora). Pedestal na cor e na forma do papel e nome sempre escrito.
+- Expressões em uso: pensa (carta aberta), feliz (acerto e fim), **curioso** no erro (cabeça inclinada, nunca triste nem rindo), dorme (descanso), acena (a vez chegou). Todas valem com menos movimento.
+- **Uma voz por estado:** a Pipa fica calada quando só repetiria o cartão (as quatro lentes cegas da F1 acusaram a repetição); o balão continua para o leitor de tela.
+- **A região precisa de nome no mapa:** a criança de 7 anos não ligava "no Rio" a um lugar sem placa (lente da criança). Placa de texto do código, nunca da pintura.
