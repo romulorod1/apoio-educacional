@@ -38207,8 +38207,13 @@
   /* A legenda dos tipos de casa, embaixo do tabuleiro, com o nome dos assuntos. */
   function legendaDoCircuito(e) {
     var lg = el('div', { class: 'jt-legenda', id: 'jt-legenda' });
-    var nCores = Math.min(e.assuntos.length, 4);
-    for (var k = 0; k < nCores; k++) lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), e.assuntos[k]]));
+    /* Cada cor com os assuntos que TÊM casa daquela cor neste tabuleiro
+     * (Jogos.assuntosDaCor, lido do circuito da partida): com mais de 4
+     * assuntos, dois dividem a cor, e a legenda diz os dois. A cor sem casa
+     * (o assunto sem carta nesta partida) não entra. */
+    Jogos.assuntosDaCor(e).forEach(function (nomesDaCor, k) {
+      if (nomesDaCor.length) lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), nomesDaCor.join(' · ')]));
+    });
     var tipos = [['desafio', 'desafio: vale o dado + 2'],['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']];
     // J5: a casa de duelo, só quando a partida tem (dois alunos)
     if (e.circuito.some(function (c) { return c.tipo === 'duelo'; })) tipos.push(['duelo', 'duelo: os dois respondem']);
