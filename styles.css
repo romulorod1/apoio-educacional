@@ -5757,6 +5757,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-luz-tarde-1: rgba(255,122,60,.15); --jogo-luz-tarde-2: rgba(255,170,80,.07); --jogo-luz-tarde-3: rgba(120,60,140,.11);
   --jogo-luz-noite-1: rgba(30,40,110,.25); --jogo-luz-noite-2: rgba(16,26,70,.22);
   --jogo-curva-estalo: cubic-bezier(.3, 1.6, .5, 1); --jogo-curva-sai: cubic-bezier(.2, .8, .2, 1);
+  --jogo-mov-curto: 200ms; --jogo-mov-estalo: .35s; --jogo-mov-aviso: 220ms; --jogo-mov-respira: 3.2s; --jogo-mov-pisca: 5.2s;
   --jogo-coral-mundo: #C4472A; --jogo-coral-mundo-sombra: #7E2A16;
   --jogo-aviso-borda: #3B2A4A; --jogo-selo-visto: #FFC233; --jogo-selo-aqui: #FF7A59; --jogo-selo-trilho: #F0E2C4;
 }
@@ -5836,7 +5837,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-m-madeira { fill: var(--jogo-madeira); stroke: var(--jogo-traco); stroke-width: 1.6; }
 #modal-jogo-trilha .jt-m-madeira2 { fill: var(--jogo-madeira-2); stroke: var(--jogo-traco); stroke-width: 1.6; }
 #modal-jogo-trilha .jt-bau-estrelas { opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .5s; }
-#modal-jogo-trilha .jt-bau-tampa { transition: transform .35s var(--jogo-curva-estalo); transform-origin: -17px -17px; }
+#modal-jogo-trilha .jt-bau-tampa { transition: transform var(--jogo-mov-estalo) var(--jogo-curva-estalo); transform-origin: -17px -17px; }
 #modal-jogo-trilha .jt-casa.jt-bau-aberto .jt-bau-tampa { transform: rotate(-32deg); }
 #modal-jogo-trilha .jt-casa.jt-bau-aberto .jt-bau-estrelas { opacity: 1; transform: none; }
 #modal-jogo-trilha .jt-casa-mundo { cursor: pointer; }
@@ -5884,7 +5885,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 /* o aviso de região, no alto do mundo, de uma linha */
 #modal-jogo-trilha .jt-aviso-mundo { position: absolute; left: 50%; top: 4%; max-width: 92%; transform: translate(-50%, -12px); background: var(--jogo-branco); color: var(--jogo-tinta);
   border: 3px solid var(--jogo-aviso-borda); border-radius: 18px; padding: 4px 18px; font: var(--jogo-peso-forte) var(--jogo-l-texto)/1.2 var(--jogo-fonte-titulo);
-  opacity: 0; transition: opacity 220ms ease-out, transform 220ms ease-out; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  opacity: 0; transition: opacity var(--jogo-mov-aviso) ease-out, transform var(--jogo-mov-aviso) ease-out; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #modal-jogo-trilha .jt-aviso-mundo.visivel { opacity: 1; transform: translate(-50%, 0); }
 /* o painel do mundo: o dado grande no cartão da vez e no "Tirou" */
 #modal-jogo-trilha .jt-vez-mundo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
@@ -5936,10 +5937,10 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 }
 /* o personagem vivo: respira e pisca, cada um no seu tempo (a defasagem vem do app.js) */
 #modal-jogo-trilha .jt-m-vira { transform-box: fill-box; transform-origin: 50% 100%; }
-#modal-jogo-trilha .jt-da-vez .jt-m-vira { animation: jt-m-respira 3.2s ease-in-out infinite; }
+#modal-jogo-trilha .jt-da-vez .jt-m-vira { animation: jt-m-respira var(--jogo-mov-respira) ease-in-out infinite; }
 @keyframes jt-m-respira { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(.99, 1.025); } }
 #modal-jogo-trilha .jt-b-olhos { transform-box: fill-box; transform-origin: center; }
-#modal-jogo-trilha .jt-da-vez .jt-b-olhos { animation: jt-m-pisca 5.2s linear infinite; }
+#modal-jogo-trilha .jt-da-vez .jt-b-olhos { animation: jt-m-pisca var(--jogo-mov-pisca) linear infinite; }
 @keyframes jt-m-pisca { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
 #modal-jogo-trilha .jt-b-olhar { transition: transform 120ms ease-out; }
 #modal-jogo-trilha [data-olha="esq"] .jt-b-olhar { transform: translateX(-1.8px); }
@@ -5957,7 +5958,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-menos-movimento .jt-m-vira, #modal-jogo-trilha .jt-menos-movimento .jt-b-olhos, #modal-jogo-trilha .jt-menos-movimento .jt-acena .jt-m-expr { animation: none; }
 #modal-jogo-trilha .jt-menos-movimento .jt-m-expr, #modal-jogo-trilha .jt-menos-movimento .jt-b-olhar { transition: none; }
 /* os números do caminho apagam quando o personagem pousa neles; aparecem um a um quando o dado para */
-#modal-jogo-trilha .jt-mundo-peoes .jt-num-passo { transition: opacity 200ms ease-out; animation: jt-m-surge 200ms ease-out both; }
+#modal-jogo-trilha .jt-mundo-peoes .jt-num-passo { transition: opacity var(--jogo-mov-curto) ease-out; animation: jt-m-surge var(--jogo-mov-curto) ease-out both; }
 @keyframes jt-m-surge { from { opacity: 0; transform: translateY(4px); } }
 #modal-jogo-trilha .jt-mundo-peoes .jt-num-passo.jt-pisado { opacity: 0; }
 #modal-jogo-trilha .jt-mundo-peoes .jt-num-andando { animation: none; }
@@ -5986,7 +5987,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 /* o painel em aquarela, discreto: papel quente, traço de tinta e cantos levemente desiguais (o texto não muda) */
 #modal-jogo-trilha .jt-com-mundo .jt-cartao { background: var(--jogo-papel-mundo); border: 2px solid var(--jogo-tinta-papel); border-radius: 20px 24px 22px 26px; box-shadow: 0 4px 0 var(--jogo-sombra-papel); }
 #modal-jogo-trilha .jt-com-mundo .jt-tirou { border: 4px solid var(--jogo-sol); }
-#modal-jogo-trilha .jt-com-mundo .jt-vez, #modal-jogo-trilha .jt-com-mundo .jt-tirou, #modal-jogo-trilha .jt-com-mundo .jt-festa { animation: jt-m-cartao 200ms ease-out both; }
+#modal-jogo-trilha .jt-com-mundo .jt-vez, #modal-jogo-trilha .jt-com-mundo .jt-tirou, #modal-jogo-trilha .jt-com-mundo .jt-festa { animation: jt-m-cartao var(--jogo-mov-curto) ease-out both; }
 @keyframes jt-m-cartao { from { opacity: 0; transform: translateY(8px); } }
 #modal-jogo-trilha .jt-com-mundo .jt-principal:active { transform: translateY(3px); }
 #modal-jogo-trilha .jt-menos-movimento .jt-vez, #modal-jogo-trilha .jt-menos-movimento .jt-tirou, #modal-jogo-trilha .jt-menos-movimento .jt-festa, #modal-jogo-trilha .jt-menos-movimento .jt-num-passo { animation: none; }

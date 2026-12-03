@@ -459,6 +459,18 @@ for v in gabarito-cego duas-certas-cego mesma-pergunta-cega alternativa-so-exata
          so-quatro-assuntos casa-sem-carta duelo-come-vaga legenda-so-quatro casa-ignora-assunto; do
   roda "jogos (integridade) --envenenado-$v" node _teste/testa_integridade_pedagogica.js --envenenado-$v
 done
+# O Mundo Encantado (P0 de arquitetura, 03/12/2026): o mundo mora so na tabela
+# MUNDO_DA_TRILHA (nenhum nome de regiao, marco, "% 28" ou "dado + 2" escrito a
+# mao fora dela), cabe no percurso do motor (um centro por casa, regioes sem
+# buraco, cada lugar com o tipo da casa, casas que nao se cobrem, tudo dentro
+# da pintura), e os tokens --jogo-mov-* usados existem e os existentes sao usados.
+roda "jogos (mundo da trilha)"                    node _teste/testa_mundo_da_trilha.js
+for v in lugar-de-outro-tipo regiao-com-buraco casa-por-cima-de-outra centro-a-menos placa-fora-da-pintura regiao-repetida-diferente \
+         nome-de-regiao-fora selos-a-mao encantado-tirado-a-mao marco-escrito vinte-e-oito desafio-escrito desafio-e-mais \
+         marco-sem-regiao peca-sem-css token-mov-sem-definicao token-mov-sem-uso placar-a-mao id-dentro-de-texto \
+         crase-no-codigo desafio-sem-espaco placa-na-faixa-repetida token-mov-fora-do-escopo; do
+  roda "jogos (mundo) --envenenado-$v" node _teste/testa_mundo_da_trilha.js --envenenado-$v
+done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.
