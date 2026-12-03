@@ -33,3 +33,5 @@ Regras:
 - Animação se revisa por gravação ou folha de quadros, nunca por print parado.
 - Parecer de modelo não é opinião de criança. A matriz registra a origem da nota; o playtest com a professora continua sendo o que valida.
 - O que o crítico reprovar e não for corrigido fica listado como pendência, com o motivo.
+- Tamanho de texto se MEDE, não se estima no olho: a trava do print informa o menor texto visível em px de tela (HTML pelo estilo; SVG pelo tamanho vezes a escala da tela) e quem é ele. Em mapa com `viewBox` o texto encolhe com a tela; o tamanho precisa depender da escala (piso de 12,5 px). Acrescentado em 03/12/2026: o crítico estimou 9 a 10 px a 1024 x 640; depois do conserto a trava mediu 12,9 px.
+- Ao conferir transbordo, inclua o estado com tudo aberto ao mesmo tempo (legenda, regra, balão) na menor tela: foi esse estado que revelou o balão empurrado para fora da tela a 1024 x 640.

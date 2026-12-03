@@ -25,10 +25,20 @@ São do protótipo em `games/trilha-de-cartas/evidence/concepts/mundo/prototipo/
 | cenário do conceito C (recorte derivado) | `prototipo/arte/C-paisagem.webp` | derivado do cenário A por script (`ferramentas/recorte.py`), sem chamada de IA | a mesma do cenário A | 206.706 bytes; 5,0 MB | `3c4cd1db7eba48cd9cbaf6b57eb7d0226f8be7d0a9ccf00f2c64f2d2d6ecb82a` |
 | cenário do conceito D (ladrilhos), paisagem e retrato | `prototipo/arte/D-paisagem.webp`, `D-retrato.webp` | montado por script (`ferramentas/compor_hex.py`) com sprites do **Hexagon Pack, de Kenney Vleugels (www.kenney.nl)**; alguns ladrilhos foram tingidos (água, vale, neve) | **CC0** (texto do `License.txt` do próprio pacote: uso pessoal e comercial, crédito não obrigatório). Pacote baixado em 02/12/2026 de https://opengameart.org/content/hexagon-pack-310x (o site do autor só entrega o link por navegador) | 102.576 e 95.120 bytes; 5,0 e 4,8 MB | `443b3610a02f4b938bc7bb65d72ccb2f0432f38c616b36b5c405c66c86733ccb` e `8e7046c2accf2eb8b1145cd42619c6dcadb9bdb4484175e7e629a65aedeb8af0` |
 | o pacote de sprites | `_previas/trilha-mundo/terceiros/kenney-hexagon-pack/hexagon-pack.zip` (fora do commit; só PNG e licença foram extraídos, nada foi executado) | Kenney | CC0 | 4.426.063 bytes | `e4847bf2142e1d808b59bd3039579d21dcce3a871370659598e9cb9ffad1c92c` |
-| casas, pontes, setas, personagens (raposa e coruja, quatro expressões), emblemas, Pipa, efeitos de ambiente | dentro de `prototipo/index.html` | desenhados no próprio arquivo, em SVG e CSS | do projeto | 66 kB o arquivo inteiro, com a simulação | |
+| casas, pontes, setas, personagens (raposa e coruja, quatro expressões), emblemas, Pipa, efeitos de ambiente | dentro de `prototipo/index.html` | desenhados no próprio arquivo, em SVG e CSS | do projeto | 71.554 bytes o arquivo inteiro, com a simulação (03/12/2026) | |
 | esboços que guiam a pintura | `ferramentas/esboco2.py` gera `p2.png` e `r2.png` | desenhados por script a partir de `geometria.py` | do projeto | | |
 
 Gerados por IA e NÃO usados (ficam só em `_previas/trilha-mundo/arte/brutos/`, como registro das tentativas): `A_p1.png`, `A_sem1.png`, `A_int1.png`, `A_int2.png`, `A_l2a.png` (klein 4B) e `A_dev1.png` (FLUX.2 dev).
+
+Rodada de 03/12/2026 (depois do checkpoint): **nenhum asset novo entrou no protótipo nem no app.** Ficam só como registro para a etapa de polimento, fora do commit:
+
+| asset | onde | origem | licença | peso | SHA-256 |
+|---|---|---|---|---|---|
+| esboço 3 de paisagem (Montanha em rocha e neve, Rio corrente, nada sob as casas, pedras entre as colunas da esquerda; mesmos 28 centros) | `_previas/trilha-mundo/arte/esbocos/p3.png` (1280 x 1024) | desenhado por script (`ferramentas/esboco3.py paisagem`), a partir de `geometria.py`, em 03/12/2026; sem IA | do projeto | 488.136 bytes | `6d12aa969e439f8778568e4cd326f77d05451d6e3eca07e39a78afab7f97d75a` |
+| esboço 3 de retrato | `_previas/trilha-mundo/arte/esbocos/r3.png` (1024 x 1184) | `ferramentas/esboco3.py retrato`, 03/12/2026; sem IA | do projeto | 461.655 bytes | `06fc5df1323773df8a10b4eebf8b2beb76a094673b10a37bc5c1530cb6ab8a06` |
+| prompts de pintura sobre o esboço 3 (A, B e C) | `_previas/trilha-mundo/ferramentas/prompts/A_livro3.txt`, `B_diorama3.txt`, `C_recorte3.txt` | escritos por `montar_prompts3.py`, 03/12/2026; sem nome de jogo, estúdio, personagem ou artista | do projeto | 2,8 a 3,0 kB cada | |
+
+A única chamada de imagem de 03/12 (`A3_p_a.png`, klein 4B, 06:09) voltou com HTTP 429 e não gerou arquivo; está no `registro.jsonl`.
 
 Regras novas do manifesto:
 - Todo asset gerado por IA leva: serviço, modelo exato, data, referência usada, arquivo do prompt, linha do registro, licença do modelo com a data de leitura, e o SHA-256.

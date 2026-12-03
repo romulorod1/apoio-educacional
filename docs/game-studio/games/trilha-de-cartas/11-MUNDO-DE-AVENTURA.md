@@ -1,10 +1,10 @@
 # 11. Mundo de aventura: da trilha temática ao mundo ilustrado
 
-**Estado: PROPOSTA, aguardando a aprovação do dono.** Nada aqui está no app. O `jogos.js` e o `app.js` não foram tocados. Nenhum PR, merge ou deploy. Ramo `jogos/trilha-tematica` (documentação, ferramentas e evidências).
+**Estado: o dono APROVOU o conceito A (Livro de aventuras), com a pintura de paisagem e a geometria que estão no protótipo, como baseline em 03/12/2026, e pediu que o tabuleiro não seja reformulado de novo.** Nada aqui está no app ainda. O `jogos.js` e o `app.js` não foram tocados. Nenhum PR, merge ou deploy. Ramo `jogos/trilha-tematica` (documentação, ferramentas e evidências). A etapa seguinte (polimento e implementação no app) é de outro agente e começa pela seção 10.
 
 Data: 02 e 03/12/2026. Base: o commit `9a573da` deste ramo (a trilha temática da rodada anterior, documento 10).
 
-<!-- RESUMO -->
+**Resumo.** O tabuleiro da Trilha vira um mundo pintado (aquarela de livro infantil) em que o caminho nasce na própria pintura, no lugar exato das 28 casas; casas, personagens e interface ficam em vetor por cima, e a vida do cenário vem de 50 peças pequenas em CSS. Regras, pedagogia e configurações não mudam. Dois pareceres de crítico cego julgaram o salto qualitativo e não marginal (seções 8.2 e 8.5). O pedido de três direções distintas NÃO foi cumprido: só o A foi pintado; B e C ficaram como prompts prontos (seção 7). O que falta para o polimento está na seção 10.
 
 ## 1. O que as skills dizem e como foi aplicado
 
@@ -134,7 +134,7 @@ De baixo para cima. Só a primeira é imagem; o resto é DOM, SVG e CSS.
 
 **Como as 28 casas se amarram à ilustração.** Existe UMA tabela de 28 centros (`geometria.py`, copiada no protótipo como `MUNDO.paisagem.centros`), num sistema de 1000 x 800. Ela faz três coisas: desenha o esboço que o modelo pinta por cima, posiciona as fichas, e define a curva por onde o personagem anda (Catmull-Rom pelos mesmos pontos). O SVG das casas usa `viewBox="0 0 1000 800"` esticado sobre a imagem, então casa e clareira coincidem em qualquer tamanho de tela. Trocar a pintura sem trocar a tabela é seguro só se a pintura nova vier do mesmo esboço; a conferência é visual (seção 9) e pode virar prova: comparar o centro de cada clareira pintada com o centro da tabela.
 
-**Retrato e paisagem: duas composições, não recorte.** O retrato usa a mesma topologia com os centros multiplicados por 0,8 na horizontal e 1,156 na vertical (800 x 925). Recortar a paisagem cortaria casas. O desenho previsto é o retrato ter pintura própria, feita sobre o esboço do retrato (`esbocos/r2.png`, já pronto). **Nesta rodada a pintura de retrato NÃO foi gerada** (a franquia acabou): o protótipo usa a pintura de paisagem esticada, o que funciona geometricamente (as casas continuam no lugar, porque a transformação é a mesma) e alonga as árvores em 44%. O crítico cego não reprovou o retrato; ainda assim é reserva, não padrão.
+**Retrato e paisagem: duas composições, não recorte.** O retrato usa a mesma topologia com os centros multiplicados por 0,8 na horizontal e 1,156 na vertical (800 x 925). Recortar a paisagem cortaria casas. O desenho previsto é o retrato ter pintura própria, feita sobre o esboço do retrato (`esbocos/r2.png`, já pronto). **Nesta rodada a pintura de retrato NÃO foi gerada** (a franquia acabou): o protótipo usa a pintura de paisagem esticada, o que funciona geometricamente (as casas continuam no lugar, porque a transformação é a mesma) e alonga as árvores em 44%. O primeiro crítico cego não reprovou o retrato; o segundo reprovou a pintura esticada (A2, seção 8.5), e a pintura própria de retrato é item do polimento (seção 10, item 2).
 
 **Os três visuais.** O lúdico é a pintura como veio, com bichos e a Pipa. O do meio é a mesma pintura com um filtro de mapa antigo (menos saturação, um pouco de sépia), sem Pipa, sem pássaro, folha e fumaça, e com **emblema de inicial** no lugar do bicho. O sóbrio é a noite: a pintura escurecida (ou uma pintura noturna própria, feita por edição da diurna), só vagalumes, auras e água, e emblema de inicial. A geometria é a mesma nos três.
 
@@ -183,6 +183,8 @@ Os textos inteiros ficam em `_previas/trilha-mundo/ferramentas/prompts/` e, com 
 
 **Aviso antes de tudo: o pedido era de pelo menos três direções de arte visualmente distintas, e esta rodada entrega DUAS direções e uma variação.** O motivo é um erro meu de consumo, contado na seção 9.4: um teste com um modelo maior gastou a franquia grátis do dia numa imagem só, e os estilos B (maquete de feltro e massinha) e C (recorte de papel pintado) ficaram escritos e não pintados. Não usei outro gerador para contornar: a única ferramenta de imagem posta à disposição foi o Workers AI com a franquia grátis. O crítico cego apontou a falta com todas as letras (seção 8.2).
 
+**Desfecho (03/12/2026).** Na manhã de 03/12 a terceira sessão tentou pintar B e C; a primeira chamada voltou com HTTP 429 (franquia do dia ainda gasta, 0 neuron consumido). Logo depois o dono **aprovou o A como baseline** e pediu que o tabuleiro não seja reformulado de novo. Por isso **B e C ficam só como prompts** (`ferramentas/prompts/B_diorama.txt`, `C_recorte.txt` e as versões `B_diorama3.txt`, `C_recorte3.txt` para o esboço 3), sem pintura, e a comparação de três direções não será feita. Registro honesto: a escolha do A foi feita contra uma direção de verdade (D) e uma variação (C derivado), não contra três.
+
 Tudo em `_previas/trilha-mundo/conceitos/` (fora do commit, pelo peso). Cada pasta tem `paisagem.png` (1280 x 800), `retrato.png` (800 x 1280) e `detalhe.png` (as oito casas, os dois personagens em quatro expressões, a paleta medida na pintura e a técnica). `comparativo-paisagem.png` e `comparativo-retrato.png` põem os dois "antes" e os conceitos lado a lado.
 
 | conceito | o que é | técnica de produção | estado |
@@ -190,8 +192,8 @@ Tudo em `_previas/trilha-mundo/conceitos/` (fora do commit, pelo peso). Cada pas
 | **A. Livro de aventuras** | pintura de livro infantil (aquarela, guache e traço a tinta); o caminho é trilha de terra pintada; casas com aro irregular de tinta | IA (FLUX.2 klein 4B) pintando sobre o esboço das 28 casas; casas, pontes, personagens e efeitos em vetor e CSS por cima | pintado em paisagem; retrato com a mesma pintura esticada |
 | **C. Recorte de papel (derivado)** | a pintura do A simplificada em cores chapadas com sombra projetada | script (`recorte.py`: mediana, 22 cores, sombra por deslocamento), SEM chamada de IA | é o A com outro acabamento: **não conta como direção própria** |
 | **D. Ladrilhos de sprites** | mapa de hexágonos visto de cima, montado com pacote CC0 | script (`compor_hex.py`) com o Hexagon Pack da Kenney, sem IA | completo, paisagem e retrato |
-| B. Maquete de mesa | fotografia de maquete artesanal (feltro, massinha, musgo, resina) | o prompt está pronto em `ferramentas/prompts/B_diorama.txt` | **não gerado** |
-| C original. Recorte de papel pintado | camadas de papel com sombra entre elas | o prompt está pronto em `ferramentas/prompts/C_recorte.txt` | **não gerado** |
+| B. Maquete de mesa | fotografia de maquete artesanal (feltro, massinha, musgo, resina) | o prompt está pronto em `ferramentas/prompts/B_diorama.txt` | **ficou como prompt**: não pintado; encerrado pela aprovação do A em 03/12/2026 |
+| C original. Recorte de papel pintado | camadas de papel com sombra entre elas | o prompt está pronto em `ferramentas/prompts/C_recorte.txt` | **ficou como prompt**: não pintado; encerrado pela aprovação do A em 03/12/2026 |
 
 As casas, os personagens e o painel são os mesmos nos três conceitos mostrados; o que muda é o cenário e a pele da ficha. O crítico notou isso como limite: nenhum conceito propõe OUTRA solução para as casas ou para os avatares.
 
@@ -386,4 +388,228 @@ Sou um modelo olhando imagens estáticas, não uma criança de 6 a 12 anos: o ju
 
 O que pesa contra, e por isso a decisão é do dono: depende de imagem gerada por IA (licença e aviso, seção 10); qualquer mudança de geometria exige pintura nova; e a comparação foi contra só uma outra direção.
 
-<!-- PARTE-B -->
+**Decisão do dono, 03/12/2026:** o A está aprovado como baseline, com a pintura e a geometria atuais. A repintura (Rio, Montanha, pedras, retrato) não foi feita nesta rodada e passa a ser item da etapa de polimento (seção 10).
+
+### 8.5 Segundo parecer do crítico cego (protótipo), sem edição
+
+Subagente Fable que viu só os 31 PNG da pasta `validacao/` daquele momento (os "antes", os V01 a V11, os dois COMPARA e as quatro folhas de quadros), o `PRINCIPIOS.md`, o `padroes_benchmark.md` e o pedido literal do dono. Sem código e sem o meu raciocínio. O texto abaixo é o dele, inteiro; a cópia de trabalho está em `_previas/trilha-mundo/pareceres/parecer-2-prototipo.md`. Os números de defeito (A1 a A5, M1 a M11, B1 a B10) são os que a tabela 8.6 usa.
+
+PARECER CEGO: Trilha de Cartas, protótipo "mundo" (crítica de arte e de design de jogo infantil)
+
+Base do parecer: os 31 PNG de C:\Users\romul\nath-jogos-tema\_previas\trilha-mundo\validacao\ (6 "antes", 19 V01 a V11, 2 COMPARA, 4 folhas de quadros) e os dois textos de princípios. Não li código nem abri os .webm.
+
+## 1. Veredito em uma frase
+
+É mudança QUALITATIVA, não marginal: o protótipo troca "peças de interface sobre manchas de cor" por uma ilustração única, pintada, com primeiro plano, plano médio e fundo, na qual o caminho de terra faz parte da pintura; mas o salto é desigual, porque Rio e Vale ficaram ótimos, a Montanha virou só pano de fundo, e casas e personagens continuam sendo vetor chapado colado sobre aquarela.
+
+O que sustenta o "qualitativa", olhando COMPARA-antes-e-depois-paisagem-1280x800.png:
+- ANTES-1 é um tabuleiro de escritório: moldura retangular, centro vazio, nenhum lugar.
+- ANTES-2 é um mapa de ícones: quatro manchas (verde, lilás, cinza, azul), árvores e cogumelos de biblioteca, faixa bege de largura constante por cima. É exatamente o que o dono descreveu como "formas geométricas e ícones sobrepostos a áreas de cores".
+- O novo tem luz (clareira iluminada, brilho do vale), profundidade (capim no primeiro plano, picos nevados ao fundo), e coisas para achar: cervo, coelhos, ratinhos, barraca, cabana no lago, casa na árvore, caverna, cachoeira, cristais, vaga-lumes. Dá vontade de olhar antes de jogar. Os "antes" não dão.
+
+## 2. Atende ao pedido do dono? Ponto a ponto
+
+- Composição artística integrada: ATENDE EM PARTE. O cenário é integrado e tem personalidade. As casas (discos creme com círculo vermelho, triângulo azul, quadrado verde saturados) e os avatares (vetor de contorno grosso) ainda são outra linguagem gráfica por cima da aquarela. A base de pedra ou toco sob cada disco ajuda, mas não resolve.
+- Caminho como parte do mundo: ATENDE. A trilha de terra está pintada, tem largura irregular, passa atrás de árvores, e as duas pontes são objetos do mundo (pinguela de tábuas sobre o lago, escada de corda na árvore gigante). As setas brancas ainda são interface, e são pequenas.
+- Floresta reconhecível sem rótulo: ATENDE EM PARTE. Há vegetação, clareira e animais de sobra, mas a floresta é o quadro inteiro, então não funciona como região distinta: a coluna da esquerda (que pela barra de regiões pertence a outro trecho) é visualmente tão floresta quanto a largada.
+- Rio reconhecível sem rótulo: ATENDE. Cachoeira, lago com vitórias-régias, margens, cabana no píer, ponte. Ressalva: lê mais como lagoa do que como rio, e "movimento" não se julga por imagem parada.
+- Vale Encantado reconhecível sem rótulo: ATENDE. É a melhor região: cristais, cogumelos, árvore gigante, névoa lilás, pontos de luz. Reconhecível até em cinza.
+- Montanha reconhecível sem rótulo: NÃO ATENDE. Os picos nevados são cenário de fundo. A fileira de cima passa por pinheiros ao pé da serra: o jogador nunca sobe, não pisa em neve, não entra na caverna (a caverna está no meio do quadro, fora do caminho). Em V05 e V09 o painel diz "na Montanha" e a raposa está numa trilha de bosque.
+- Personagens no lugar das iniciais, com identificação e acessibilidade: ATENDE. Raposa (Ana) e coruja (Nath) têm silhueta diferente (orelhas pontudas contra cabeça redonda), cor diferente, etiqueta de nome e a mesma figura no placar e no cartão da vez. Sobrevivem ao cinza (V03 cinza) e à miniatura 640x400. Têm expressão: boca de surpresa na carta (V04), olhos fechados e "zz" no descanso (V10). Ressalva: a etiqueta de nome fica pequena demais em 1024x640.
+- Casas pedagógicas integradas e reconhecíveis: ATENDE EM PARTE. Reconhecimento: excelente, forma mais cor, legíveis em cinza e em miniatura. Integração artística: pequena. O disco ganhou contorno à mão e pedestal, mas o símbolo é o mesmo ícone chapado dos "antes".
+- Retrato e paisagem: ATENDE EM PARTE. Os dois existem e funcionam, mas o retrato aparenta usar a MESMA pintura esticada (ver defeito A2).
+- Animação: ATENDE EM PARTE, com evidência insuficiente. As folhas de quadros provam os estados (antes, depois, carta, ponte), não provam o movimento (ver item 3).
+- "Vontade de explorar antes de saber a matéria": ATENDE EM PARTE. A vontade de olhar existe. O mundo, pelo que vejo, não responde: nada no cenário reage à chegada do jogador, fora o entardecer da volta 2 (V05), que é um filtro de cor sobre tudo. É um cenário de aventura, ainda não um "mundo interativo".
+
+## 3. O que as folhas de quadros mostram sobre o movimento
+
+- O personagem anda pelo caminho? NÃO DÁ PARA AFIRMAR. Em G1 (12 quadros) e G2 (12 quadros) o personagem aparece sempre parado sobre uma casa: origem, depois destino. Nenhum quadro o pega entre duas casas. A 1,5 quadro por segundo isso é compatível tanto com caminhada casa a casa quanto com salto direto.
+- A ponte funciona? Como lógica, sim. G1: Ana na casa da ponte de baixo (quadro 4) e, no quadro seguinte, na casa tracejada do outro lado do lago, com a fala "Ana cruza a Ponte do Rio!". G2: Ana na casa da ponte de cima (quadro 6) e depois no alto da escada de corda (quadro 7), com "Ana cruza a Ponte de Corda!". Nenhum quadro a mostra SOBRE a ponte: a travessia em si não está evidenciada.
+- A carta pausa o cenário? O cenário escurece atrás da carta (véu rosado) e os quadros com a carta aberta são idênticos entre si no tabuleiro. Coerente com pausa, mas quadro parado não prova que as animações de ambiente pararam.
+- O ambiente vivo se percebe? NÃO, por esta folha. Os 12 quadros de G3 são indistinguíveis no tamanho em que foram montados. Ou o efeito é muito sutil, ou não aparece nesta amostragem. Como evidência, G3 não demonstra nada.
+- O movimento reduzido tira o quê? Não dá para dizer. G4 (9 quadros e 3 células pretas vazias) mostra a mesma sequência de estados de G1. Como G1 também não mostra intermediários, as duas folhas ficam iguais: a diferença entre os modos não está evidenciada.
+- O dado: em G1 quadro 12 e G2 quadro 1 o dado aparece inclinado, o que sugere animação de rolagem no painel.
+
+O que NÃO dá para julgar por quadro parado: ritmo e duração da caminhada, se há pulinho por casa, suavidade, se a câmera ou o destaque acompanham, se o personagem vira para o lado em que anda, som, se o ambiente incomoda ou distrai, e se a pausa da carta é real. Para fechar esse ponto é preciso uma folha a 8 ou 10 quadros por segundo só do trecho de caminhada e da ponte, e uma folha de G3 com recorte ampliado de uma área (cachoeira ou vaga-lumes) em vez da tela inteira.
+
+## 4. Notas de 0 a 10
+
+| Critério | ANTES-1 (tabuleiro) | ANTES-2 (vetor) | Protótipo novo |
+|---|---|---|---|
+| Ludicidade | 3 | 5 | 7,5 |
+| Qualidade artística | 3 | 5 | 8 |
+| Clareza do percurso | 9 | 8 | 6,5 |
+| Identificação dos jogadores | 5 | 5 | 8,5 |
+| Adequação infantil | 5 | 7 | 8,5 |
+
+Leitura: o ganho artístico e lúdico é grande e real. O preço foi clareza do percurso: o laço agora tem três fileiras que serpenteiam, duas colunas vizinhas na esquerda, e as setas de sentido são pequenas e claras sobre terra clara. Os visuais do meio e sóbrio, avaliados à parte, eu daria 5,5 e 4 em qualidade artística.
+
+## 5. Defeitos por severidade
+
+### ALTO
+
+A1. Texto "LARGADA" transborda e fica ilegível. Todos os V, canto inferior esquerdo do tabuleiro. Em 1280x800 as letras encostam e passam da borda do disco escuro (lê-se "ARGADA" em V01, V03, V05, V10). Em 1024x640 (V01, V03, V11) e na miniatura vira borrão. No sóbrio (V08 paisagem e retrato) o texto amarelo vaza para fora do disco sobre a pintura escura. Em V01 os dois avatares ainda cobrem a casa inteira. Correção: tirar a palavra de dentro do disco (bandeira sozinha no disco, e "Largada" numa plaquinha de madeira pintada ao lado, com 12 px no mínimo), ou aumentar o disco da largada.
+
+A2. Retrato com a pintura aparentemente esticada. V01, V03, V08 retrato, comparados com os de paisagem. O quadro é o mesmo de borda a borda (mesma barraca à esquerda, mesmo cogumelo gigante à direita, mesmos picos) em proporção 1,25 na paisagem e cerca de 0,86 no retrato. Isso só fecha com escala desigual: cabana, cogumelo e cervo ficam visivelmente mais estreitos e altos no retrato. É inferência por comparação de imagens, não medição. Correção: pintura própria para o retrato (ou recomposição em camadas), nunca esticar a arte.
+
+A3. Montanha não existe como lugar. V05, V09, V11: jogador "na Montanha" pisando em trilha de bosque. Correção: levar a fileira de cima para dentro do relevo (trilha em rocha, neve no chão, casa na boca da caverna, ponte de pedra, mudança de paleta para azul frio) ou repintar o terço superior.
+
+A4. Carta contradiz a casa. V04 (paisagem e retrato): o painel diz "Vai para uma casa de Frações", a casa destacada é círculo vermelho, e a carta abre como "carta de Multiplicação: Quanto é 6 x 7?". As gravações repetem a mesma carta em casa de ponte. Se for dado fixo de teste, é defeito do material de validação; se for comportamento, é defeito de produto. Além disso a carta não traz a forma nem a cor da categoria, então o vínculo casa e carta se perde. Correção: cabeçalho da carta com o mesmo símbolo da casa.
+
+A5. Movimento não evidenciado (item 3). O dono pediu gravações das animações como validação. As folhas entregues não mostram nenhum quadro de caminhada, de travessia, de ambiente ou de diferença do modo reduzido. Não é defeito do desenho, é lacuna da prova.
+
+### MÉDIO
+
+M1. Casas e avatares em linguagem diferente do cenário. Todos os V. Ícones saturados e chapados sobre aquarela suave. Correção: manter forma e cor (são o que garante o reconhecimento), mas dar textura de pincel e leve irregularidade ao símbolo, sombra projetada coerente com a luz da pintura, e pedestal por região (toco na floresta, pedra no rio, cristal no vale, rocha com neve na montanha). O quadrado verde já tem borda irregular e mostra o caminho.
+
+M2. Setas de sentido fracas. Todos os V, pior na coluna esquerda (x em torno de 70, entre os dois baús e o quadrado verde) e em cinza. Brancas, pequenas, sobre terra clara. Correção: pegadas ou seta maior em marrom escuro, ou só destacar as próximas casas (os números 1 a 5 já fazem isso bem durante a jogada).
+
+M3. Duas colunas vizinhas confundem o laço. V01 a V11 paisagem, lado esquerdo: baú da coluna externa (x 70, y 435) e baú da subida interna (x 180, y 435) lado a lado, mesmo ícone, trechos diferentes. Correção: afastar, ou separar com um elemento pintado (tronco, rocha, riacho).
+
+M4. Avatar cobre o símbolo da casa onde está. V03 (coruja sobre a lua), V05 (coruja sobre o baú), V09 (coruja sobre a ponte), V06. Correção: ancorar o avatar um pouco acima ou ao lado do disco.
+
+M5. Etiqueta de nome pequena demais em 1024x640. V01, V03 e V11 em 1024: "Ana" e "Nath" com cerca de 9 a 10 px. Os números de passo (1 a 5) também. Correção: piso de 12 px, etiqueta só do jogador da vez se faltar espaço.
+
+M6. Barra de regiões depende só de cor. V03 cinza: não se distingue região percorrida (sublinhado amarelo) de região atual (laranja). E perdeu os ícones que ANTES-2 tinha. Correção: marcador de posição (ponto ou o rostinho do avatar) sobre a região atual, e devolver os ícones.
+
+M7. Visual sóbrio é a pintura infantil escurecida. V08 paisagem e retrato: o cenário some, o caminho fica quase invisível e os discos creme brilham como adesivos no escuro. Coelhos e cervo continuam lá. Correção: arte própria (mapa noturno ou topográfico) ou discos escurecidos com contorno claro, e caminho redesenhado em linha clara.
+
+M8. Visual do meio incoerente. V07: mantém a mesma pintura de livro infantil, mas devolve as iniciais (pino "A", losango "N"), que é justamente o que o dono pediu para superar. O balão de fala fica solto no canto, sem a pipa que falava. O losango "N" tampa a lua da casa. Correção: avatares menos infantis para essa faixa, e balão vira linha de status ou some.
+
+M9. O dado perdeu protagonismo. Em ANTES-1 era o centro do tabuleiro. Agora é um quadrado de 65 px no painel, e no retrato fica longe do mundo, abaixo dele. Para criança de 6 a 9 anos, rolar o dado é o momento alto. Correção: o dado rola sobre o cenário e depois pousa no painel.
+
+M10. Legenda no painel de 1024x640. V01 1024 (legenda aberta) cabe justo; V03 1024 aparece sem legenda, com cartão da vez mais alto. O estado "legenda aberta mais cartão alto" não foi mostrado e, pelas alturas, não caberia. Correção: testar e mostrar esse estado.
+
+M11. Mensagens contraditórias. V05, V06, V07, V09, V10: o cartão diz "Sua vez, Ana!" e o balão pergunta "De quem é a vez?". V10: a raposa dorme com "zz" e o cartão manda "Toque no dado". Correção: uma voz só por estado.
+
+### BAIXO
+
+B1. "Horas e minutos" quebra em duas linhas na legenda de paisagem (V01, V03, V05, V06, V09, V10 em 1280 e V01 em 1024), desalinhando a grade. No retrato cabe em uma linha.
+B2. "desafio: +2" ficou mais curto e menos claro que "desafio: vale o dado + 2" dos "antes".
+B3. Botão de voltar: o sinal "‹" é minúsculo dentro do círculo, e em 1024x640 o círculo aparenta uns 40 px.
+B4. Duas pontes no mesmo lugar: a pinguela pintada até a cabana e a ponte do atalho se cruzam sobre o lago (todos os V, x 600 a 780, y 560 a 660). Polui o ponto mais importante do Rio.
+B5. Escada de corda enorme para pular uma única casa (ponte de cima até o quadrado verde, pulando só o triângulo). É regra do motor, mas a promessa visual é maior que o ganho.
+B6. Espaço vazio: cartão da vez no retrato (V01, V08 retrato) e rodapé da carta (V04) reservam área em branco.
+B7. Entardecer da volta 2 (V05) é um filtro sépia geral, que amarela também as casas e tira contraste dos picos. Funciona como ideia, é pobre como execução.
+B8. Rótulos "Nath" e "Ana" encostam um no outro quando dividem a casa (V06, V01).
+B9. Sóbrio: abas inativas "Vale" e "Montanha" em cinza sobre azul-marinho, contraste baixo.
+B10. G4 termina com três células pretas: folha montada sem preencher.
+
+Não encontrei texto cortado nos cartões do painel, nos botões nem na carta. Acentuação correta em tudo que li, e nenhum travessão nas telas.
+
+## 6. Violações dos princípios de UX lidos
+
+- "Amadorismo é inaceitável: texto que transborda" (PRINCIPIOS.md, palavras do dono): A1 (LARGADA) e B1 (quebra na legenda).
+- Trava de transbordo a 360, 390 e 412 px e com fonte a 130% (PRINCIPIOS.md): não há nenhuma imagem nessas larguras nem com fonte ampliada. Não evidenciada. Se o jogo é só de tablet, isso precisa ser declarado como quebra justificada do padrão.
+- Padrão 2.3 do benchmark (texto mínimo de 12 sp, contraste 3:1 em ícones): M5 (etiquetas e números em 1024), A1, M2 (setas), B9.
+- Padrão 3.4 (cor nunca sozinha): M6 (barra de regiões). Nas casas o padrão está bem cumprido.
+- Regra 8 e padrão 2.3 (alvo de 48 dp): B3, a confirmar no aparelho.
+- "Símbolos também funcionam" (dono): regressão na barra de regiões, que trocou ícones por texto.
+- "Designer cita o número do padrão que aplica e diz quando quebra": nada nas imagens indica isso; não tenho como conferir sem os documentos.
+- Cumpridos, para registro: divulgação progressiva (botão Legenda, regra 1), ação principal fixa e à vista em paisagem e retrato (regra 3), painel de apoio no tablet em cerca de 70 por 30 (regra 4).
+
+## 7. O que eu NÃO aprovaria para ir ao app como está
+
+1. A casa da largada com o texto transbordando (A1).
+2. O retrato com a pintura esticada (A2).
+3. A Montanha como está: é a única das quatro regiões que falha o critério literal do dono, "reconhecível sem rótulo" (A3).
+4. Os visuais do meio e sóbrio (M7, M8): hoje são o tema infantil com filtro e com as iniciais de volta. Melhor publicar só o infantil do que esses dois.
+5. A carta sem a marca da categoria e trocando o assunto da casa (A4), até esclarecer se é dado de teste.
+6. A alegação de que a animação foi validada: as folhas não mostram caminhada, travessia, ambiente nem diferença do movimento reduzido (A5). Antes de aprovar, quero folha com taxa maior do trecho de movimento.
+7. Etiquetas de nome e números abaixo de 12 px em 1024x640 (M5).
+
+O que eu aprovaria já: a direção de arte do cenário, o Vale e o Rio, os avatares raposa e coruja com expressão, o destaque numerado das próximas casas, a casa tracejada do atalho, e a legenda recolhível.
+
+Ressalva final: sou um modelo analisando imagens paradas, não uma criança de 6 a 12 anos diante do tablet; o que afirmo sobre "vontade de explorar" é juízo de crítico e precisa de teste com crianças.
+
+### 8.6 O que foi feito com o segundo parecer
+
+"Rodada 2" é o fim da sessão de 02 para 03/12 (antes do checkpoint `653df7c`); "rodada 3" é a manhã de 03/12, depois da aprovação do dono. A prova de cada correção é o print refeito em `_previas/trilha-mundo/validacao/` (os da rodada 2 ficaram em `validacao/rodada2-antes/`), e a trava do `fotografar.js` mede transbordo, erro da página e, desde a rodada 3, o menor texto visível em px de tela.
+
+| # | achado | situação |
+|---|---|---|
+| A1 | "LARGADA" transborda do disco | **corrigido na rodada 2:** o disco fica só com a bandeira e "Largada" vai numa placa de madeira embaixo. MEDIDO na rodada 3: a placa é o menor texto da tela a 1024 x 640 e tem 12,9 px |
+| A2 | retrato com a pintura esticada | **não corrigido:** exige pintura própria de retrato. Vira item da etapa de polimento (seção 10, item 2). O esboço de retrato está pronto (`r2.png`, e `r3.png` com as correções de Montanha e Rio) |
+| A3 | Montanha não existe como lugar | **não corrigido:** exige repintar o terço de cima. Etapa de polimento (seção 10, item 2). O esboço 3 (`esboco3.py`) já leva a fileira de cima para rocha e neve, com a boca da caverna atrás da casa 21, SEM mudar os 28 centros |
+| A4 | carta sem a marca da categoria; assunto diferente do da casa | **corrigido na rodada 3.** O assunto já vinha da casa de destino desde a rodada 2 (o V04 refeito mostra casa de Frações e carta de Frações). Agora o cabeçalho da carta repete a casa: fundo e borda na cor da categoria, a forma da categoria em tamanho grande e, em casa especial, o ícone dela ao lado (V04 e V04b: raio do desafio mais o quadrado verde de Multiplicação) |
+| A5 | movimento não evidenciado | **não feito.** As folhas a 8 ou 10 quadros por segundo da caminhada e da ponte, o recorte ampliado do ambiente e a comparação com movimento reduzido saíram do escopo com a aprovação do dono; ficam como condição de aceite da implementação no app (seção 10, item 5). As gravações da rodada 2 continuam em `validacao/gravacoes/` |
+| M1 | casas e avatares em linguagem diferente da pintura | não corrigido; polimento (seção 10, item 3) |
+| M2 | setas de sentido fracas | não corrigido nesta rodada (a seta já tem contorno escuro desde o parecer 1); polimento |
+| M3 | duas colunas vizinhas na esquerda | não corrigido: pede elemento pintado entre elas (o esboço 3 já tem uma fileira de pedras e um tronco caído ali); polimento |
+| M4 | avatar cobre o símbolo da casa | **corrigido na rodada 2:** o personagem fica na borda de cima da casa (prints V03, V06) |
+| M5 | nome e números abaixo de 12 px a 1024 x 640 | **corrigido na rodada 3.** O tamanho do texto do mapa passou a depender da escala da tela: nunca menos que 12,5 px (o mínimo de 17 unidades continua nas telas grandes). O nome não encolhe quando dois dividem a casa, e o "z z" do descanso cresceu. MEDIDO pela trava: menor texto 12,9 px a 1024 x 640, 14,9 px no retrato 800 x 1280 e 14,2 a 15,0 px a 1280 x 800, nos 19 prints |
+| M6 | barra de regiões só por cor | **corrigido na rodada 2:** marca de visto e ponto na região atual, além da cor |
+| M7, M8, B9 | visuais do meio e sóbrio | **orientação do dono, 03/12/2026:** na primeira entrega os visuais do meio e sóbrio ficam com o tabuleiro atual; o mundo pintado é só do lúdico. Motivo: o crítico disse que preferia publicar só o lúdico a publicar esses dois como estão, e fazer arte própria para eles é outra rodada (seção 10, item 4). Os V07 e V08 continuam nos prints só como registro |
+| M9 | o dado perdeu protagonismo | não corrigido; polimento |
+| M10 | legenda aberta mais cartão alto a 1024 x 640 | **conferido na rodada 3** pela trava de transbordo nos cinco prints a 1024 x 640, incluindo carta aberta (V04b) e balão com legenda (V06). A conferência achou um transbordo real: com a legenda aberta e a Pipa falando, "Volta 1 de 2, no Vale Encantado" quebrava em duas linhas e empurrava o balão para fora da tela. **Corrigido:** o placar usa o nome curto da região, o mesmo dos selos ("no Vale") |
+| M11 | duas vozes contraditórias | **corrigido na rodada 3** com uma regra: o cartão da vez diz o que fazer agora; a Pipa só conta o que acabou de acontecer, nunca repete o cartão, nunca pergunta de quem é a vez e nunca dá ordem; sem novidade ela fica calada (o balão sai da tela). O V10 passou a mostrar o descanso na vez da Nath, que é o estado real do jogo; antes o print forçava a raposa dormindo com "Toque no dado" |
+| B1 | "Horas e minutos" quebra em duas linhas na legenda | não corrigido; baixo |
+| B2 | "desafio: +2" menos claro | não corrigido; baixo |
+| B3 | botão de voltar pequeno | não corrigido; vem do app, não do protótipo |
+| B4 | duas pontes sobre o lago | não corrigido: a pinguela é da pintura; polimento (o esboço 3 tira o píer) |
+| B5 | escada grande para pular uma casa | sem mudança: é regra do motor |
+| B6 | espaço vazio no retrato e na carta | não corrigido; baixo |
+| B7 | entardecer como filtro geral | não corrigido; polimento |
+| B8 | nomes encostam quando dividem a casa | **corrigido na rodada 3:** o nome da Nath sobe uma linha (V06 a 1280 e a 1024) |
+| B10 | folha G4 com células pretas | fica com o A5 |
+| UX | trava a 360, 390 e 412 px e fonte a 130% | não feito: o jogo é de tablet. Decisão na seção 10, item 7 |
+
+## 9. Medidas
+
+Tudo MEDIDO nesta rodada por ferramenta, salvo onde diz INFERÊNCIA. Máquina: o computador do dono, Chrome sem interface, `deviceScaleFactor` 1. Nada foi medido no tablet da professora.
+
+### 9.1 Peso dos assets por conceito
+
+| conceito | arquivo de entrega | peso | dimensões | decodificada (largura x altura x 4) |
+|---|---|---|---|---|
+| A. Livro de aventuras (baseline) | `prototipo/arte/A-paisagem.webp` (WebP qualidade 82) | 341.296 bytes | 1280 x 1024 | 5.242.880 bytes (5,0 MiB) |
+| C. Recorte (derivado do A) | `prototipo/arte/C-paisagem.webp` | 206.706 bytes | 1280 x 1024 | 5,0 MiB |
+| D. Ladrilhos de sprites | `prototipo/arte/D-paisagem.webp` e `D-retrato.webp` | 102.576 e 95.120 bytes | 1280 x 1024 e 1024 x 1184 | 5,0 MiB e 4,6 MiB |
+| B e C original | não pintados | | | |
+
+O A cabe na regra proposta da seção 5 (no máximo 500 kB por pintura). Com uma pintura de retrato própria, prevista no polimento, o lúdico somaria cerca de 0,7 MB (INFERÊNCIA: o retrato deve pesar parecido com a paisagem). O protótipo inteiro (`index.html`, com a simulação do jogo, as casas, os personagens e os efeitos) tem 71.554 bytes.
+
+### 9.2 Memória e tamanho da cena
+
+Com o A em paisagem, 1280 x 800, partida no meio (Ana na casa 11, Nath na 9): 399 nós no SVG do mapa, 50 peças de ambiente, 819 nós no DOM, 1,65 a 1,67 MB de heap de JavaScript, e a pintura decodificada de 5,0 MiB. Só uma pintura fica na tela por vez.
+
+### 9.3 Tempo de quadro com a CPU limitada
+
+`ferramentas/gravar.js medir 1280 800 "limpo=1&ana=11&nath=9" <taxa> 600`: 600 quadros seguidos com o ambiente animado (vaga-lumes, cachoeira, brilhos da água, nuvens, flocos), sem jogada em andamento. Limitação da CPU pelo `Emulation.setCPUThrottlingRate` do Chrome.
+
+| CPU | mediana | p95 | p99 | pior | quadros acima de 33,4 ms (de 599) |
+|---|---|---|---|---|---|
+| 1x | 16,7 ms | 17,1 | 17,3 | 17,4 | 0 |
+| 4x | 16,7 ms | 16,8 | 16,9 | 17,0 | 0 |
+| 6x | 16,7 ms | 16,9 | 17,1 | 33,4 | 2 |
+
+Leitura: a 60 quadros por segundo o ambiente não pesa nem com a CPU seis vezes mais lenta; os dois quadros longos a 6x são perda isolada de um quadro. **Limites honestos:** a limitação de CPU não simula a GPU nem a banda de memória do tablet, e a medida não inclui a caminhada do personagem; a medida sustentada de 20 a 30 minutos no tablet da professora continua por fazer (seção 10, item 5).
+
+### 9.4 Custo em neurons da rodada
+
+Soma do cabeçalho `cf-ai-neurons` de cada resposta, gravado em `_previas/trilha-mundo/arte/registro.jsonl` (resumo: `python -X utf8 ferramentas/resumo_registro.py`).
+
+| dia | chamadas com imagem | neurons | observação |
+|---|---|---|---|
+| 02/12/2026 | 6 no FLUX.2 klein 4B | 813,6 (135,6 cada, 1280 x 1024 com uma referência) | uma delas (`A_l3a.png`) é a pintura aprovada |
+| 02/12/2026 | 1 no FLUX.2 dev | 10.308,22 | o erro de consumo: uma imagem gastou a franquia grátis do dia inteiro, e não serviu |
+| 02/12/2026 | 0 | 0 | 32 chamadas seguintes recusadas com HTTP 429 |
+| 03/12/2026, 06:09 | 0 | 0 | 1 chamada (A sobre o esboço 3) recusada com HTTP 429: a franquia ainda não tinha voltado |
+| **total** | **7 imagens, 1 usada** | **11.121,82** | |
+
+Lição registrada (seção 6.3 e skill de direção de arte): conferir o cabeçalho de consumo na primeira chamada de qualquer modelo novo, e nunca usar o FLUX.2 dev pelo Workers AI na franquia grátis.
+
+## 10. O que fica para a etapa seguinte e as decisões do dono
+
+Cada item com a minha recomendação. A etapa seguinte (polimento e implementação no app) é de outro agente.
+
+1. **Baseline aprovado.** O conceito A, com a pintura de paisagem e a geometria do protótipo, está aprovado pelo dono (03/12/2026). A geometria (os 28 centros de `geometria.py`) não muda; regras, pedagogia e configurações não mudam. *Recomendação:* implementar a partir de `prototipo/index.html` e de `mundo.json`, com a tabela de centros como fonte única.
+2. **Polimento da pintura** (A2, A3, ALTO 3 do parecer 1, M3, B4 e as pedras desalinhadas): pintura própria de retrato (nunca esticar a de paisagem), a Montanha como lugar (a fileira de cima em rocha e neve, com a casa na boca da caverna), o Rio corrente (da cachoeira ao poço, com corredeiras), nada pintado sob as casas, pedras entre as duas colunas da esquerda e sem píer cruzando a ponte. *Recomendação:* uma passada sobre o esboço 3, que já tem tudo isso SEM mexer nos 28 centros (`ferramentas/esboco3.py`, `montar_prompts3.py`, `arte/esbocos/p3.png` e `r3.png`); custa cerca de 6 imagens de 136 neurons (cerca de 820), com dois candidatos por orientação e a conferência de encaixe das fichas. Se a passada nova perder o encanto da atual, fica a atual.
+3. **Casas e personagens mais perto da pintura** (M1, parecer 1 MÉDIO 8): textura de pincel no símbolo, sombra coerente com a luz, pedestal por região, mantendo cor, forma e contorno. *Recomendação:* fazer no polimento, em vetor, sem IA.
+4. **Visuais do meio e sóbrio:** na primeira entrega ficam com o tabuleiro atual; o mundo pintado é só do visual lúdico (orientação do dono, 03/12/2026). *Recomendação:* manter assim até haver arte própria para eles (mapa noturno ou topográfico); nunca a pintura infantil escurecida nem as iniciais de volta.
+5. **Prova do movimento como condição de aceite** (A5, B10): gravações e folhas a 8 ou 10 quadros por segundo da caminhada e da travessia da ponte, recorte ampliado de uma área viva (cachoeira ou vaga-lumes), a mesma jogada com movimento reduzido, em 1280 x 800, 1024 x 640 e 800 x 1280; e a medida sustentada de 20 a 30 minutos no tablet da professora. *Recomendação:* fazer no app real, não no protótipo.
+6. **Aviso de IA e licença:** os termos da BFL proíbem apresentar a pintura como inteiramente feita por humano, e nenhuma fonte responde se ela é protegível (seção 2.3). *Recomendação:* uma linha nos créditos do app ("cenário ilustrado com ajuda de IA") e aceitar o risco, que é baixo para o uso da professora com os alunos dela (INFERÊNCIA).
+7. **Trava de transbordo em larguras de celular e fonte a 130%:** o jogo é de tablet. *Recomendação:* declarar a quebra justificada das larguras de 360 a 412 px e testar a fonte a 130% no tablet.
+8. **A Pipa e a linha de status:** no protótipo vale "uma voz por estado" (M11). No app, o balão é também a linha de status que o leitor de tela e as provas do J5 leem (`DECISIONS.md`, ISSUE-09). *Recomendação:* a regra vale para o que se vê; a implementação mantém o que o leitor de tela precisa sem quebrar as provas do J5.
+9. **Legenda aberta por padrão, com botão para fechar:** mantida. *Recomendação:* manter para criança.
+
