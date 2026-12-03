@@ -66,7 +66,7 @@ const VENENOS = {
   '--envenenado-recusa-unidade': [ARQ_P, 'const puro = t => { const v = valorDaConta(String(t)); return v !== null ? v : valorBr(String(t)); };',
     'const puro = t => { const v = valorDaConta(String(t)); return v !== null ? v : valorSolto(String(t)); };'],
   '--envenenado-recusa-sinais': [ARQ_P, 'const planos = alts.map(planoComSinais), vistos = Object.create(null);', 'const planos = alts.map(plano), vistos = Object.create(null);'],
-  '--envenenado-molde-sem-sinal': [ARQ_P, "  return planoComSinais(String(s === undefined || s === null ? '' : s).slice(0, TETO_DE_TEXTO)", "  return plano(String(s === undefined || s === null ? '' : s).slice(0, TETO_DE_TEXTO)"],
+  '--envenenado-molde-sem-sinal': [ARQ_P, "  return planoComSinais(semMilhar(String(s === undefined", "  return plano(semMilhar(String(s === undefined"],
   '--envenenado-milhar-decimal': [ARQ_P, 'function semMilhar(t) { return String(t).replace(', 'function semMilhar(t) { return String(t); String(t).replace('],
   '--envenenado-conta-ignora-comando': [ARQ_P, "  else if (typeof comando === 'string' && comando.trim() && !COMANDO_DE_CONTA.test(comando.trim())) return null;", ''],
   '--envenenado-amostra-sem-semente': [ARQ_P, 'const sorteio = gerador(semente);', "const sorteio = gerador('fixa');"],
@@ -269,6 +269,17 @@ propDoBom('o comando manda: "17 ÷ 5" com "Qual é o resto da divisão?" e a cer
   novaCarta({ comando: 'Qual é o resto da divisão?', enunciado: '17 ÷ 5', alternativas: ['2', '3', '5'] }) &&
   novaCarta({ comando: 'Como se lê esta fração?', enunciado: '3/4', alternativas: ['três quartos', 'quatro terços', 'três quatros'] }) &&
   novaCarta({ comando: 'Qual é o dobro?', enunciado: '1/4', alternativas: ['1/2', '1/8', '2/8'] }), '--envenenado-conta-ignora-comando');
+propDoBom('o comando que manda calcular é o verbo sozinho: "Calcule o resto da divisão", "Escolha o dobro da fração" e "Resolva e arredonde" não cobram o valor da conta',
+  novaCarta({ assunto: 'Divisão', comando: 'Calcule o resto da divisão', enunciado: '17 ÷ 5', alternativas: ['2', '3', '5'] }) &&
+  novaCarta({ assunto: 'Frações', comando: 'Escolha o dobro da fração', enunciado: '1/4', alternativas: ['1/2', '1/8', '2/8'] }) &&
+  novaCarta({ assunto: 'Divisão', comando: 'Resolva e arredonde para a dezena', enunciado: '38 + 43', alternativas: ['80', '81', '90'] }), '--envenenado-conta-ignora-comando');
+prop('e o verbo sozinho cobra: "Quanto é?", "Quanto dá?", "Qual é o resultado?", "Some" e "Calcule" com "9 x 7" e a certa 64 são erro; "Quanto é 45:5?" com a certa 8 também',
+  ['Quanto é?', 'Quanto dá?', 'Qual é o resultado?', 'Multiplique', 'Calcule', ''].every(cmd =>
+    tem(mexido(d => { Object.assign(carta(d, 'mc-1'), { comando: cmd || undefined, enunciado: '9 x 7', alternativas: ['64', '63', '16'] }); if (!cmd) carta(d, 'mc-1').comando = 'Calcule'; }), 'gabarito', 'mc-1')) &&
+  [P.contaDoEnunciado('9 x 7', 'Quanto é?'), P.contaDoEnunciado('9 x 7', 'Quanto dá?'), P.contaDoEnunciado('9 x 7', 'Some'), P.contaDoEnunciado('9 x 7', 'Qual é o dobro?'),
+    P.contaDoEnunciado('Quanto é 45:5?'), P.contaDoEnunciado('9:30 + 0:45')].join() === '63,63,63,,9,', ['--envenenado-gabarito-cego', '--envenenado-conta-ignora-comando']);
+prop('somar decimais não é a mesma pergunta que somar inteiros ("Quanto é 12 + 9?" e "Quanto é 0,5 + 0,25?"); o milhar é inteiro',
+  P.molde('Quanto é 12 + 9?') !== P.molde('Quanto é 0,5 + 0,25?') && P.molde('Quanto é 1.250 + 250?') === P.molde('Quanto é 12 + 9?'), '--envenenado-milhar-decimal');
 propDoBom('a certa que não é um número só não é acusada: "3 e sobram 2", "1 1/2", "Quarenta e oito"; e a hora "9:30 + 0:45" não é conta',
   novaCarta({ assunto: 'Divisão', enunciado: 'Quanto é 17 ÷ 5?', alternativas: ['3 e sobram 2', '2 e sobram 3', '3 e sobra 1'] }) &&
   novaCarta({ assunto: 'Frações', enunciado: '3/4 + 3/4', alternativas: ['1 1/2', '6/8', '3/8'] }) &&

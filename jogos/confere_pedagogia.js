@@ -80,11 +80,11 @@ function plano(s) { return semAcento(s).toLowerCase().replace(/[^a-z0-9/,.%]+/g,
 /* Como o `plano`, mas os sinais de conta ficam: "9 ÷ 6" e "9 + 6" são diferentes. */
 function planoComSinais(s) { return semAcento(s).toLowerCase().replace(/[^a-z0-9/,.%+\-*×÷=<>]+/g, ' ').replace(/[.,;]+$/, '').replace(/\s+/g, ' ').trim(); }
 /* A pergunta com os números tapados e os sinais de conta mantidos: "quanto e
- * # × #" não é "quanto e # + #", e a fração fica "#/#" (somar frações não é
- * somar inteiros). O "x" entre números é vezes. */
+ * # × #" não é "quanto e # + #"; a fração fica "#/#" e o decimal "#,#" (somar
+ * frações ou decimais não é somar inteiros). O "x" entre números é vezes. */
 function molde(s) {
-  return planoComSinais(String(s === undefined || s === null ? '' : s).slice(0, TETO_DE_TEXTO).replace(/(\d)\s*[xX]\s*(?=\d)/g, '$1 × '))
-    .replace(/\d+(?:[.,]\d+)*/g, '#').replace(/\s*([+\-*×÷=<>])\s*/g, ' $1 ').replace(/\s+/g, ' ').trim();
+  return planoComSinais(semMilhar(String(s === undefined || s === null ? '' : s).slice(0, TETO_DE_TEXTO)).replace(/(\d)\s*[xX]\s*(?=\d)/g, '$1 × '))
+    .replace(/\d+[.,]\d+/g, '#,#').replace(/\d+/g, '#').replace(/\s*([+\-*×÷=<>])\s*/g, ' $1 ').replace(/\s+/g, ' ').trim();
 }
 const VAZIAS = ('a o as os um uma uns umas de do da dos das em no na nos nas por para pra com sem e ou que se ao aos mais menos muito ' +
   'como qual quais quem quando onde quanto quantos quantas cada seu sua seus suas ele ela eles elas isso esse essa este esta esses essas ' +
@@ -116,14 +116,20 @@ function textoDaCarta(c) {
 function valorDaConta(texto) {
   if (typeof texto !== 'string' || texto.length > TETO_DE_TEXTO) return null;
   /* Os dois-pontos só são dividir entre espaços ("45 : 5"): "9:30" é hora. */
-  const s = semMilhar(texto).replace(/[×xX·]/g, '*').replace(/÷/g, '/').replace(/\s:\s/g, ' / ').replace(/[−]/g, '-').replace(/,/g, '.').trim();
+  /* Colados, só quando o que vem depois não tem cara de minutos ("45:5" é
+   * dividir; "9:30" fica sem leitura). */
+  const s = semMilhar(texto).replace(/[×xX·]/g, '*').replace(/÷/g, '/').replace(/\s:\s/g, ' / ').replace(/(\d):(\d)(?!\d)/g, '$1/$2')
+    .replace(/[−]/g, '-').replace(/,/g, '.').trim();
   if (!/^[\d\s+\-*/().]+$/.test(s) || !/\d\s*[+\-*/]\s*[\d(]/.test(s)) return null;
   try { return Jogos.calcula(s); } catch (e) { return null; }
 }
 /* O enunciado que é só uma conta, com ou sem a pergunta em volta: "Quanto é
  * 8 x 6?", "Calcule: 36 ÷ 4", "1/2 + 1/4", "7 x 8 =". */
 var MOLDURA = /^(quanto (?:é|e|dá|da|vale)|calcule|resolva|qual (?:é|e) o (?:resultado|valor) de|o resultado de)[\s:]+/i;
-var COMANDO_DE_CONTA = /^(calcule|resolva|responda|escolha|efetue|simplifique|quanto (?:é|e|dá|da)|faça a conta|faca a conta)\b/i;
+/* O comando que manda calcular é o verbo SOZINHO ("Calcule", "Quanto é?",
+ * "Qual é o resultado?"): "Calcule o resto da divisão" e "Escolha o dobro"
+ * pedem outra coisa. Sem \b: depois de letra com acento ele não é fronteira. */
+var COMANDO_DE_CONTA = /^(calcule|resolva|efetue|simplifique|some|subtraia|multiplique|divida|fa[çc]a a conta|quanto (?:é|e|dá|da)|qual (?:é|e) o resultado)(?: a conta| o resultado)?[\s?:.!]*$/i;
 /* `comando` é o título da carta. A conta SEM a pergunta em volta ("17 ÷ 5",
  * "3/4") só é lida como "quanto dá?" quando o comando manda calcular (ou
  * quando não há comando): com "Qual é o resto da divisão?", "Como se lê esta

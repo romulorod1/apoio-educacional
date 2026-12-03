@@ -982,7 +982,7 @@
     for (var k = 0; k < CORES_DE_ASSUNTO; k++) cores.push([]);
     var nomes = e && Array.isArray(e.assuntos) ? e.assuntos : [];
     var vistos = {};
-    ((e && e.circuito) || []).forEach(function (c) {
+    (e && Array.isArray(e.circuito) ? e.circuito : []).forEach(function (c) {
       if (!c || c.tipo !== 'assunto' || typeof c.assunto !== 'number' || c.assunto < 0 || vistos['a' + c.assunto]) return;
       vistos['a' + c.assunto] = true;
     });
