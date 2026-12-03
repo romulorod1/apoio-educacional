@@ -18,7 +18,7 @@ Cada afirmação abaixo está marcada como **FATO MEDIDO** (com o comando ou o l
 
 **FATO MEDIDO.** A etiqueta da carta na Trilha é montada em `app.js` com `c.assunto` (a `jt-tag` da carta aberta), junto da matéria e do ano do baralho. Ela não vem da casa do tabuleiro.
 
-**FATO MEDIDO.** A bancada monta o baralho assim (`_teste/_valida_mundo.js`, no ramo `jogos/mundo-polimento-f2`):
+**FATO MEDIDO.** A bancada montava o baralho assim (`_teste/_valida_mundo.js`, como entrou na main pelo PR #267, commit 454dce2):
 
 ```js
 for (let i = 1; i <= 24; i++) {
@@ -34,9 +34,9 @@ Com `i = 13`: `a = 8`, `b = 6` e `13 % 3 = 1`, a etiqueta "Frações". É a cart
 
 **Reprodução.** `node _teste/testa_integridade_pedagogica.js`, seção 1: monta o baralho com as mesmas linhas, mostra a `mu-13` e prova que o conferidor pedagógico novo o recusa (`mesma_pergunta`: a mesma pergunta em três assuntos) e aceita o mesmo baralho com a etiqueta certa.
 
-**A outra pista (protótipo do diretor de arte, parecer 2, achado A4: "casa de Frações com carta de Multiplicação").** **INFERÊNCIA** sobre o protótipo (não é o app). No app existe um caminho real parecido, descrito na seção 6.1.
+**A outra pista (protótipo do diretor de arte, parecer 2, achado A4).** O painel dizia "Vai para uma casa de Frações" e a carta abria como "carta de Multiplicação: Quanto é 6 x 7?". O parecer já perguntava se era dado fixo de teste ou comportamento. **INFERÊNCIA:** no protótipo, que é uma página à parte e não o app, é dado fixo (a mesma carta se repete nas gravações, até em casa de ponte); o código do protótipo não foi lido nesta auditoria. No app existe um caminho real que dá esse mesmo efeito, descrito e medido na seção 6.1.
 
-**Correção.** O dado mal rotulado está num arquivo de outro PR (#267), que esta frente não edita. O conserto lá é uma linha: a etiqueta fixa `'Multiplicação'`, ou trocar o baralho pelo `S.baralhoCoerente()` (novo, em `_teste/_jogos_sinteticos.js`), em que cada pergunta é do assunto da etiqueta. Fica como pedido à frente da tela.
+**Correção.** A bancada passou a usar `S.baralhoDoMundo()` (em `_teste/_jogos_sinteticos.js`): os mesmos 24 ids, o mesmo assunto e o mesmo nível por carta, e a pergunta do assunto da etiqueta (a `mu-13` virou "Quanto é 8/12 + 6/12?"). As outras três bancadas que geram multiplicações (`_prints_tabuleiro.js`, `testa_jogos_circuito_navegador.js`, `testa_jogos_j5_navegador.js`) já usavam a etiqueta "Multiplicação" em todas. As evidências antigas do PR #267 continuam mostrando a carta errada; as próximas saem certas.
 
 ## 3. De onde vêm as perguntas
 
@@ -207,7 +207,7 @@ Nesta auditoria os passos 2 a 4 rodaram como censo, com três agentes; os achado
 
 1. **Distribuição (`jogos.js`, `novoCircuito`).** As casas de assunto revezam entre todos os assuntos do baralho. A cor da casa continua sendo o assunto módulo 4.
 2. **Legenda (`app.js`, `legendaDoCircuito`).** A cor que serve a dois assuntos diz os dois ("Horas e duração / Multiplicação e divisão em problemas"). Lida do circuito da partida, para a partida guardada antes do PR continuar certa. Conferida em 1280 × 800, 1024 × 640 e 800 × 1280 com 7 assuntos de nome comprido: cabe, sem rolagem.
-3. **Dado de teste.** O baralho coerente para bancada e print.
+3. **Dado de teste.** A bancada do mundo (`_teste/_valida_mundo.js`) usa o `S.baralhoDoMundo()`, com a pergunta do assunto da etiqueta; e o `S.baralhoCoerente()` (5 assuntos, todos os tipos) fica para bancada e print novos.
 
 Nenhuma carta real foi alterada: os baralhos dela estão na conta dela e no Drive, e mexer numa carta aprovada a devolve a "para conferir".
 
@@ -225,13 +225,12 @@ Nenhuma carta real foi alterada: os baralhos dela estão na conta dela e no Driv
 - Explicação por alternativa errada (seção 7): muda o formato do baralho.
 - Ligar o assunto do baralho a um id do índice do NW (um campo opcional no baralho, com os ids que já existem). Daria o ano e a busca na Biblioteca sem taxonomia nova. Hoje é texto livre.
 - Rodar o conferidor pedagógico dentro do `publicar_baralhos.py` (hoje ele é um comando à parte).
-- Corrigir a etiqueta do baralho da bancada no PR #267.
 
 ## 12. Recomendações para a consolidação das skills
 
 Para virar regra permanente (em `nw-educational-game-design` e `nw-game-playtesting`, que esta frente não editou):
 
-1. **Dado de teste que aparece em evidência é conteúdo.** Baralho de bancada, print ou vídeo usa o `S.baralhoCoerente()` ou passa no `confere_pedagogia.js`. Quem olha a evidência lê a etiqueta e a pergunta juntas.
+1. **Dado de teste que aparece em evidência é conteúdo.** Baralho de bancada, print ou vídeo usa o `S.baralhoCoerente()` ou o `S.baralhoDoMundo()`, ou passa no `confere_pedagogia.js`. Quem olha a evidência lê a etiqueta e a pergunta juntas.
 2. **Dois conferidores antes de publicar baralho:** o do formato e o pedagógico, sem erro; e a revisão semântica da seção 9, por quem não escreveu as cartas.
 3. **O conferidor do formato não diz que o conteúdo está certo.** "Passou no conferidor" quer dizer forma.
 4. **A casa promete um assunto; a tela não pode prometer o que o monte não tem.** Todo texto que nomeia o assunto da casa precisa do caso "acabou".

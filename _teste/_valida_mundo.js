@@ -21,19 +21,11 @@ const [modo, pasta] = process.argv.slice(2, 4);
 const UA = 'Mozilla/5.0 (Linux; Android 14; SM-X200) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 fs.mkdirSync(pasta, { recursive: true });
 
-function baralho() {
-  const d = S.baralhoAna();
-  d.baralho.id = 'ana-mundo';
-  d.baralho.titulo = 'Frações, horas e multiplicação';
-  d.baralho.assuntos = ['Frações', 'Horas e minutos', 'Multiplicação'];
-  d.cartas = [];   // só alternativas: o validador responde certo ou errado sem depender do tipo
-  for (let i = 1; i <= 24; i++) {
-    const a = 2 + (i % 7), b = 3 + (i % 5);
-    d.cartas.push(S.carta('mu-' + String(i).padStart(2, '0'), ['Multiplicação', 'Frações', 'Horas e minutos'][i % 3], 'alternativas',
-      { comando: 'Escolha', enunciado: 'Quanto é ' + a + ' x ' + b + '?', alternativas: [String(a * b), String(a * b + 1), String(a * b - 2)], certa: 0, nivel: i % 4 === 2 ? 'aprofundamento' : 'regular' }));
-  }
-  return d;
-}
+/* O baralho da bancada mora em _jogos_sinteticos.js (baralhoDoMundo): a carta
+ * aparece em print e em vídeo, então a pergunta tem de ser do assunto da
+ * etiqueta. Antes, as 24 cartas eram multiplicações com a etiqueta revezando,
+ * e a evidência mostrou "Frações" com "Quanto é 8 x 6?" (13-AUDITORIA-PEDAGOGICA). */
+function baralho() { return S.baralhoDoMundo(); }
 const BAR = baralho();
 const PORID = Object.fromEntries(BAR.cartas.map(c => [c.id, c]));
 const AULA = 'aula-ana';

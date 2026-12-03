@@ -148,6 +148,23 @@ prop('o conferidor pedagógico recusa: a mesma pergunta em Frações, Horas e mi
   '--envenenado-mesma-pergunta-cega');
 prop('com a etiqueta certa (tudo Multiplicação), o mesmo baralho não tem esse erro', !tem(P.conferir(baralhoDaBancada(() => 'Multiplicação')), 'mesma_pergunta'));
 prop('no baralho coerente, "Quanto é 8 x 6?" está em Multiplicação', bom().cartas.filter(c => c.enunciado === 'Quanto é 8 x 6?').map(c => c.assunto).join() === 'Multiplicação');
+/* O baralho que a bancada usa HOJE: o mesmo id, assunto e nível por carta (as
+ * partidas com semente não mudam), e a pergunta do assunto da etiqueta. */
+const doMundo = S.baralhoDoMundo(), rMundo = P.conferir(doMundo);
+prop('o baralho da bancada de hoje (baralhoDoMundo) passa nos dois conferidores, sem erro e sem suspeita',
+  J.conferirBaralho(doMundo).erros.length === 0 && rMundo.erros.length === 0 && rMundo.suspeitas.length === 0);
+prop('nele, cada carta tem o id, o assunto e o nível da carta de antes',
+  doMundo.cartas.map(c => [c.id, c.assunto, c.nivel].join()).join(';') === daBancada.cartas.map(c => [c.id, c.assunto, c.nivel].join()).join(';'));
+prop('nele, a mu-13 continua de Frações e agora soma frações; e toda multiplicação tem a etiqueta Multiplicação',
+  doMundo.cartas.filter(c => c.id === 'mu-13').map(c => c.assunto + '|' + c.enunciado).join() === 'Frações|Quanto é 8/12 + 6/12?' &&
+  doMundo.cartas.filter(c => / x /.test(c.enunciado)).every(c => c.assunto === 'Multiplicação'));
+prop('a bancada (_valida_mundo.js) monta o baralho por S.baralhoDoMundo(), e não tem mais a etiqueta revezando',
+  (() => {
+    const arq = path.join(__dirname, '_valida_mundo.js');
+    if (!fs.existsSync(arq)) return true;   // a bancada não é prova do portão; sem ela, nada a conferir
+    const linhas = fs.readFileSync(arq, 'utf8').split('\n').map(l => l.replace(/\r$/, '')).filter(l => !/^\s*(\/\*|\*|\/\/)/.test(l));
+    return linhas.indexOf('function baralho() { return S.baralhoDoMundo(); }') >= 0 && !linhas.some(l => /\]\[i % 3\]/.test(l));
+  })());
 
 // ==================================================================== 2. o baralho bom
 console.log('2. o baralho coerente passa');

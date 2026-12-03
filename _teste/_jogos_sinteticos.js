@@ -147,6 +147,38 @@ function baralhoCoerente() {
   };
 }
 
+/* O baralho da bancada do mundo da Trilha (_valida_mundo.js): 24 cartas de
+ * alternativas (a bancada responde certo ou errado sem depender do tipo), com
+ * os mesmos ids, o mesmo assunto e o mesmo nível por carta de antes, para as
+ * partidas com semente continuarem iguais. O que mudou é a PERGUNTA, que agora
+ * é do assunto da etiqueta: a de Frações soma frações, a de Horas e minutos
+ * converte tempo e a de Multiplicação multiplica. */
+function baralhoDoMundo() {
+  const d = baralhoAna();
+  d.baralho.id = 'ana-mundo';
+  d.baralho.titulo = 'Frações, horas e multiplicação';
+  d.baralho.assuntos = ['Frações', 'Horas e minutos', 'Multiplicação'];
+  d.cartas = [];
+  for (let i = 1; i <= 24; i++) {
+    const a = 2 + (i % 7), b = 3 + (i % 5);
+    const assunto = ['Multiplicação', 'Frações', 'Horas e minutos'][i % 3];
+    let extra;
+    if (assunto === 'Multiplicação') {
+      extra = { enunciado: 'Quanto é ' + a + ' x ' + b + '?', alternativas: [String(a * b), String(a * b + 1), String(a * b - 2)],
+        explicacao: 'Pela tabuada da multiplicação, ' + a + ' × ' + b + ' = ' + (a * b) + '.' };
+    } else if (assunto === 'Frações') {
+      extra = { enunciado: 'Quanto é ' + a + '/12 + ' + b + '/12?', alternativas: [(a + b) + '/12', (a + b) + '/24', (a + b + 1) + '/12'],
+        explicacao: 'Com o mesmo denominador, somam-se os numeradores: ' + a + ' + ' + b + ' = ' + (a + b) + '. A fração é ' + (a + b) + '/12.' };
+    } else {
+      const min = 60 * a + 5 * b;
+      extra = { enunciado: 'Quantos minutos há em ' + a + ' horas e ' + (5 * b) + ' minutos?', alternativas: [String(min), String(100 * a + 5 * b), String(min + 10)],
+        explicacao: 'Cada hora tem 60 minutos: ' + a + ' × 60 = ' + (60 * a) + '. Com mais ' + (5 * b) + ' minutos, são ' + min + ' minutos.' };
+    }
+    d.cartas.push(carta('mu-' + String(i).padStart(2, '0'), assunto, 'alternativas', Object.assign({ comando: 'Escolha', certa: 0, nivel: i % 4 === 2 ? 'aprofundamento' : 'regular' }, extra)));
+  }
+  return d;
+}
+
 /* Os venenos do conferidor: cada baralho tem UM defeito, e o pedaço da
  * mensagem que o conferidor tem de dar (nos dois, o Python e o jogos.js). */
 function comDefeito() {
@@ -208,4 +240,4 @@ function semDefeito() {
   return lista;
 }
 
-module.exports = { baralhoAna, baralhoLeo, baralhoGrande, baralhoCoerente, comDefeito, semDefeito, carta };
+module.exports = { baralhoAna, baralhoLeo, baralhoGrande, baralhoCoerente, baralhoDoMundo, comDefeito, semDefeito, carta };
