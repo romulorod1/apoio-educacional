@@ -192,6 +192,32 @@ O crítico achou 9 itens ALTO. **Esta seção vence as tabelas acima onde elas d
 | B | dado sem convite | parado há 8 s na vez de um aluno, ele balança uma vez (não em laço) |
 | B | piscar e respirar iguais em todos | defasagem própria por personagem |
 
+## 9.4 O que as revisões da F1 (PR #266) acharam e o que foi feito
+
+Lentes cegas (Sonnet, só prints e PRINCIPIOS): UI visual, UX do fluxo, professora, criança de 7 a 10. Lente de front-end (Sonnet, lê o código). Revisão adversarial (Fable, compara com o commit pai): **aprova**, com achados MÉDIO e BAIXO.
+
+| achado (quem) | decisão |
+|---|---|
+| em pé, o painel pulava entre "vez" e "Tirou": o mapa descia 60 px e o botão mudava de lugar (UI, UX, professora) | **corrigido:** no mundo, a ação fica fora do cartão, sempre no mesmo lugar (à direita em pé, embaixo do cartão deitado), e o painel em pé tem altura fixa |
+| o botão coral com texto branco dava cerca de 2,4:1 (UI) | **corrigido no mundo:** coral mais escuro, `#C4472A`, 4,9:1 (cálculo WCAG) |
+| o dado parado mostrava a face 5 antes de rolar, que parecia resultado (UI, UX, professora) | **corrigido:** na vez de rolar a face mostra "?"; o dado do painel também é tocável |
+| a Pipa repetia o cartão ("Sua vez", "Tirou 4! Vai para...") (UI, UX, professora, criança) | **corrigido no mundo:** a Pipa fica calada quando só repetiria o cartão; o balão continua no DOM, escondido, para o leitor de tela e as provas (ISSUE-09) |
+| as regiões do placar não se ligavam a um lugar do mapa (UX, professora, criança, UI) | **corrigido:** placas de madeira com o nome do Rio, do Vale Encantado e da Montanha na entrada de cada região (texto do código, nunca da pintura) |
+| dois na mesma casa ficavam quase um em cima do outro (UI, UX, criança) | **corrigido antes das lentes** (o veneno da prova achou): a 21 unidades do centro, com o segundo nome uma linha acima; com três, os nomes em três degraus e presos dentro do mapa (adversarial) |
+| o do meio e o sóbrio ficaram sem prova de geometria quando o lúdico ganhou desenho próprio (adversarial) | **corrigido:** a seção 5b da prova do circuito roda no lúdico e no do meio |
+| a luz da volta só mudava ao reabrir (adversarial, front-end) | **corrigido:** acompanha a volta a cada jogada |
+| o filtro de tinta ficava em grupos que animam (front-end) | **corrigido:** só no que fica parado (base das casas, ponte, setas) |
+| girar o tablet refazia o mundo e cortava a caminhada (front-end) | **corrigido:** no mundo, girar só ajusta a moldura |
+| o som dormia com a aba oculta e não voltava (adversarial, front-end) | **corrigido:** volta com a aba, se estiver ligado |
+| menos movimento não zerava cinco transições (front-end) | **corrigido** |
+| o foco do teclado se perdia ao rolar pelo dado (adversarial) | **corrigido:** vai para a ação do dado parado |
+| a carta "translúcida" e o fim "desbotado" (todas as lentes) | **não é defeito:** o print da prova pega a entrada da carta no meio; os prints da validação esperam assentar |
+| o aviso "A partida ficou guardada..." cobrindo o mapa (todas) | **não é do jogo:** é o aviso do app que a prova provoca ao reabrir a partida (Continuar depois e Continuar em seguida); no uso real ele aparece fora do jogo |
+| a tela do fim é da professora, sem momento da criança; "já domina" com 2 cartas (UX, professora) | fora desta etapa (tela de fim e texto do relato não são do mundo); a F2 põe a festa do fim no mapa antes dela. Registrado para o dono |
+| baú, expressões e aviso de região sem uso na F1 (front-end) | ganchos da F2, que vem em cima deste ramo |
+| casas e segredos não alcançáveis por teclado e leitor de tela (front-end) | registrado: o toque nas casas e nos segredos é enfeite que só fala; o jogo inteiro continua pelos botões |
+| 50 peças animadas sob um recorte arredondado (front-end) | medir na F2 (tempo de quadro durante a animação, CPU a 4x e 6x) antes de mudar |
+
 ## 10. Decisões e o que fica para o dono
 
 - O confete sai do acerto comum e fica para a volta e o fim (proporção).

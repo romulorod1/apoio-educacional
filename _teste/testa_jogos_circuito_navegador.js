@@ -610,12 +610,17 @@ const peao = (pag, k) => pag.evaluate(i => {
       return j.id + '@' + casa + ':' + (dentro ? 'dentro' : 'FORA') + (cabe ? '' : ',passa');
     });
   });
+  /* Desde o mundo (F1 do Game Polish), o lúdico tem desenho próprio e o do meio
+   * e o sóbrio ficam com o tabuleiro de antes: a geometria é medida nos dois
+   * caminhos (o lúdico e o do meio, que é o mesmo código do sóbrio), para o
+   * tabuleiro de antes não ficar sem prova (revisão adversarial do PR #266). */
+  for (const visual of ['ludico', 'meio']) {
   for (const [l, a] of [[1280, 800], [800, 1280]]) {
     await pag.setViewport({ width: l, height: a, hasTouch: true });
     for (const pos of [[11, 9], [0, 0], [18, 18], [4, 25], [8, 22]]) {
-      await mexerNaPartida(pag, "p.estado.posicoes = { ana: " + pos[0] + ", professora: " + pos[1] + " }; p.estado.dado = null; p.estado.aberta = null; p.estado.vez = 0;");
+      await mexerNaPartida(pag, "p.visual = '" + visual + "'; p.estado.posicoes = { ana: " + pos[0] + ", professora: " + pos[1] + " }; p.estado.dado = null; p.estado.aberta = null; p.estado.vez = 0;");
       const v = await dentroDaCasa();
-      prop('a ' + l + ' x ' + a + ', Ana na ' + pos[0] + ' e Nath na ' + pos[1] + ': cada peão está dentro da sua casa, sem passar dela (' + v.join(' | ') + ')',
+      prop('no visual ' + visual + ', a ' + l + ' x ' + a + ', Ana na ' + pos[0] + ' e Nath na ' + pos[1] + ': cada peão está dentro da sua casa, sem passar dela (' + v.join(' | ') + ')',
         v.length === 2 && v.every(x => /:dentro$/.test(x)), pos[0] === pos[1] ? ['--envenenado-peao-fora-da-casa', '--envenenado-peoes-espalhados'] : ['--envenenado-peao-fora-da-casa']);
     }
   }
@@ -631,16 +636,18 @@ const peao = (pag, k) => pag.evaluate(i => {
       return Math.hypot(ponta.x - b.x, ponta.y - b.y) < Math.hypot(ponta.x - a.x, ponta.y - a.y) ? null : i;
     }).filter(x => x !== null) };
   });
-  prop('a estrada tem uma seta em cada vão (' + setas.n + ' de 28), e cada uma aponta para a casa seguinte (erradas: ' + (setas.erradas.join(', ') || 'nenhuma') + ')',
+  prop('no visual ' + visual + ', a estrada tem uma seta em cada vão (' + setas.n + ' de 28), e cada uma aponta para a casa seguinte (erradas: ' + (setas.erradas.join(', ') || 'nenhuma') + ')',
     setas.n === 28 && setas.erradas.length === 0, ['--envenenado-seta-para-tras']);
   /* No mundo (lúdico), o caminho contínuo é a própria pintura: ela tem de ter
    * carregado de verdade (1280 x 1024) e ficar por baixo das casas. */
-  conf('o caminho contínuo está desenhado (no mundo, a pintura carregada; fora dele, a borda e o leito), por baixo das casas', await pag.evaluate(() => {
+  conf('no visual ' + visual + ', o caminho contínuo está desenhado (no mundo, a pintura carregada; fora dele, a borda e o leito), por baixo das casas', await pag.evaluate(v => {
     const c = document.querySelector('#jogo-trilha .jt-casa'), pint = document.querySelector('#jogo-trilha .jt-mundo-pintura');
-    if (pint) return pint.complete && pint.naturalWidth === 1280 && pint.naturalHeight === 1024 && !!(pint.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (v === 'ludico') return !!pint && pint.complete && pint.naturalWidth === 1280 && pint.naturalHeight === 1024 && !!(pint.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
     const b = document.querySelector('#jogo-trilha .jt-t-estrada');
-    return !!b && !!document.querySelector('#jogo-trilha .jt-t-estrada-borda') && !!(b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
-  }), true);
+    return !pint && !!b && !!document.querySelector('#jogo-trilha .jt-t-estrada-borda') && !!(b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }, visual), true);
+  }
+  await mexerNaPartida(pag, "p.visual = 'ludico';");
   // a regra do acerto e do erro: só com o dado parado; e a ponte acende quando o dado cai no atalho
   conf('com a vez para rolar, a regra não ocupa o painel', await existe(pag, '#jt-lado .jt-regra'), false);
   await mexerNaPartida(pag, "var e = p.estado; e.posicoes = { ana: 1, professora: 0 }; e.vez = 0; e.aberta = null; e.dado = { valor: 3, jogadorId: 'ana', de: 1, destino: 4, tipo: e.circuito[4].tipo, casa: 4 };");

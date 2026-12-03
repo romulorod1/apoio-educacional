@@ -5757,6 +5757,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-luz-tarde-1: rgba(255,122,60,.22); --jogo-luz-tarde-2: rgba(255,170,80,.10); --jogo-luz-tarde-3: rgba(120,60,140,.16);
   --jogo-luz-noite-1: rgba(30,40,110,.25); --jogo-luz-noite-2: rgba(16,26,70,.22);
   --jogo-curva-estalo: cubic-bezier(.3, 1.6, .5, 1); --jogo-curva-sai: cubic-bezier(.2, .8, .2, 1);
+  --jogo-coral-mundo: #C4472A; --jogo-coral-mundo-sombra: #7E2A16;
   --jogo-aviso-borda: #3B2A4A; --jogo-selo-visto: #FFC233; --jogo-selo-aqui: #FF7A59; --jogo-selo-trilho: #F0E2C4;
 }
 #modal-jogo-trilha .jt-mundo { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; }
@@ -5807,12 +5808,17 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-amb-parado .jt-amb i, #modal-jogo-trilha .jt-amb-parado .jt-amb b, #modal-jogo-trilha .jt-amb-parado .jt-peao-halo { animation-play-state: paused; }
 #modal-jogo-trilha .jt-menos-movimento .jt-amb i:not(.jt-a-aura), #modal-jogo-trilha .jt-menos-movimento .jt-amb b { display: none; }
 #modal-jogo-trilha .jt-menos-movimento .jt-amb .jt-a-aura { animation: none; opacity: .7; }
+#modal-jogo-trilha .jt-menos-movimento .jt-luz, #modal-jogo-trilha .jt-menos-movimento .jt-bau-tampa, #modal-jogo-trilha .jt-menos-movimento .jt-bau-estrelas,
+#modal-jogo-trilha .jt-menos-movimento .jt-m-ponte-luz, #modal-jogo-trilha .jt-menos-movimento .jt-aviso-mundo { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   #modal-jogo-trilha .jt-amb i:not(.jt-a-aura), #modal-jogo-trilha .jt-amb b { display: none; }
   #modal-jogo-trilha .jt-amb .jt-a-aura { animation: none; opacity: .7; }
+  #modal-jogo-trilha .jt-luz, #modal-jogo-trilha .jt-bau-tampa, #modal-jogo-trilha .jt-bau-estrelas, #modal-jogo-trilha .jt-m-ponte-luz, #modal-jogo-trilha .jt-aviso-mundo { transition: none; }
 }
 /* as casas do mundo: base de pedra clara com traço de tinta; cor e forma da categoria */
-#modal-jogo-trilha .jt-m-casas, #modal-jogo-trilha .jt-m-pontes, #modal-jogo-trilha .jt-m-setas { filter: url(#jt-tinta); }
+/* o traço de tinta (filtro) só no que fica parado: a base das casas, o desenho das pontes e as setas; o que anima (ficha tocada,
+   anel do destino, baú, luz da ponte) fica fora, para o filtro não ser refeito a cada quadro (lente de front-end da F1) */
+#modal-jogo-trilha .jt-m-base, #modal-jogo-trilha .jt-ponte-mundo .jt-t-ponte-deck, #modal-jogo-trilha .jt-m-tabua, #modal-jogo-trilha .jt-m-corda, #modal-jogo-trilha .jt-m-setas { filter: url(#jt-tinta); }
 #modal-jogo-trilha .jt-m-sombra { fill: var(--jogo-sombra-casa); }
 #modal-jogo-trilha .jt-m-base { fill: var(--jogo-base); stroke: var(--jogo-traco); stroke-width: 2.6; }
 #modal-jogo-trilha .jt-m-miolo { opacity: .96; }
@@ -5836,10 +5842,10 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-casa-mundo { cursor: pointer; }
 #modal-jogo-trilha .jt-casa-mundo .jt-t-acesa { fill: none; stroke-width: 7; }
 #modal-jogo-trilha .jt-casa-mundo.jt-acesa .jt-t-acesa { opacity: 1; fill-opacity: 0; stroke-width: 7; }
-#modal-jogo-trilha .jt-casa.jt-tocou .jt-m-ficha { animation: jt-m-toque 300ms cubic-bezier(.3, 1.6, .5, 1); transform-box: fill-box; transform-origin: center; }
+#modal-jogo-trilha .jt-casa.jt-tocou .jt-m-ficha { animation: jt-m-toque 300ms var(--jogo-curva-estalo); transform-box: fill-box; transform-origin: center; }
 @keyframes jt-m-toque { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
 #modal-jogo-trilha .jt-m-placa rect { fill: var(--jogo-placa); stroke: var(--jogo-traco); stroke-width: 2.4; }
-#modal-jogo-trilha .jt-m-placa text, #modal-jogo-trilha .jt-m-nome text { font-family: var(--jogo-fonte-titulo); font-weight: 800; fill: var(--jogo-tinta); }
+#modal-jogo-trilha .jt-m-placa text, #modal-jogo-trilha .jt-m-nome text { font-family: var(--jogo-fonte-titulo); font-weight: var(--jogo-peso-forte); fill: var(--jogo-tinta); }
 #modal-jogo-trilha .jt-m-setas .jt-t-seta { stroke: var(--jogo-seta-mundo); stroke-width: 4.4; opacity: .9; }
 #modal-jogo-trilha .jt-m-seta-s { fill: none; stroke: var(--jogo-seta-mundo-sombra); stroke-width: 8.6; stroke-linecap: round; stroke-linejoin: round; }
 #modal-jogo-trilha .jt-segredo { fill: transparent; cursor: pointer; }
@@ -5870,7 +5876,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-b-brilho { fill: var(--jogo-branco); }
 #modal-jogo-trilha .jt-b-gola { stroke: var(--jogo-bicho-traco); stroke-width: 2; }
 #modal-jogo-trilha .jt-b-risco { fill: none; stroke: var(--jogo-bicho-traco); stroke-width: 2.6; stroke-linecap: round; }
-#modal-jogo-trilha .jt-m-zz { font-family: var(--jogo-fonte-titulo); font-weight: 800; fill: var(--jogo-bicho-traco); }
+#modal-jogo-trilha .jt-m-zz { font-family: var(--jogo-fonte-titulo); font-weight: var(--jogo-peso-forte); fill: var(--jogo-bicho-traco); }
 /* a expressão: só olhos e boca trocam (vale também com menos movimento) */
 #modal-jogo-trilha .jt-b-feliz, #modal-jogo-trilha .jt-b-dorme, #modal-jogo-trilha .jt-b-riso, #modal-jogo-trilha .jt-b-o, #modal-jogo-trilha .jt-m-zz { display: none; }
 #modal-jogo-trilha [data-ex="feliz"] .jt-b-olhos, #modal-jogo-trilha [data-ex="dorme"] .jt-b-olhos, #modal-jogo-trilha [data-ex="feliz"] .jt-b-boca, #modal-jogo-trilha [data-ex="pensa"] .jt-b-boca { display: none; }
@@ -5893,8 +5899,27 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-selo.aqui { border-color: var(--jogo-selo-aqui); border-bottom-width: 7px; font-weight: var(--jogo-peso-forte); }
 #modal-jogo-trilha .jt-selo.visto::before { content: "\2713\00a0"; }
 #modal-jogo-trilha .jt-selo.aqui::before { content: "\25CF\00a0"; color: var(--jogo-selo-aqui); }
+/* uma voz por estado: a Pipa calada quando só repetiria o cartão (o balão segue para o leitor de tela) */
+#modal-jogo-trilha .jt-fala-calada .jt-pipa-caixa { display: none; }
+#modal-jogo-trilha .jt-com-mundo .jt-fala { position: relative; }
+#modal-jogo-trilha .jt-fala-calada .jt-balao { position: absolute; left: 0; top: 0; width: 100%; clip-path: inset(50%); pointer-events: none; }
+#modal-jogo-trilha .jt-dado-interroga { font-family: var(--jogo-fonte-titulo); font-weight: var(--jogo-peso-forte); fill: var(--jogo-apoio); }
+/* o botão principal do mundo: coral mais escuro, branco a 4,5:1 (o coral claro dava cerca de 2,4:1) */
+#modal-jogo-trilha .jt-com-mundo .jt-principal { background: var(--jogo-coral-mundo); box-shadow: 0 5px 0 var(--jogo-coral-mundo-sombra); }
+#modal-jogo-trilha .jt-com-mundo .jt-legenda { display: grid; grid-template-columns: repeat(4, auto); justify-content: center; }
 #modal-jogo-trilha .jt-meta-mundo { margin: 2px 0 0; font-size: var(--jogo-l-apoio); color: var(--jogo-apoio); text-align: center; }
 #modal-jogo-trilha .jt-mini-mundo { width: 26px; height: 25px; }
+/* tablet em pé: o painel tem altura fixa e lugares fixos (o cartão do estado à esquerda, a ação à direita, a regra embaixo dela),
+   então o mapa não sobe nem desce quando o dado para (lentes da F1) */
+@media (orientation: portrait) {
+  #modal-jogo-trilha .jt-com-mundo .jt-lado { height: 36vh; min-height: 330px; overflow-y: auto; align-content: start; }
+  #modal-jogo-trilha .jt-com-mundo .jt-lado .jt-principal { grid-column: 2; grid-row: 1; align-self: stretch; }
+  #modal-jogo-trilha .jt-com-mundo .jt-lado .jt-vez, #modal-jogo-trilha .jt-com-mundo .jt-lado .jt-tirou, #modal-jogo-trilha .jt-com-mundo .jt-lado .jt-festa { grid-column: 1; grid-row: 1; }
+  #modal-jogo-trilha .jt-com-mundo .jt-lado .jt-regra { grid-column: 2; grid-row: 2; }
+  #modal-jogo-trilha .jt-com-mundo .jt-lado .jt-placar { grid-column: 1; grid-row: 2; }
+  #modal-jogo-trilha .jt-com-mundo .jt-lado .jt-fala { grid-column: 1 / -1; }
+  #modal-jogo-trilha .jt-com-mundo .jt-legenda { grid-template-columns: repeat(4, auto); }
+}
 /* tablet deitado baixo (1024 x 640): o painel mais estreito para o mundo crescer */
 @media (orientation: landscape) and (max-height: 700px) {
   #modal-jogo-trilha .jt-com-mundo .jt-jogo { grid-template-columns: minmax(0, 1fr) 340px; }
