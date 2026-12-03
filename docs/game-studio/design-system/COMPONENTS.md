@@ -23,3 +23,15 @@ Cada componente: função, onde mora no código, estados e o que não pode falta
 ## Para um jogo novo
 
 Reaproveite: estrada, seta, peão (com contorno), dado, cartão da vez, placar, carta. Crie só o que a mecânica pede, e passe cada componente novo pelas perguntas da primeira coluna: se não responde a nenhuma, é decoração e vai para a camada 1.
+
+## Componentes do mundo pintado (visual lúdico do circuito, 03/12/2026)
+
+| componente | função | código | estados | obrigatório |
+|---|---|---|---|---|
+| moldura do mundo | "onde é a viagem?" | `tabuleiroDoMundo`, `.jt-moldura` | luz da manhã, da tarde (volta 2), da noite (volta 3); marco celebrando | a pintura nunca estica; a moldura cabe na mesa (`ajustarMundo`, com `ResizeObserver`) |
+| casa do mundo | "o que acontece aqui?" | `casaDoMundo`, `.jt-casa-mundo` | normal, destino (anel tracejado de convite), tocada, baú aberto, Largada que tremula | elipse com base de pedra, cor e forma da categoria; o personagem fica na borda de cima |
+| placa | "que lugar é este?" | `placaDoMundo`, `PLACAS_DAS_REGIOES` | fixa | texto do código, nunca da pintura; nunca abaixo de 12,5 px na tela |
+| personagem | "onde estou e como estou?" | `personagemDoMundo`, `bustoDoMundo` | parado (respira, pisca), da vez (anel), andando (olha e se inclina), pensa, feliz, curioso, dorme, acena | pedestal na cor e forma do papel; nome escrito que não encolhe e não sai do mapa |
+| aviso do mundo | "cheguei num lugar novo" | `avisoNoMundo`, `#jt-aviso-mundo` | escondido, visível 1,3 s | uma linha; não segura a vez |
+| dado do painel | "o que faço agora?" | `dadoDoPainel`, `#jt-dado` | "?" na vez de rolar, girando, pousou, convite aos 8 s | tocável e com o botão Rolar ao lado; mesmo canto em todos os estados |
+| selos das regiões | "como vai a viagem?" | `selosDoMundo` | visto (✓), aqui (●) | marca além da cor |

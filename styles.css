@@ -5925,3 +5925,71 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   #modal-jogo-trilha .jt-com-mundo .jt-jogo { grid-template-columns: minmax(0, 1fr) 340px; }
   #modal-jogo-trilha .jt-dado-painel { width: 68px; height: 68px; }
 }
+/* ==================== jogos (game feel do mundo): personagem, eventos e painel em aquarela ==================== */
+/* 12-GAME-POLISH.md: os quatro degraus do retorno, os tokens de movimento e a crítica (9.3). Só transform e opacity animam;
+   tudo para com a carta, a pausa e a aba oculta, e some (ou fica parado) com menos movimento. */
+#modal-jogo-trilha {
+  --jogo-papel-mundo: #FFFCF4; --jogo-tinta-papel: #B99A78; --jogo-sombra-papel: #E9D9BC;
+  --jogo-confete-0: #FF7A59; --jogo-confete-1: #FFC233; --jogo-confete-2: #8B6BE8; --jogo-confete-3: #35B48A; --jogo-confete-4: #1F7AD6;
+  --jogo-marco-luz: rgba(255,236,170,.9); --jogo-marco-luz-2: rgba(255,200,120,0);
+}
+/* o personagem vivo: respira e pisca, cada um no seu tempo (a defasagem vem do app.js) */
+#modal-jogo-trilha .jt-m-vira { transform-box: fill-box; transform-origin: 50% 100%; animation: jt-m-respira 3.2s ease-in-out infinite; }
+@keyframes jt-m-respira { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(.99, 1.025); } }
+#modal-jogo-trilha .jt-b-olhos { transform-box: fill-box; transform-origin: center; animation: jt-m-pisca 5.2s linear infinite; }
+@keyframes jt-m-pisca { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+#modal-jogo-trilha .jt-b-olhar { transition: transform 120ms ease-out; }
+#modal-jogo-trilha [data-olha="esq"] .jt-b-olhar { transform: translateX(-1.8px); }
+#modal-jogo-trilha [data-olha="dir"] .jt-b-olhar { transform: translateX(1.8px); }
+#modal-jogo-trilha [data-ex="pensa"] .jt-b-olhar { transform: translate(1.6px, -2.2px); }
+/* curioso (o erro): a cabeça inclina, nunca triste */
+#modal-jogo-trilha .jt-m-expr { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 300ms ease-out; }
+#modal-jogo-trilha [data-ex="curioso"] .jt-m-expr { transform: rotate(-9deg); }
+#modal-jogo-trilha [data-ex="curioso"] .jt-b-olhar { transform: translate(-1px, -1.6px); }
+/* a troca de vez: quem vai jogar acena */
+#modal-jogo-trilha .jt-acena .jt-m-expr { animation: jt-m-acena 420ms ease-in-out 1; }
+@keyframes jt-m-acena { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-8deg); } 65% { transform: rotate(7deg); } }
+#modal-jogo-trilha .jt-m-chao { transform-box: fill-box; transform-origin: center; }
+#modal-jogo-trilha .jt-amb-parado .jt-m-vira, #modal-jogo-trilha .jt-amb-parado .jt-b-olhos { animation-play-state: paused; }
+#modal-jogo-trilha .jt-menos-movimento .jt-m-vira, #modal-jogo-trilha .jt-menos-movimento .jt-b-olhos, #modal-jogo-trilha .jt-menos-movimento .jt-acena .jt-m-expr { animation: none; }
+#modal-jogo-trilha .jt-menos-movimento .jt-m-expr, #modal-jogo-trilha .jt-menos-movimento .jt-b-olhar { transition: none; }
+/* os números do caminho apagam quando o personagem pousa neles; aparecem um a um quando o dado para */
+#modal-jogo-trilha .jt-mundo-casas .jt-num-passo { transition: opacity 200ms ease-out; animation: jt-m-surge 200ms ease-out both; }
+@keyframes jt-m-surge { from { opacity: 0; transform: translateY(4px); } }
+#modal-jogo-trilha .jt-mundo-casas .jt-num-passo.jt-pisado { opacity: 0; }
+/* o destino antes da resposta é convite (tracejado); some devagar no erro */
+#modal-jogo-trilha .jt-casa-mundo .jt-t-acesa { stroke-dasharray: 10 7; transition: opacity 400ms ease-out; }
+/* o baú chama quando o dado o revela */
+#modal-jogo-trilha .jt-casa.jt-acesa .jt-bau { animation: jt-m-chama 520ms ease-in-out 300ms 1; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes jt-m-chama { 0%, 100% { transform: translate(0, 12px) scale(.92) rotate(0); } 25% { transform: translate(0, 12px) scale(.92) rotate(-7deg); } 60% { transform: translate(0, 12px) scale(.92) rotate(6deg); } }
+/* a volta: a bandeira da largada tremula e ganha uma fita */
+#modal-jogo-trilha .jt-casa.jt-tremula .jt-m-simbolo { animation: jt-m-tremula 1s ease-in-out 1; transform-box: fill-box; transform-origin: 20% 100%; }
+@keyframes jt-m-tremula { 0%, 100% { transform: skewY(0); } 20% { transform: skewY(-8deg); } 45% { transform: skewY(6deg); } 70% { transform: skewY(-4deg); } }
+#modal-jogo-trilha .jt-m-fita { stroke: var(--jogo-traco); stroke-width: 1.2; }
+#modal-jogo-trilha .jt-c0 { fill: var(--jogo-confete-0); background: var(--jogo-confete-0); }
+#modal-jogo-trilha .jt-c1 { fill: var(--jogo-confete-1); background: var(--jogo-confete-1); }
+#modal-jogo-trilha .jt-c2 { fill: var(--jogo-confete-2); background: var(--jogo-confete-2); }
+#modal-jogo-trilha .jt-c3 { fill: var(--jogo-confete-3); background: var(--jogo-confete-3); }
+#modal-jogo-trilha .jt-c4 { fill: var(--jogo-confete-4); background: var(--jogo-confete-4); }
+#modal-jogo-trilha .jt-confete-mundo { top: 0; width: 1.2%; aspect-ratio: 2 / 3; border-radius: 2px; opacity: 0; animation: jt-m-confete 1s ease-in both; }
+@keyframes jt-m-confete { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(5200%) rotate(540deg); opacity: 0; } }
+/* os marcos das regiões fazem o gesto deles uma vez, na chegada */
+#modal-jogo-trilha .jt-a-caverna { border-radius: 50%; background: radial-gradient(closest-side, var(--jogo-marco-luz), var(--jogo-marco-luz-2)); opacity: 0; }
+#modal-jogo-trilha .jt-moldura[data-marco="rio"] .jt-a-nevoa, #modal-jogo-trilha .jt-moldura[data-marco="rio"] .jt-a-queda { animation: jt-m-marco 1.2s ease-out 1; }
+#modal-jogo-trilha .jt-moldura[data-marco="vale"] .jt-marco-vale { animation: jt-m-marco 1.2s ease-out 1; }
+#modal-jogo-trilha .jt-moldura[data-marco="montanha"] .jt-a-caverna { animation: jt-m-marco 1.2s ease-out 1; }
+@keyframes jt-m-marco { 0% { opacity: .3; transform: scale(.9); } 30% { opacity: 1; transform: scale(1.25); } 100% { opacity: .35; transform: scale(1); } }
+/* o painel em aquarela, discreto: papel quente, traço de tinta e cantos levemente desiguais (o texto não muda) */
+#modal-jogo-trilha .jt-com-mundo .jt-cartao { background: var(--jogo-papel-mundo); border: 2px solid var(--jogo-tinta-papel); border-radius: 20px 24px 22px 26px; box-shadow: 0 4px 0 var(--jogo-sombra-papel); }
+#modal-jogo-trilha .jt-com-mundo .jt-tirou { border: 4px solid var(--jogo-sol); }
+#modal-jogo-trilha .jt-com-mundo .jt-vez, #modal-jogo-trilha .jt-com-mundo .jt-tirou, #modal-jogo-trilha .jt-com-mundo .jt-festa { animation: jt-m-cartao 200ms ease-out both; }
+@keyframes jt-m-cartao { from { opacity: 0; transform: translateY(8px); } }
+#modal-jogo-trilha .jt-com-mundo .jt-principal:active { transform: translateY(3px); }
+#modal-jogo-trilha .jt-menos-movimento .jt-vez, #modal-jogo-trilha .jt-menos-movimento .jt-tirou, #modal-jogo-trilha .jt-menos-movimento .jt-festa, #modal-jogo-trilha .jt-menos-movimento .jt-num-passo { animation: none; }
+#modal-jogo-trilha .jt-dado-painel.jt-convida { animation: jt-m-convida 600ms ease-in-out 1; transform-origin: 50% 80%; }
+@keyframes jt-m-convida { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 60% { transform: rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #modal-jogo-trilha .jt-m-vira, #modal-jogo-trilha .jt-b-olhos, #modal-jogo-trilha .jt-acena .jt-m-expr, #modal-jogo-trilha .jt-com-mundo .jt-vez, #modal-jogo-trilha .jt-com-mundo .jt-tirou, #modal-jogo-trilha .jt-com-mundo .jt-festa, #modal-jogo-trilha .jt-num-passo,
+  #modal-jogo-trilha .jt-casa.jt-acesa .jt-bau, #modal-jogo-trilha .jt-casa.jt-tremula .jt-m-simbolo, #modal-jogo-trilha .jt-dado-painel.jt-convida { animation: none; }
+  #modal-jogo-trilha .jt-m-expr, #modal-jogo-trilha .jt-b-olhar { transition: none; }
+}

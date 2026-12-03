@@ -54,3 +54,9 @@ Use quando o pedido for "mais lúdico", "mais bonito" ou "um mundo", e não só 
 ### Critério novo
 
 Passa no checklist "é um mundo, ou é um tabuleiro temático?" do `ART_DIRECTION.md`, e passa por um crítico cego que responde "é só marginalmente mais bonito?" (skill `nw-game-visual-review`).
+
+## Marcos e placas sobre a pintura (Game Polish, 03/12/2026)
+
+- Marco é luz e movimento sobre o que já está pintado (a névoa da cachoeira, a aura da árvore do Vale, a luz na boca da caverna), nunca vetor decorativo novo; o único objeto novo é a fita de tinta na Largada, uma por volta.
+- O nome da região vai em placa de madeira desenhada no código, na entrada da região e longe das casas.
+- A luz da volta (tarde, noite) fica por baixo das casas, no máximo 25% mais escura.

@@ -32,3 +32,16 @@ A regra 7 ("nada pisca nem treme, sem partículas em laço") passa a ter uma exc
 - **Luz que muda com a volta** fica por baixo das casas.
 - **Medir a cada mudança:** `node ferramentas/gravar.js medir <larg> <alt> <endereço> <taxa da CPU>`; alvo: mediana de 16,7 ms e p95 abaixo de 20 ms com a CPU a 4x. O número do computador não é o do tablet: medir no aparelho antes de ligar por padrão.
 - **Gravar de verdade:** `node ferramentas/gravar.js gravar <saida.webm> ...` (quadros do compositor do Chrome). Print parado não prova animação.
+
+## Receita de Game Polish (03/12/2026, a Trilha no mundo pintado): use em todo jogo novo
+
+Detalhe, números e de onde veio cada decisão: `design-system/GAME_FEEL.md` ("Padrões de game feel") e `games/trilha-de-cartas/12-GAME-POLISH.md`.
+
+1. **Escreva a tabela antes do código:** para cada momento, finalidade (o que a criança entende), animação (duração, curva, o que se move), som (ou silêncio, e por quê), alternativa com menos movimento, custo e a fonte que influenciou. Peça a crítica de um subagente cego antes de implementar: aqui ela mudou 25 decisões, 9 delas graves.
+2. **Quatro degraus** (toque, lance, lugar, viagem), no máximo 3 canais por evento; o confete é do degrau 3 em diante. Influência: skill externa `game-feel` (níveis proporcionais, 2 a 3 canais) e o texto "over-juicing" (repetição gasta o impacto).
+3. **Orçamento escrito:** teto de 3,0 s por jogada para o que segura a vez; aviso e marco nunca seguram; toque pula a animação, nunca a leitura da resposta.
+4. **Personagem:** respira e pisca com defasagem; caminhada com antecipação, arco, inclinação e pouso amassado em volta dos pés; olhar para o lado em que anda; expressão por estado, que vale também com menos movimento. Influência: os 12 princípios de animação e a entrevista do Wonder (REF-14: a animação comunica o estado).
+5. **Erro gentil:** expressão curiosa, um tom neutro e baixo, a frase diz o que vem (a carta volta) e que nada se perde. Influência: Google "building for kids" (retorno positivo e volta rápida à atividade) e Mueller e Dweck (elogio ao que fez, nunca à pessoa).
+6. **Silêncio primeiro:** o jogo tem de funcionar com o som desligado (é o padrão): os números do caminho apagam no pouso, o aviso de lugar é escrito. Som curto, baixo, sem laço, um contexto só que dorme com a aba oculta.
+7. **Desempenho:** só transform e opacity; o que anima num SVG próprio, separado do desenho com filtro; tudo para com a carta, a pausa e a aba oculta. Meça DURANTE a animação (não parado), com CPU a 4x e 6x, e uma sessão de 20 a 30 minutos (heap, nós, ouvintes, som). Ferramenta: `_teste/_valida_mundo.js` (medir, gravar, longa), a copiar para o próximo jogo.
+8. **Prove o movimento:** gravação e folha a 10 quadros por segundo de cada momento, em paisagem e retrato, e a mesma jogada com menos movimento. Print parado não prova animação.
