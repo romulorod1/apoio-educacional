@@ -218,6 +218,34 @@ Lentes cegas (Sonnet, só prints e PRINCIPIOS): UI visual, UX do fluxo, professo
 | casas e segredos não alcançáveis por teclado e leitor de tela (front-end) | registrado: o toque nas casas e nos segredos é enfeite que só fala; o jogo inteiro continua pelos botões |
 | 50 peças animadas sob um recorte arredondado (front-end) | medir na F2 (tempo de quadro durante a animação, CPU a 4x e 6x) antes de mudar |
 
+## 9.5 O que as revisões da F2 (PR #267) acharam e o que foi feito
+
+Lentes cegas (Sonnet, só folhas de quadros e quadros das gravações): UI e game feel; UX do fluxo e criança de 7 a 10 (as duas no mesmo agente, para economizar, em seções separadas); professora. Lente de front-end (lê o código). Revisão adversarial (Fable): aprova (e6214ad), reprova (f782a1c, um ALTO), aprova (2555e71).
+
+| achado (quem) | decisão |
+|---|---|
+| "Volta completa!" no alto parecia ser de quem estava perto do aviso (UI, UX) | **corrigido:** o aviso diz quem ("Ana completou a volta!", "Ana chegou ao Rio!") |
+| o aviso de região nunca aparecia (UI, UX, front-end) | **corrigido:** as regiões vistas nasciam no meio do lance, já com a posição nova; agora nascem com a partida aberta |
+| o fim dizia "Agora é a vez de Ana" com o botão apagado e a festa caindo (UI, UX, professora, criança) | **corrigido:** o cartão da vez vira "Ana completou a viagem!", o aviso diz o mesmo, e com menos movimento a festa fica 1,4 s no mapa antes do resultado |
+| os selos mostravam a região de quem jogaria depois, sem dizer de quem (UX, professora) | **corrigido:** acompanham quem anda e levam o nome |
+| o cartão "Tirou" não dizia de quem era o dado (UX) | **corrigido:** "Ana vai para..." |
+| a Pipa repetia o acerto e o erro (UI, UX, professora) | **corrigido:** calada quando o cartão ou a carta já dizem |
+| com menos movimento o personagem "pulava" sem marca (UI) | **corrigido:** os números do caminho ficam 600 ms e ele esmaece na casa nova |
+| a placa do Vale era coberta pelo nome de quem parava embaixo (UI, UX, adversarial) | **corrigido:** mudou de lugar |
+| a luz da tarde tirava contraste (UI) | **corrigido:** mais leve (ainda por baixo das casas) |
+| respirar e piscar em SVG acordam todo quadro (front-end, ALTO) | **corrigido:** só no personagem da vez, e parados durante o lance |
+| leitura de layout no quadro do pouso (front-end) | **corrigido:** reinício em dois quadros, sem ler layout |
+| os números do caminho no SVG das casas, com filtro (front-end) | **corrigido:** passaram para o SVG dos personagens; **a revisão adversarial achou o ALTO que isso criou** (as regras ficaram no SVG antigo e os números não apagavam): corrigido, e a prova do circuito passou a ler a opacidade de um número pisado |
+| o leitor de tela não ouvia os eventos (front-end) | **corrigido:** anúncio persistente do aviso e do baú |
+| relógios do mundo não limpos no caminho do resultado (front-end) | **corrigido** |
+| pausar no lance da chegada (adversarial) | **corrigido:** vai ao resultado |
+| sons e "em parte" mudavam fora do mundo (adversarial) | **corrigido:** fora do mundo, os de antes |
+| "Porque sim, com a conta feita." no erro (professora, criança) | **não é do app:** é a explicação da carta sintética da bancada |
+| "Tirou 3" e anda 4 (professora) | **regra do motor:** com a professora 3 casas ou menos atrás, o aluno ganha 1 casa no acerto (documento de ritmo); a tela já mostra "+4 casas" no acerto. Decisão do dono se a regra deve aparecer antes da carta |
+| o fim leva à janela da professora, com diagnóstico que a criança pode ler (UX, criança) | fora desta etapa (tela de fim e texto do relato); registrado para o dono |
+| as fichas e as expressões são pequenas a 40 px (UI) | aceito como atmosfera; a expressão grande está no cartão da vez |
+| 51 peças e o recorte arredondado (front-end) | medido (seção 12): a 4x, p95 abaixo de 17 ms; a 6x em pé, perde quadros: se o tablet confirmar, reduzir o ambiente em pé |
+
 ## 10. Decisões e o que fica para o dono
 
 - O confete sai do acerto comum e fica para a volta e o fim (proporção).
@@ -272,3 +300,19 @@ Leitura: **com a CPU 4x, todo momento fica na mediana de 16,7 ms e no p95 abaixo
 | peso novo no cache | 341.296 bytes (a pintura); o resto é código no `app.js` e no `styles.css` |
 | pintura decodificada | 1280 x 1024 x 4 = 5,0 MiB, uma só na tela |
 | peças de ambiente | 51 (50 do protótipo e a luz da caverna) |
+
+### 12.3 Sessão longa (MEDIDO em emulação; parcial)
+
+Bancada `_teste/_valida_mundo.js longa`: a mesma página jogando sem parar (rolar, abrir, responder 85% certo, continuar; ao fim da partida, descartar e começar outra sem recarregar), som ligado, coleta de lixo forçada antes de cada medida, uma medida por minuto.
+
+| visual | minutos | jogadas | partidas | heap JS | nós do DOM (todos) | nós no documento | ouvintes | notas tocadas |
+|---|---|---|---|---|---|---|---|---|
+| lúdico (o mundo) | 0,1 a 6,0 | 72 | 4 | 3,24 a 3,76 MB | 3.955 a 9.390 | 2.007 a 2.053 | 502 a 851 | 12 a 791 |
+| do meio (o tabuleiro de antes, controle) | 0,1 a 5,1 | 58 | 3 | 3,19 a 3,59 MB | 3.598 a 7.696 | 1.625 a 1.668 | 502 a 801 | 10 a 658 |
+
+Leitura:
+- **O som continuou funcionando** a sessão inteira (as notas sobem a cada minuto) e a página não travou nem deu erro.
+- **Os nós no documento ficam estáveis** (cerca de 2.000): o mundo não acumula peças na tela.
+- **Os nós totais e os ouvintes crescem com o jogo** (cerca de 900 nós e 60 ouvintes por minuto de jogo, e param quando o jogo para), e **crescem igual no tabuleiro de antes (do meio), que esta etapa não tocou**: é comportamento anterior ao polimento, provavelmente nós destacados do painel que a coleta forçada do Chrome não recolhe na hora (INFERÊNCIA). O heap de JavaScript cresce pouco (0,1 MB por minuto). Fica como investigação à parte, com instantâneo de memória, antes de afirmar vazamento.
+- **Limite honesto:** a meta era 20 a 30 minutos. As rodadas de 25 minutos pararam na troca de partida da bancada (o descarte do resultado e o começar de novo pela tela), sem relação com o jogo; a bancada ganhou teto de 45 s por jogada e registro de onde trava. Os 6 minutos contínuos acima cobrem 4 partidas. A sessão de 20 a 30 minutos fica para o tablet (roteiro da seção 11) ou para uma bancada que comece cada partida pelo modo teste.
+
