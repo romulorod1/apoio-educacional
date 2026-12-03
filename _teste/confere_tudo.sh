@@ -445,6 +445,17 @@ roda "trilha (ritmo) --envenenado-ritmo-lentissimo" node _teste/testa_trilha_rit
 for v in carta-conta-duas figurinha-sem-3 professora-ganha-ajuda duelo-com-1-aluno duelo-tira-casa; do
   roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
 done
+# A integridade pedagogica (03/12/2026, a carta de "Fracoes" com "Quanto e 8 x
+# 6?"): o conferidor pedagogico (jogos/confere_pedagogia.js) recusa o baralho da
+# bancada que gerou a evidencia e aceita o coerente; um defeito por vez (gabarito
+# errado, duas certas, alternativa repetida, pergunta fora do assunto, etiqueta
+# trocada) e o que nao pode ser recusado; no motor, todo assunto tem casa e a
+# casa da carta do assunto dela; a amostra da revisao semantica com semente.
+roda "jogos (integridade pedagogica)"             node _teste/testa_integridade_pedagogica.js
+for v in gabarito-cego duas-certas-cego mesma-pergunta-cega alternativa-so-exata etiqueta-cega recusa-unidade recusa-sinais \
+         amostra-sem-semente amostra-esquece-suspeita so-quatro-assuntos casa-ignora-assunto; do
+  roda "jogos (integridade) --envenenado-$v" node _teste/testa_integridade_pedagogica.js --envenenado-$v
+done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
 # sintetico CONGELADO (nada grava, byte a byte), o laco com o content intacto,
 # o teto de 5 voltas e as 20 frases de datas relativas.

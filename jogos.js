@@ -972,20 +972,24 @@
    * "em parte" anda a menos. */
   var TETO_DA_JOGADA = 8, A_MAIS_NO_DESAFIO = 2, A_MENOS_EM_PARTE = 1;
   var TIPOS_DO_DUELO = ['alternativas', 'vf', 'numero'];
-  var MAX_ASSUNTOS_NO_CIRCUITO = 4;
 
   function novoCircuito(opcoes, jogadores) {
     var tam = VOLTAS_DO_TAMANHO[opcoes.tamanho] ? opcoes.tamanho : TAMANHO_PADRAO;
     var voltas = VOLTAS_DO_TAMANHO[tam];
     var assuntos = (Array.isArray(opcoes.assuntos) ? opcoes.assuntos : []).map(String);
-    var nCores = Math.min(assuntos.length, MAX_ASSUNTOS_NO_CIRCUITO);
     var prof = opcoes.professora && jogadores.some(function (j) { return j.id === String(opcoes.professora); }) ? String(opcoes.professora) : null;
     /* J5: com 2 alunos ou mais (o convidado conta), a casa de duelo e a ajuda
      * entre jogadores, cada uma com a sua opção. */
     var nAlunos = alunosDaPartida(jogadores, prof).length;
     var comDuelo = opcoes.duelo === true && nAlunos >= 2;
     var circuito = casasDoCircuito(tam, { duelo: comDuelo }).map(function (c) {
-      if (c.tipo === 'assunto') c.assunto = nCores ? c.vaga % nCores : null;
+      /* TODO assunto do baralho tem casa (integridade pedagógica, 03/12/2026):
+       * as casas de assunto revezam entre todos eles. Antes só os 4 primeiros
+       * tinham casa, e as cartas do 5º em diante quase não saíam (num baralho
+       * de 7 assuntos, 3 deles, com 41% das cartas, ficavam com 14% das
+       * viradas). A cor da casa na tela é o assunto módulo 4: com mais de 4,
+       * dois assuntos dividem a cor, e a legenda diz os dois. */
+      if (c.tipo === 'assunto') c.assunto = assuntos.length ? c.vaga % assuntos.length : null;
       return c;
     });
     var cartas = {};

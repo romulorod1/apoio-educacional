@@ -1,0 +1,4 @@
+Na Trilha, o baralho com mais de 4 assuntos passa a ter casa para todos eles: antes, as cartas do 5º assunto em diante quase não saíam.
+# A legenda do tabuleiro diz os dois assuntos quando eles dividem a mesma cor de casa.
+# Conferidor pedagógico dos baralhos (jogos/confere_pedagogia.js), a prova dele no portão e a auditoria das 252 cartas em docs/game-studio/games/trilha-de-cartas/13-AUDITORIA-PEDAGOGICA.md.
+# Baralho sintético coerente para bancada e print (a pergunta é do assunto da etiqueta).
