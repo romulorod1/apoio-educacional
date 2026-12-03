@@ -32,7 +32,7 @@ Primeira leitura de qualquer sessão que vai mexer em jogo do NW. Não carregue 
 - Repositório público: nada de dado real de aluno no código, em doc ou em print. Use os sintéticos (`_teste/_jogos_sinteticos.js`, "Ana Teste", "Leo"); o baralho que aparece em evidência é coerente (`S.baralhoCoerente()`, `S.baralhoDoMundo()`).
 - pt-BR com acento completo e sem travessão.
 - Ramo e worktree próprios; PR contra a main; `novidades/<ramo>.txt` quando o PR muda o que sobe ao site (`docs/` não sobe); VERSAO e CACHE não mudam no PR; o rótulo `pronto` só na cabeça final.
-- Um navegador de teste por vez (`trava_navegador.py`, script da máquina do dono, fora do repositório). Modelo do subagente pela criticidade, como a ordem de trabalho mandar (nas frentes de 03/12/2026, Fable fez a pesquisa, a integridade pedagógica e as revisões adversariais de código; Sonnet, as lentes cegas).
+- Um navegador de teste por vez (`trava_navegador.py`, script da máquina do dono, fora do repositório). O modelo de cada subagente é o que a ordem de trabalho mandar (`DECISIONS.md`, 03/12/2026).
 
 ## Checkpoints
 Gate 0 baseline com prints reais; Gate 1 diagnóstico com ISSUE-XX; Gate 2 mockup visualizável da escolha; Gate 3 especificação; Gate 4 provas verdes, varredura de sobreposição e prints do depois. Atualize o `WORK_STATUS.md` a cada gate.

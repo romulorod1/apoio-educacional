@@ -49,7 +49,7 @@ Tempo limite; texto pequeno; pop-up que cobre a ação; ranking entre alunos; mo
 
 Fonte: PR #269, `quality-benchmarks/trilha-de-cartas/BASELINE.md`, seções 7 e 10. As três lentes cegas (UX e criança, professora) marcaram ALTO: a tela do fim mostrava à criança o diagnóstico ("Ainda erra em multiplicação", "Onde errou").
 
-- **Regra:** a tela de resultado precisa de um momento da criança separado da tela da professora. O que é dela (o que fez, o que descobriu, a carta que errou antes e acertou hoje) vem primeiro e sem nota; o resumo pedagógico (acertos por assunto, o que revisar, o relato para a família) é da professora, atrás de um toque dela.
+- **Recomendação da consolidação, aguardando a decisão D4 do `ROADMAP.md`** (a tela do fim é também a ferramenta da professora, e mudá-la muda o fluxo dela: BASELINE, seção 10): a tela de resultado precisa de um momento da criança separado da tela da professora. O que é dela (o que fez, o que descobriu, a carta que errou antes e acertou hoje) vem primeiro e sem nota; o resumo pedagógico (acertos por assunto, o que revisar, o relato para a família) é da professora, atrás de um toque dela.
 - Com dois alunos, a separação é também a regra 5 ("nunca expor o erro de uma criança para outra").
 - Estado no app: só os rótulos viraram "Para revisar" (PR #269). A tela separada é decisão aberta, com recomendação no `ROADMAP.md`.
 
@@ -58,7 +58,7 @@ Fonte: PR #269, `quality-benchmarks/trilha-de-cartas/BASELINE.md`, seções 7 e 
 Derivado pela consolidação de `research/REPLAYABILITY.md` (seções 4 a 6), `research/EXPANSAO-TRILHA.md` (seções 2, 5.4 e 6) e do 08 (seção 2); a frente de pesquisa recomendou atualizar esta skill sem redigir o texto. Hipóteses, a confirmar no playtest.
 
 - **Uma escolha pequena da criança** (o bicho, depois talvez a ponte) dá a agência que hoje é zero; nunca trancada por desempenho.
-- **Progresso comparado só com ela mesma.** Nenhuma tela mostra dois alunos lado a lado; na partida de dois, o resumo é um por jogador, visto na vez de cada um.
+- **Progresso comparado só com ela mesma.** Nenhuma tela mostra dois alunos lado a lado; na partida de dois, o diário é um por jogador, visto na vez de cada um, ou um só da dupla quando a missão é da dupla (`EXPANSAO-TRILHA.md`, seção 5.4).
 - **Personagem nunca triste, culpado ou com saudade** (antipadrão 8 do `REPLAYABILITY.md`).
 - **Do 6º ano em diante,** observar o "isso é de criança"; o diário e as conquistas viram lista curta no visual do meio e no sóbrio.
 - **Texto digitado pela criança no tablet** (dar nome ao bicho) fica adiado: é lento e abre a porta para nome real na tela.

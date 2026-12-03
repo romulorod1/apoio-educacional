@@ -6,7 +6,7 @@ Este arquivo tem três instrumentos, do mais leve para o mais completo:
 
 | instrumento | quando | quanto tempo | onde está |
 |---|---|---|---|
-| **A. Ficha de 1 minuto** | depois de qualquer aula em que a Trilha foi jogada | 1 minuto, sozinha, sem o aluno por perto | seção 1; PDF de uma página no Drive do dono (`H:\My Drive\Vida Pessoal\Família\Material pra Nath\Aplicativo\Simulacoes\Trilha de Cartas - ficha de 1 minuto.pdf`); no repositório, a imagem de conferência `playtest/ficha-de-1-minuto.png` |
+| **A. Ficha de 1 minuto** | depois de qualquer aula em que a Trilha foi jogada | 1 minuto, sozinha, sem o aluno por perto | seção 1; PDF de uma página na pasta `Simulacoes` do Drive do dono; no repositório, a imagem de conferência `playtest/ficha-de-1-minuto.png` |
 | **B. Primeiro olhar** | a primeira vez de um aluno no jogo | 2 minutos, antes de explicar | seção 3 |
 | **C. Roteiro do tablet** | uma vez, sem aluno, para conferir o aparelho | 10 minutos | `12-GAME-POLISH.md`, seção 11 |
 

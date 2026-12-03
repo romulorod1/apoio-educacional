@@ -13,14 +13,14 @@ description: Protocolo de teste dos jogos do NW com a professora e os alunos del
 
 ## Procedimento
 1. Use `templates/PLAYTEST.md`; o roteiro da Trilha e a ficha de 1 minuto estão em `games/trilha-de-cartas/08-PLAYTEST-PROFESSORA.md` (seção "Os três instrumentos", abaixo).
-2. Primeiro olhar sem explicação: peça para a criança mostrar o peão dela, para onde ele vai e o que fazer.
+2. Primeiro olhar sem explicação: peça para a criança mostrar o personagem (ou o peão) dela, para onde ele vai e o que fazer.
 3. Observe uma partida curta: a primeira jogada, um evento (sorte, ponte) e a passagem pela largada.
 4. Anote: tempo até achar a ação, pedidos de ajuda (separar "não entendi a tela" de "não sei a conta"), toques errados, confusão de sentido, reação ao erro, vontade de continuar.
 5. A professora dá a nota dela para clareza, utilidade na aula, adequação ao nível e controle do ritmo.
 6. Registre o resultado no `08-PLAYTEST-PROFESSORA.md` do jogo, sem nomes; atualize a matriz do `07-REVISAO-FINAL.md` trocando N/V por notas com origem "observação humana".
 
 ## Critérios para dizer que validou
-Pelo menos um aluno do lúdico e a professora; as quatro primeiras perguntas do objetivo respondidas com pouca ajuda; nenhum problema P1 novo.
+Pelo menos um aluno do lúdico e a professora; as quatro primeiras perguntas do objetivo respondidas com pouca ajuda; nenhum problema P1 novo. Para dizer que um comportamento é padrão, três fichas ou mais de pelo menos dois alunos (08, seção 1.4); antes disso é pista. Nenhum documento diz que o jogo foi validado pedagogicamente antes das fichas da professora.
 
 ## Os três instrumentos (consolidado em 03/12/2026)
 
@@ -30,7 +30,7 @@ Fonte: `games/trilha-de-cartas/08-PLAYTEST-PROFESSORA.md`, reescrito pela frente
 |---|---|---|
 | ficha de 1 minuto (14 linhas, três respostas cada) | depois de qualquer aula em que o jogo foi jogado | seção 1 do 08; imagem em `games/trilha-de-cartas/playtest/ficha-de-1-minuto.png`; PDF no Drive do dono (o repositório não guarda PDF) |
 | primeiro olhar (as quatro perguntas) | a primeira vez de um aluno | seção 3 do 08 |
-| roteiro do tablet, sem aluno | uma vez por versão | `12-GAME-POLISH.md`, seção 11, e `14-CHECKLIST-ANDROID.md` |
+| roteiro do tablet, sem aluno | uma vez | `12-GAME-POLISH.md`, seção 11, e `14-CHECKLIST-ANDROID.md` |
 
 Como ler (seção 1.4 do 08):
 - **Uma ficha é pista.** Padrão é o que se repete em três fichas ou mais, de pelo menos dois alunos. Defeito de tela (linhas 10 e 13) se corrige assim que aparece.

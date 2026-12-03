@@ -1,7 +1,7 @@
 # Estado do trabalho (retomada)
 
 - **Data / agente / ambiente:** 03/12/2026, Claude Code (Opus), frente de consolidação da etapa de infraestrutura de jogos pedagógicos; máquina principal do dono (Windows, pouca memória); sem navegador nesta frente.
-- **Na main:** `f958ee9` (versão 1.43.224 no ar). Entraram em 02 e 03/12/2026: a revisão do tabuleiro (#264), o ritmo (#265), o mundo em aquarela (#266, baseline A aprovado pelo dono), o game polish (#267), a integridade pedagógica (#268) e a carta-surpresa com a auditoria visual e de interações (#269).
+- **Na main:** `f958ee9` (versão no ar informada pela coordenação: 1.43.224). Entraram em 02 e 03/12/2026: a revisão do tabuleiro (#264), o ritmo (#265), o mundo em aquarela (#266, baseline A aprovado pelo dono), o game polish (#267), a integridade pedagógica (#268) e a carta-surpresa com a auditoria visual e de interações (#269).
 - **Etapa de infraestrutura (03/12/2026):** cinco frentes, coordenadas fora do repositório (`G:\My Drive\Skills e Memórias\NW - Educational Game Studio\ANDAMENTO-ETAPA-INFRAESTRUTURA.md`). Integridade pedagógica e auditoria visual entraram por PR (#268, #269). Pesquisa de rejogabilidade e diagnóstico de arquitetura eram só documentos, sem PR; a consolidação os trouxe para `research/` e `architecture/`. A consolidação também atualizou as skills (e criou `nw-replayability`), os índices, as lições (`knowledge/LICOES-DO-CICLO.md`) e o `ROADMAP.md`.
 - **Em execução por outra frente:** o P0 de arquitetura, ramo `jogos/arquitetura-p0` (PR de código; `ROADMAP.md`, P0.1).
 - **Observado:** o BASELINE (`quality-benchmarks/trilha-de-cartas/BASELINE.md`) e a auditoria pedagógica (`games/trilha-de-cartas/13-AUDITORIA-PEDAGOGICA.md`).

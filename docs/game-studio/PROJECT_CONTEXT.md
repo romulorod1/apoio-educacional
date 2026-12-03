@@ -20,7 +20,7 @@ Alunos do 2º ano do Fundamental ao 3º do Médio, um ou dois por aula; três vi
 ## Restrições que mandam
 - Repositório público: nenhum dado real de aluno em código, doc ou print.
 - pt-BR com acento completo e sem travessão em todo texto.
-- Processo: ramo e worktree próprios a partir da main; PR com `novidades/<ramo>.txt`; VERSAO e CACHE não mudam no PR; `pronto` só na cabeça final; o merge é da sessão orquestradora; rótulo `risco` quando grava dado.
+- Processo: ramo e worktree próprios a partir da main; PR com `novidades/<ramo>.txt` quando muda o que sobe ao site (`docs/` não sobe); VERSAO e CACHE não mudam no PR; `pronto` só na cabeça final; o merge é da sessão orquestradora; rótulo `risco` quando grava dado.
 - A trava do sistema visual aceita cor literal só em bloco de tokens do jogo e a escala de letra do jogo só nas janelas do jogo.
 - Sem dependência nova, sem framework, sem serviço pago. Arte desenhada no código.
-- Máquina com pouca memória: um navegador de teste por vez. Modelo do subagente pela criticidade, como a ordem de trabalho mandar (ver o roteador).
+- Máquina com pouca memória: um navegador de teste por vez. O modelo de cada subagente é o que a ordem de trabalho mandar (`DECISIONS.md`, 03/12/2026).

@@ -11,4 +11,4 @@ Etapa de 03/12/2026. **Só documentos: nada aqui foi implementado nem validado c
 | os mockups de decisão (escolha de personagem, missão, diário) | `mockups/` (regerar: `python -X utf8 mockups/gerar_mockups.py`) |
 | o protocolo de teste com a professora e a ficha de 1 minuto | `../games/trilha-de-cartas/08-PLAYTEST-PROFESSORA.md` e `../games/trilha-de-cartas/playtest/` |
 
-Ids de fonte: R01 a R37 são desta etapa (tabelas na seção 2 do `REPLAYABILITY.md`); S01 a S51 continuam em `../knowledge/SOURCES.md`.
+Ids de fonte: R01 a R37 são desta etapa (tabelas na seção 2 do `REPLAYABILITY.md`); S01 a S56 continuam em `../knowledge/SOURCES.md`.
