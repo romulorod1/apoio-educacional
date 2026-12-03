@@ -1,6 +1,6 @@
 ---
 name: nw-game-studio-router
-description: Ponto de entrada para qualquer tarefa nos jogos pedagógicos do NW Apoio Educacional (Trilha de Cartas e jogos futuros). Use quando a tarefa for criar, revisar, corrigir ou testar um jogo, tabuleiro, carta, peão, painel de jogo ou visual por idade; ele escolhe as poucas skills e documentos a carregar.
+description: Ponto de entrada para qualquer tarefa nos jogos pedagógicos do NW Apoio Educacional (Trilha de Cartas e jogos futuros). Use quando a tarefa for criar, revisar, corrigir ou testar um jogo, tabuleiro, carta, peão, painel de jogo, visual por idade, rejogabilidade ou família de jogo nova; ele escolhe as poucas skills e documentos a carregar.
 ---
 
 # Roteador do estúdio de jogos do NW
@@ -9,8 +9,8 @@ description: Ponto de entrada para qualquer tarefa nos jogos pedagógicos do NW 
 Primeira leitura de qualquer sessão que vai mexer em jogo do NW. Não carregue as outras skills todas: este roteador diz quais.
 
 ## Primeiro, o estado real
-1. `git fetch` e `git log origin/main`: o que já entrou (J1 a J6 em 02/12/2026, mais o PR da revisão do tabuleiro).
-2. `docs/game-studio/WORK_STATUS.md` e o `09-HANDOFF.md` do jogo.
+1. `git fetch` e `git log origin/main`: o que já entrou (J1 a J6 em 02/12/2026; depois a revisão do tabuleiro #264, o ritmo #265, o mundo em aquarela #266, o game polish #267, a integridade pedagógica #268 e a carta-surpresa com a auditoria #269).
+2. `docs/game-studio/WORK_STATUS.md` (onde parou) e `docs/game-studio/ROADMAP.md` (o que vem, P0 a P3, e as decisões abertas).
 3. A coordenação do projeto, fora do repositório: `00-LEIA-PRIMEIRO.md`, `design\PRINCIPIOS.md`, `design\jogos\` (no Drive H: do dono). Ela manda mais que estas skills.
 
 ## Tabela de roteamento
@@ -18,19 +18,21 @@ Primeira leitura de qualquer sessão que vai mexer em jogo do NW. Não carregue 
 | a tarefa | carregue | documentos |
 |---|---|---|
 | o tabuleiro está confuso, layout, percurso | `nw-board-game-layout`, `nw-game-visual-review` | `design-system/COMPONENTS.md`, `games/<jogo>/04-*` |
-| cor, estilo, asset novo, visual por idade | `nw-game-art-direction` | `design-system/ART_DIRECTION.md`, `TOKENS.md`, `ASSET_MANIFEST.md` |
-| criança não entende, texto, toque, acessibilidade | `nw-child-ux` | `knowledge/CHILD_UX.md`, `ACCESSIBILITY.md` |
-| regra, carta, objetivo de aprendizagem | `nw-educational-game-design` | `knowledge/PEDAGOGY.md` |
-| animação, som, retorno | `nw-game-feel` | `design-system/GAME_FEEL.md` |
-| antes e depois, aprovar uma tela | `nw-game-visual-review` | `templates/VISUAL_REVIEW.md` |
-| testar com a professora | `nw-game-playtesting` | `templates/PLAYTEST.md`, `games/<jogo>/08-*` |
-| jogo novo | todas, nesta ordem: pedagogia, layout, arte, UX, feel, revisão | `templates/GAME_BRIEF.md` |
+| cor, estilo, asset novo, visual por idade, personagem ou mundo novo | `nw-game-art-direction` | `design-system/ART_DIRECTION.md`, `TOKENS.md`, `ASSET_MANIFEST.md`, `research/EXPANSAO-TRILHA.md` (seções 2.4 e 3.4) |
+| criança não entende, texto, toque, acessibilidade, tela de resultado | `nw-child-ux` | `knowledge/CHILD_UX.md`, `ACCESSIBILITY.md` |
+| regra, carta, baralho, objetivo de aprendizagem, mecânica nova | `nw-educational-game-design` | `knowledge/PEDAGOGY.md`, `games/trilha-de-cartas/13-AUDITORIA-PEDAGOGICA.md`, `research/MECANICAS-PEDAGOGICAS.md` |
+| "para a criança querer jogar de novo": personagem, mundo, missão, conquista, coleção, modo | `nw-replayability`, `nw-educational-game-design` | `research/REPLAYABILITY.md`, `research/EXPANSAO-TRILHA.md` |
+| animação, som, retorno, evento que interrompe a caminhada | `nw-game-feel` | `design-system/GAME_FEEL.md`, `games/trilha-de-cartas/12-GAME-POLISH.md` |
+| antes e depois, aprovar uma tela, sobreposição | `nw-game-visual-review` | `templates/VISUAL_REVIEW.md`, `quality-benchmarks/trilha-de-cartas/BASELINE.md` |
+| testar com a professora, bancada de validação | `nw-game-playtesting` | `templates/PLAYTEST.md`, `games/<jogo>/08-*`, `games/trilha-de-cartas/14-CHECKLIST-ANDROID.md` |
+| mexer no código do mundo, segundo mundo, reuso, outra família | (nenhuma skill: arquitetura) | `architecture/DIAGNOSTICO.md`, `architecture/REUSO-MUNDOS-E-PERSONAGENS.md`, `architecture/REUSO-OUTRAS-FAMILIAS.md`, `research/FAMILIAS-DE-JOGOS.md` |
+| jogo novo | todas, nesta ordem: pedagogia, rejogabilidade, layout, arte, UX, feel, revisão | `templates/GAME_BRIEF.md`, `research/FAMILIAS-DE-JOGOS.md` |
 
 ## Regras do projeto que vencem qualquer skill
-- Repositório público: nada de dado real de aluno no código, em doc ou em print. Use os sintéticos (`_teste/_jogos_sinteticos.js`, "Ana Teste", "Leo").
+- Repositório público: nada de dado real de aluno no código, em doc ou em print. Use os sintéticos (`_teste/_jogos_sinteticos.js`, "Ana Teste", "Leo"); o baralho que aparece em evidência é coerente (`S.baralhoCoerente()`, `S.baralhoDoMundo()`).
 - pt-BR com acento completo e sem travessão.
-- Ramo e worktree próprios; PR contra a main; `novidades/<ramo>.txt`; VERSAO e CACHE não mudam no PR; o rótulo `pronto` só na cabeça final.
-- Um navegador de teste por vez (`trava_navegador.py`), sem subagente Fable.
+- Ramo e worktree próprios; PR contra a main; `novidades/<ramo>.txt` quando o PR muda o que sobe ao site (`docs/` não sobe); VERSAO e CACHE não mudam no PR; o rótulo `pronto` só na cabeça final.
+- Um navegador de teste por vez (`trava_navegador.py`, script da máquina do dono, fora do repositório). Modelo do subagente pela criticidade, como a ordem de trabalho mandar (nas frentes de 03/12/2026, Fable fez a pesquisa, a integridade pedagógica e as revisões adversariais de código; Sonnet, as lentes cegas).
 
 ## Checkpoints
-Gate 0 baseline com prints reais; Gate 1 diagnóstico com ISSUE-XX; Gate 2 mockup visualizável da escolha; Gate 3 especificação; Gate 4 provas verdes e prints do depois. Atualize o `WORK_STATUS.md` a cada gate.
+Gate 0 baseline com prints reais; Gate 1 diagnóstico com ISSUE-XX; Gate 2 mockup visualizável da escolha; Gate 3 especificação; Gate 4 provas verdes, varredura de sobreposição e prints do depois. Atualize o `WORK_STATUS.md` a cada gate.

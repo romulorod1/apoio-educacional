@@ -1,0 +1,17 @@
+{
+  "formato": 1,
+  "nota": "Prova de conceito (03/12/2026). O desenho continua no código (BICHOS_DO_MUNDO no app.js, Jogos.desenharBoneco no jogos.js); aqui fica só o contrato: os estados que o jogo pede e onde o desenho se apoia.",
+  "contrato": {
+    "estados": ["normal", "pensa", "feliz", "curioso", "dorme"],
+    "partes": ["jt-b-olhar", "jt-b-olhos", "jt-b-boca", "jt-b-feliz", "jt-b-riso", "jt-b-dorme", "jt-b-o"],
+    "notaDasPartes": "a expressão é só CSS: [data-ex] mostra e esconde estas partes (styles.css, seção game feel do mundo); um bicho novo sem uma delas fica sem aquele rosto",
+    "acoes": ["respira", "pisca", "anda", "atravessa", "acena", "pula"],
+    "ancora": { "pedestalY": 0, "alturaDoCorpo": 32, "cabecaY": -25, "caixa": [-34, -60, 68, 72] },
+    "pedestalPorPapel": { "aluno": "redondo", "professora": "losango", "convidado": "quadrado" }
+  },
+  "bichos": {
+    "raposa": { "desenho": "BICHOS_DO_MUNDO.raposa", "estados": ["normal", "pensa", "feliz", "curioso", "dorme"] },
+    "coruja": { "desenho": "BICHOS_DO_MUNDO.coruja", "estados": ["normal", "pensa", "feliz", "curioso", "dorme"] }
+  },
+  "boneco": { "desenho": "Jogos.desenharBoneco", "estados": ["normal", "feliz"], "nota": "o boneco do ateliê só tem dois rostos; os outros estados caem no normal (exprimirNoMundo, app.js)" }
+}

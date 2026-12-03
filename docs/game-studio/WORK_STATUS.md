@@ -1,14 +1,11 @@
 # Estado do trabalho (retomada)
 
-- **Data / agente / ambiente:** 02/12/2026, Claude Code (Opus) como executora independente; máquina principal do dono (Windows, pouca memória); Chrome via puppeteer-core; um navegador por vez.
-- **Modo e escopo:** FULL_REVIEW da ordem de trabalho "NW Apoio Educacional, prompt mestre de revisão de jogos pedagógicos": auditoria, pesquisa, três propostas, especificação, implementação isolada, revisão visual, documentação e handoff. Escopo: o tabuleiro da Trilha de Cartas.
-- **Ramo / base / atual:** `jogos/revisao-tabuleiro` a partir de `origin/main` `5b3f5f1` (J1 a J6 já na main). Worktree `C:\Users\romul\nath-jogos-revisao`. O commit atual está no `git log` do ramo e no PR.
-- **Fase e gate:** gates 0 a 4 cumpridos; fase 6 feita (revisão cega dos PNGs e revisão adversarial do código, uma rodada de correção); fase 7 feita (documentação e PR #264 com o rótulo `pronto`). Falta só o playtest humano. Detalhe no `games/trilha-de-cartas/07-REVISAO-FINAL.md` e no `09-HANDOFF.md`.
-- **Observado:** ver `games/trilha-de-cartas/02-DIAGNOSTICO.md` (ISSUE-01 a 13, com o print anotado).
-- **Executado:** o redesenho da direção A no `app.js` e no `styles.css`; a seção 5b com três venenos na prova do circuito; o fotógrafo `_teste/_prints_tabuleiro.js`; os protótipos; as 8 skills; o design system; a pesquisa.
-- **Decisões:** `DECISIONS.md`.
-- **Arquivos:** `games/trilha-de-cartas/05-IMPLEMENTACAO.md`.
-- **Testes:** `games/trilha-de-cartas/06-TESTES-E-EVIDENCIAS.md`.
-- **Abertos e riscos:** ISSUE-09, 11 e 12 no backlog; nenhum teste no tablet real; playtest PENDENTE DE VALIDAÇÃO HUMANA.
-- **Próxima ação concreta:** ver o `09-HANDOFF.md`.
-- **Para continuar, carregue:** `skills/nw-game-studio-router/SKILL.md`, este arquivo, o `09-HANDOFF.md` e só as skills que o roteador indicar.
+- **Data / agente / ambiente:** 03/12/2026, Claude Code (Opus), frente de consolidação da etapa de infraestrutura de jogos pedagógicos; máquina principal do dono (Windows, pouca memória); sem navegador nesta frente.
+- **Na main:** `f958ee9` (versão 1.43.224 no ar). Entraram em 02 e 03/12/2026: a revisão do tabuleiro (#264), o ritmo (#265), o mundo em aquarela (#266, baseline A aprovado pelo dono), o game polish (#267), a integridade pedagógica (#268) e a carta-surpresa com a auditoria visual e de interações (#269).
+- **Etapa de infraestrutura (03/12/2026):** cinco frentes, coordenadas fora do repositório (`G:\My Drive\Skills e Memórias\NW - Educational Game Studio\ANDAMENTO-ETAPA-INFRAESTRUTURA.md`). Integridade pedagógica e auditoria visual entraram por PR (#268, #269). Pesquisa de rejogabilidade e diagnóstico de arquitetura eram só documentos, sem PR; a consolidação os trouxe para `research/` e `architecture/`. A consolidação também atualizou as skills (e criou `nw-replayability`), os índices, as lições (`knowledge/LICOES-DO-CICLO.md`) e o `ROADMAP.md`.
+- **Em execução por outra frente:** o P0 de arquitetura, ramo `jogos/arquitetura-p0` (PR de código; `ROADMAP.md`, P0.1).
+- **Observado:** o BASELINE (`quality-benchmarks/trilha-de-cartas/BASELINE.md`) e a auditoria pedagógica (`games/trilha-de-cartas/13-AUDITORIA-PEDAGOGICA.md`).
+- **Decisões:** `DECISIONS.md`; as abertas, com recomendação, no `ROADMAP.md`, seção "Decisões abertas" (D1 a D5).
+- **Abertos e riscos:** nenhum teste no tablet real nem com aluno (o 08 continua PENDENTE DE VALIDAÇÃO HUMANA); a tela do fim ainda mostra o diagnóstico à criança (P0.3, decisão D4); as pendências da carta-surpresa e as provas que faltam (P1.1, P1.2); a prova de conceito do mundo reprova as placas na main (P0.1).
+- **Próxima ação concreta:** o P0 do `ROADMAP.md`: merge do P0 de arquitetura pela coordenação; a ficha de 1 minuto e o checklist no tablet com a Nathália; as decisões D1 a D5.
+- **Para continuar, carregue:** `skills/nw-game-studio-router/SKILL.md`, este arquivo, o `ROADMAP.md` e só as skills que o roteador indicar. O histórico da revisão do tabuleiro (02/12/2026) está em `games/trilha-de-cartas/07-REVISAO-FINAL.md` e `09-HANDOFF.md`.
