@@ -32,7 +32,10 @@ const AULA = 'aula-ana';
 const amb = H.criarAmbiente(9190, 'nath_mundo_valida', {});
 const aberto = (pag, id) => pag.evaluate(i => { const e = document.getElementById(i); return !!(e && e.classList.contains('aberto')); }, id);
 const partida = pag => pag.evaluate(a => JSON.parse(localStorage.getItem('jogo-partida:' + a)), AULA);
-async function clicar(pag, sel) { await pag.waitForSelector(sel, { visible: true, timeout: 8000 }); await pag.click(sel); }
+/* A bancada não guarda ElementHandle (pag.$ e waitForSelector devolvem um, que segura o nó e o painel antigo até ser solto): era isso o
+ * crescimento de nós e ouvintes da sessão longa (auditoria, 03/12/2026: o app sozinho fica estável). */
+const tem = (pag, sel) => pag.evaluate(q => !!document.querySelector(q), sel);
+async function clicar(pag, sel) { const h = await pag.waitForSelector(sel, { visible: true, timeout: 8000 }); if (h) await h.dispose(); await pag.click(sel); }
 async function esperarQue(pag, fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < (ms || 8000)) { if (await pag.evaluate(fn)) return true; await pausa(60); } return false; }
 const trilhaPronta = pag => esperarQue(pag, () => { const t = document.getElementById('modal-jogo-trilha'); return t.classList.contains('aberto') && !!document.querySelector('#jogo-trilha .jt-tabuleiro'); });
 
@@ -63,7 +66,7 @@ async function preparar(pag, w, h, dpr) {
   await mexer(pag, "p.estado.semente = 'valida-mundo';");
 }
 async function novaPartidaNaMesmaPagina(pag) {
-  if (await pag.$('#jogo-fim-figurinha-pular')) { await pag.click('#jogo-fim-figurinha-pular').catch(() => null); await pausa(300); }
+  if (await tem(pag, '#jogo-fim-figurinha-pular')) { await pag.click('#jogo-fim-figurinha-pular').catch(() => null); await pausa(300); }
   await clicar(pag, '#jogo-fim-descartar');
   await esperarQue(pag, () => !document.getElementById('modal-jogo-fim').classList.contains('aberto'), 8000);
   await pausa(400);
@@ -76,13 +79,14 @@ async function novaPartidaNaMesmaPagina(pag) {
   await esperarQue(pag, () => document.getElementById('modal-jogo-comecar').classList.contains('aberto'));
   const prof = await pag.$('#corpo-modal-jogo-comecar [data-quem="professora"]');
   if (prof && (await pag.evaluate(e => e.getAttribute('aria-pressed'), prof)) !== 'true') await prof.click();
+  if (prof) await prof.dispose();
   await clicar(pag, '#jogo-comecar');
   await trilhaPronta(pag);
 }
 /* mexe na partida guardada (pausa, Continuar depois, troca, Continuar) */
 async function mexer(pag, fn) {
-  if (await pag.$('#jt-carta')) await pag.evaluate(() => history.back()); else await clicar(pag, '#jt-pausar');
-  await pag.waitForSelector('#jt-pausa', { visible: true, timeout: 5000 });
+  if (await tem(pag, '#jt-carta')) await pag.evaluate(() => history.back()); else await clicar(pag, '#jt-pausar');
+  await (await pag.waitForSelector('#jt-pausa', { visible: true, timeout: 5000 })).dispose();
   await clicar(pag, '#jt-continuar-depois');
   await esperarQue(pag, () => !document.getElementById('modal-jogo-trilha').classList.contains('aberto'));
   await pag.evaluate((a, f) => { const p = JSON.parse(localStorage.getItem('jogo-partida:' + a)); (new Function('p', f))(p); localStorage.setItem('jogo-partida:' + a, JSON.stringify(p)); }, AULA, fn);
@@ -95,7 +99,7 @@ async function mexer(pag, fn) {
 const comDado = (de, valor, extra) => "var e = p.estado; e.posicoes = { ana: " + de + ", professora: Math.max(0, " + de + " - 3) }; e.vez = 0; e.aberta = null; " +
   "var d = " + de + " + " + valor + ", c = d >= e.meta ? 0 : d % 28; e.dado = { valor: " + valor + ", jogadorId: 'ana', de: " + de + ", destino: Math.min(d, e.meta), tipo: d >= e.meta ? 'chegada' : e.circuito[c].tipo, casa: c };" + (extra || '');
 async function responder(pag, certo) {
-  await pag.waitForSelector('#jt-carta', { visible: true, timeout: 8000 });
+  await (await pag.waitForSelector('#jt-carta', { visible: true, timeout: 8000 })).dispose();
   const p = await partida(pag), c = PORID[p.estado.aberta.cartaId];
   const k = certo ? c.certa : (c.certa + 1) % c.alternativas.length;
   await clicar(pag, '.jt-alt[data-original="' + k + '"]');
@@ -106,9 +110,9 @@ const MOMENTOS = {
   'caminhada-acerto': { prep: comDado(7, 4), agir: async pag => { await clicar(pag, '#jt-abrir-carta'); await pausa(700); await responder(pag, true); }, dura: 4200 },
   'regiao': { prep: comDado(2, 3), agir: async pag => { await clicar(pag, '#jt-abrir-carta'); await pausa(700); await responder(pag, true); }, dura: 4200 },
   'ponte': { prep: comDado(1, 3), agir: async pag => { await clicar(pag, '#jt-abrir-carta'); await pausa(700); await responder(pag, true); }, dura: 4500 },
-  'bau': { prep: comDado(1, 2), agir: async pag => clicar(pag, '#jt-andar'), dura: 3500 },
+  'bau': { prep: comDado(1, 2), agir: async pag => clicar(pag, '#jt-andar'), dura: 6000 },   // com a carta-surpresa (vira sozinha e fecha em cerca de 3,4 s)
   'erro': { prep: comDado(8, 2), agir: async pag => { await clicar(pag, '#jt-abrir-carta'); await pausa(700); await responder(pag, false); await pausa(1800); await clicar(pag, '#jt-continuar'); }, dura: 3000 },
-  'volta': { prep: comDado(25, 3), agir: async pag => { const t = await partida(pag); if (await pag.$('#jt-andar')) await clicar(pag, '#jt-andar'); else { await clicar(pag, '#jt-abrir-carta'); await pausa(700); await responder(pag, true); } }, dura: 5000 },
+  'volta': { prep: comDado(25, 3), agir: async pag => { const t = await partida(pag); if (await tem(pag, '#jt-andar')) await clicar(pag, '#jt-andar'); else { await clicar(pag, '#jt-abrir-carta'); await pausa(700); await responder(pag, true); } }, dura: 7000 },
   'fim': { prep: comDado(53, 3), agir: async pag => { await clicar(pag, '#jt-abrir-carta'); await pausa(700); await responder(pag, true); }, dura: 4000 }
 };
 const semAviso = pag => pag.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.style.visibility = 'hidden'; });
@@ -207,15 +211,15 @@ async function folha(webm, png, inicio, caixa) {
         // uma jogada: rolar, abrir a carta ou andar, responder (85% certo), continuar
         // a partida acabou: descarta o resultado e começa outra SEM recarregar a página (a sessão longa mede a mesma página o tempo todo)
         if (await aberto(pag, 'modal-jogo-fim')) { partidas++; await novaPartidaNaMesmaPagina(pag); return; }
-        if (await pag.$('#jt-rolar:not([disabled])')) await pag.click('#jt-rolar');
+        if (await tem(pag, '#jt-rolar:not([disabled])')) await pag.click('#jt-rolar');
         await pausa(1200);
-        if (await pag.$('#jt-andar')) { await pag.click('#jt-andar'); await pausa(2500); }
-        else if (await pag.$('#jt-abrir-carta')) {
+        if (await tem(pag, '#jt-andar')) { await pag.click('#jt-andar'); await pausa(2500); }
+        else if (await tem(pag, '#jt-abrir-carta')) {
           await pag.click('#jt-abrir-carta'); await pausa(700);
           const p = await partida(pag);
           if (p && p.estado.aberta && p.estado.aberta.tipo !== 'duelo') {
             await responder(pag, Math.random() < 0.85); await pausa(1500);
-            if (await pag.$('#jt-continuar')) await pag.click('#jt-continuar');
+            if (await tem(pag, '#jt-continuar')) await pag.click('#jt-continuar');
             await pausa(2500);
           }
         }

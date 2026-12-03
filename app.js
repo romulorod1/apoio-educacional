@@ -36236,6 +36236,10 @@
     duelo: '<g fill="currentColor"><circle cx="5.6" cy="8.2" r="3.1"/><circle cx="18.4" cy="8.2" r="3.1"/><path d="M1 20.5c0-4.2 2-6.8 4.6-6.8s4.6 2.6 4.6 6.8z"/>' +
       '<path d="M13.8 20.5c0-4.2 2-6.8 4.6-6.8s4.6 2.6 4.6 6.8z"/></g><path d="M12.6 3.2L10.6 8h2.8l-2 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
     coracao: '<path d="M12 20.6s-8.2-4.9-8.2-10.6A4.5 4.5 0 0112 7.5a4.5 4.5 0 018.2 2.5c0 5.7-8.2 10.6-8.2 10.6z" fill="currentColor"/>',
+    // a carta-surpresa: avançar (a seta do caminho) e o escudo (o próximo desafio mais leve)
+    avanca: '<path d="M3.5 12h14M12 5.5l6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    escudo: '<path d="M12 2.8l7.5 2.9v5.8c0 4.7-3.2 8.2-7.5 9.7-4.3-1.5-7.5-5-7.5-9.7V5.7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="M8.4 12.2l2.6 2.6 4.8-5.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
     cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 017.6 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/>',
     album: '<rect x="3.5" y="4" width="17" height="16" rx="2.6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 4v16" stroke="currentColor" stroke-width="2.1"/>' +
       '<rect x="6" y="7.5" width="4" height="4.6" rx="1" fill="currentColor"/><rect x="14" y="7.5" width="4" height="4.6" rx="1" fill="currentColor"/><rect x="6" y="14" width="4" height="3" rx="1" fill="currentColor" opacity=".5"/>'
@@ -37049,6 +37053,7 @@
    * partida já está guardada a cada jogada; a animação termina e o bloco Jogar
    * da aula passa a dizer Continuar. */
   function trilhaFechou() {
+    fecharCartaSurpresa();
     if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.anim.timers.forEach(clearTimeout); jogoTrilha.anim = null; }
     if (jogoTrilha) { guardarPartida(jogoTrilha.partida); limparRelogiosDoMundo(); }
     pararObservadorDoMundo();
@@ -37062,9 +37067,22 @@
     raiz._ligada = true;
     /* A comemoração e o peão andando: um toque em qualquer lugar pula, e esse
      * toque não vale como clique (não pega carta sem querer). */
-    raiz.addEventListener('pointerdown', function () {
+    raiz.addEventListener('pointerdown', function (ev) {
       acordarSom();   // J4: o toque é o gesto que o navegador pede para o som
-      if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.engolir = Date.now(); jogoTrilha.anim.fim(); }
+      /* A carta-surpresa: a que segura a vez vira com o toque (e, com o prêmio à vista, fecha); o toque não vale como clique. A que
+       * apareceu depois de um pulo não segura nada: fecha, e o toque segue para onde foi (o Rolar, por exemplo). */
+      var sp = jogoTrilha && jogoTrilha.surpresa;
+      // a barra do alto (Sair, Som, Pausar) vale com a carta aberta: ela fecha, o lance termina e o toque segue para o botão
+      var naBarra = sp && ev && ev.target && ev.target.closest && ev.target.closest('.jt-barra button:not(#jt-som)');
+      if (sp && ev && ev.target && ev.target.closest && ev.target.closest('#jt-som')) return;   // o som liga e desliga sem mexer na carta
+      if (sp && sp.bloqueia && naBarra) { var animB = sp.anim; fecharCartaSurpresa(); if (animB && jogoTrilha.anim === animB) animB.fim(); return; }
+      if (sp && sp.bloqueia) { if (avancarCartaSurpresa()) jogoTrilha.engolir = Date.now(); return; }
+      if (sp) {
+        var naCarta = ev && ev.target && ev.target.closest && ev.target.closest('.jt-surpresa');
+        fecharCartaSurpresa();
+        if (naCarta) { jogoTrilha.engolir = Date.now(); return; }
+      }
+      if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.engolir = Date.now(); jogoTrilha.anim.fim('toque'); }
     }, true);
     raiz.addEventListener('click', function (ev) {
       // só o clique do mesmo toque (logo depois); o toque seguinte da criança vale
@@ -37075,6 +37093,9 @@
      * dorme; volta como estava (12-GAME-POLISH, seção 8). */
     document.addEventListener('visibilitychange', function () {
       raiz.classList.toggle('jt-amb-parado', !!document.hidden || !!(jogoTrilha && jogoTrilha.camada));
+      // a carta-surpresa espera a aba voltar para seguir (a criança vê o prêmio)
+      var spV = jogoTrilha && jogoTrilha.surpresa;
+      if (spV && spV.dormir) { if (document.hidden) spV.dormir(); else spV.acordar(); }
       if (somDoJogo.ctx) { try { if (document.hidden) somDoJogo.ctx.suspend(); else if (somLigado()) somDoJogo.ctx.resume(); } catch (x) { /* sem som */ } }
     });
     /* O tablet girou: o tabuleiro escolhe de novo quantas casas por linha (só o
@@ -37301,6 +37322,8 @@
       nota(ctx, 440, 0, .28, 'sine', .035);
     },
     sorte: function (ctx) { [523, 659, 784, 1047].forEach(function (f, i) { nota(ctx, f, i * .07, .12, 'triangle', .06); }); },
+    // a carta-surpresa vira: um "tchã" de duas notas, curto e abaixo do acerto (o baú já tocou o arpejo dele)
+    surpresa: function (ctx) { nota(ctx, 784, 0, .1, 'triangle', .055); nota(ctx, 1175, .09, .24, 'triangle', .05); },
     chegada: function (ctx) { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { nota(ctx, f, i * .13, i === 5 ? .45 : .16, 'triangle', .07); }); }
   };
   function tocarSom(nome, n) {
@@ -37522,7 +37545,9 @@
       '" height="25" rx="7"/><text y="6" text-anchor="middle" font-size="17">' + textoSvg(texto) + '</text></g>';
   }
   /* As placas das regiões (lentes da F1: a criança de 7 anos não ligava "no Rio" a um lugar do mapa): na entrada de cada região, fora das casas. */
-  var PLACAS_DAS_REGIOES = [['Rio', 846, 748], ['Vale Encantado', 652, 386], ['Montanha', 900, 182]];
+  /* A da Montanha ficava exatamente onde para quem está na casa 19 (auditoria, 03/12/2026: o nome cobria "Montanha" toda vez): desceu
+   * para baixo da casa 19, fora da zona de qualquer personagem. */
+  var PLACAS_DAS_REGIOES = [['Rio', 846, 748], ['Vale Encantado', 652, 386], ['Montanha', 925, 291]];
   /* as casas do mundo: elipse (o miolo da clareira pintada), e o personagem fica na borda de cima */
   var CASA_RX = 35, CASA_RY = 31, ALTO_DO_PERSONAGEM = 32;
   function noMundo() { return ehCircuito() && visualDaTrilha() === 'ludico'; }
@@ -37896,10 +37921,15 @@
     if (anuncio && texto) { anuncio.textContent = ''; setTimeout(function () { anuncio.textContent = texto; }, 60); }
     if (av && texto) {
       clearTimeout(jogoTrilha.avisoTimer);
+      /* o aviso fica no alto, onde param os personagens da fileira de cima (casas 20 a 24): com alguém ali ele desce para o pé do mapa
+       * (auditoria, 03/12/2026: "Ana completou a volta!" cobria a Nath parada no alto) */
+      var eA = jogoTrilha.partida.estado, noAlto = eA.jogadores.some(function (j) { var c = Jogos.casaDaPosicao(eA, eA.posicoes[j.id]); return c >= 20 && c <= 24; });
+      av.classList.toggle('jt-aviso-embaixo', noAlto);
       av.textContent = texto;
       av.classList.add('visivel');
       jogoTrilha.avisoTimer = setTimeout(function () { var a = $('#jt-aviso-mundo'); if (a) a.classList.remove('visivel'); }, MOV_AVISO);
     }
+    if (texto) jogoTrilha.avisoEm = Date.now();
     if (mol && marco && !menosMovimento()) {
       clearTimeout(jogoTrilha.marcoTimer);
       mol.removeAttribute('data-marco');
@@ -37960,6 +37990,8 @@
     var outros = (lance.outros || []).filter(function (o) { return o && o.caminho && o.caminho.length; });
     var anim = { timers: [], movendo: [], jogadorId: reduzir ? null : lance.jogadorId, outros: reduzir ? [] : outros.map(function (o) { return o.jogadorId; }), fim: null,
       feliz: festejar ? [lance.jogadorId] : [] };
+    fecharCartaSurpresa();
+    anim.posNoPainel = posicaoAntesDaSurpresa(lance);   // o painel não conta a surpresa antes da carta (lente de UX, A1)
     jogoTrilha.anim = anim;
     jogoTrilha.ultimoLance = lance;
     var raizA = $('#jogo-trilha');
@@ -37990,15 +38022,19 @@
     var caminho = lance.caminho || [], aPe = caminho.filter(function (p) { return !p.voa; }).length, dura = passoDoMundo(aPe);
     var bauEm = lance.casa === 'sorte' ? lance.de + (lance.dado || 0) : -1, voltaNova = false;
     // os números do caminho, um por passo, que apagam no pouso
-    var contagem = $('#jt-contagem'), fsn = jogoTrilha.letraDoMundo || 17, rn = n1(13 * fsn / 17), sNum = '', nPasso = 0;
-    caminho.forEach(function (passo, ip) {
+    var contagem = $('#jt-contagem'), fsn = jogoTrilha.letraDoMundo || 17, rn = n1(13 * fsn / 17);
+    /* a carta-surpresa: o lance anda até onde a surpresa nasce (o baú aberto, ou o fim do caminho da largada), a carta vira, e só então
+     * o personagem anda o que a surpresa deu; os números desses passos só aparecem depois da carta (antes, contavam o prêmio ainda escondido) */
+    var temSurpresa = !!(lance.surpresas && lance.surpresas.length), corte = temSurpresa ? caminho.length - passosDaSurpresa(lance) : -1;
+    var numeros = function (desde, ate) { var sNum = '', nPasso = 0; caminho.forEach(function (passo, ip) {
       if (passo.voa) return;
       nPasso++;
+      if (ip < desde || ip >= ate) return;
       var c = centroDaCasa(passo.casa, g);
       sNum += '<g class="jt-num-passo jt-num-andando" data-i="' + ip + '"><circle class="jt-t-num-fundo" cx="' + (c.x + 30) + '" cy="' + (c.y - 26) + '" r="' + rn + '"/><text class="jt-t-num-passo" x="' + (c.x + 30) +
         '" y="' + n1(c.y - 26 + fsn * 0.36) + '" text-anchor="middle" font-size="' + fsn + '">' + nPasso + '</text></g>';
-    });
-    if (contagem) contagem.innerHTML = sNum;
+    }); return sNum; };
+    if (contagem) contagem.innerHTML = numeros(0, corte >= 0 ? corte : caminho.length);
     if (festejar) tocarSom('acerto');
     var noPouso = function (passo, ip) {
       var num = !reduzir && contagem && contagem.querySelector('[data-i="' + ip + '"]');
@@ -38025,8 +38061,17 @@
         vistas[reg.id] = true;
       }
     };
+    anim.surpresaPendente = temSurpresa;
+    var abrirSurpresa = function (depois) {
+      // na largada o aviso "completou a volta" vem antes: a carta espera ele ser lido (0,9 s) e o tira da frente (lentes de UI e de UX)
+      var espera = Math.max(0, (jogoTrilha.avisoEm || 0) + 900 - Date.now());
+      if (espera > 50) { anim.timers.push(setTimeout(function () { abrirSurpresa(depois); }, espera)); return; }
+      mostrarCartaSurpresa({ tipos: tiposDaCarta(lance), jogadorId: lance.jogadorId, origem: lance.casa === 'sorte' ? 'sorte' : 'largada',
+        casa: lance.casa === 'sorte' ? Jogos.casaDaPosicao(e, bauEm) : 0, casaDeQuem: Jogos.casaDaPosicao(e, corte > 0 ? caminho[corte - 1].casa : lance.de), bloqueia: true, anim: anim,
+        depois: function () { if (!jogoTrilha || jogoTrilha.anim !== anim) return; if (contagem && corte < caminho.length) contagem.innerHTML = numeros(corte, caminho.length); depois(); } });
+    };
     if (!reduzir && no && typeof no.animate === 'function') {
-      caminho.forEach(function (passo, ip) {
+      var umPasso = function (passo, ip) {
         var pouso = ip === caminho.length - 1 ? pousar(lance.jogadorId, idsOutros) : null;
         var depois = pouso ? pouso.lugar : ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), de = antes, casaDe = Jogos.casaDaPosicao(e, ip ? caminho[ip - 1].casa : lance.de);
         if (passo.voa) {
@@ -38058,13 +38103,14 @@
               if (an) { an.textContent = ''; setTimeout(function () { an.textContent = 'O baú abriu!'; }, 60); }
               tocarSom('bau');
             }, t + MOV_BAU_ESPERA));
-            t += MOV_BAU_ESPERA + MOV_BAU;
+            // com a carta-surpresa, a carta sai do baú logo que a tampa abre (a espera do baú vira a carta)
+            t += MOV_BAU_ESPERA + (temSurpresa ? MOV_BAU_ATE_A_CARTA : MOV_BAU);
           }
         }
         antes = depois;
-      });
+      };
       // quem andou fora da vez (a ajuda e o duelo), casa a casa, do mesmo jeito
-      outros.forEach(function (o) {
+      var andarOsOutros = function () { outros.forEach(function (o) {
         var ko = -1;
         e.jogadores.forEach(function (j, i) { if (j.id === o.jogadorId) ko = i; });
         var noO = $('#jt-peao-' + ko);
@@ -38082,15 +38128,43 @@
           t += duraO;
           deO = paraO;
         });
-      });
-    } else if (no && typeof no.animate === 'function') {
-      // menos movimento: nada se desloca; o personagem esmaece e aparece na casa nova (só opacidade)
-      anim.timers.push(setTimeout(function () { var n = $('#jt-peao-' + k); if (n) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); }, 0));
-      if (lance.casa === 'sorte') { var bauR = $('#jogo-trilha .jt-casa[data-casa="' + Jogos.casaDaPosicao(e, bauEm) + '"]'); if (bauR) bauR.classList.add('jt-bau-aberto'); }
-      caminho.forEach(function (passo, ip) { noPouso(passo, ip); });
+      }); };
+      var terminar = function () { andarOsOutros(); var tf = t + 120; anim.timers.push(setTimeout(function () { anim.fim(); }, tf)); };
+      if (corte >= 0) {
+        caminho.slice(0, corte).forEach(function (passo, i) { umPasso(passo, i); });
+        anim.timers.push(setTimeout(function () {
+          abrirSurpresa(function () { t = 0; caminho.slice(corte).forEach(function (passo, i) { umPasso(passo, corte + i); }); terminar(); });
+        }, t));
+      } else {
+        caminho.forEach(umPasso);
+        terminar();
+      }
+    } else {
+      if (no && typeof no.animate === 'function') {
+        // menos movimento: nada se desloca; o personagem esmaece e aparece na casa nova (só opacidade)
+        anim.timers.push(setTimeout(function () { var n = $('#jt-peao-' + k); if (n) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); }, 0));
+        if (lance.casa === 'sorte') { var bauR = $('#jogo-trilha .jt-casa[data-casa="' + Jogos.casaDaPosicao(e, bauEm) + '"]'); if (bauR) bauR.classList.add('jt-bau-aberto'); }
+        var ateR = corte >= 0 ? corte : caminho.length;
+        caminho.slice(0, ateR).forEach(function (passo, ip) { noPouso(passo, ip); });
+        /* com a surpresa, o personagem aparece primeiro onde a surpresa nasce (o baú, ou o fim do caminho da largada) e só depois da carta
+         * esmaece na casa final: a ordem causa e efeito vale também com menos movimento (revisão adversarial, M2) */
+        if (temSurpresa) anim.timers.push(setTimeout(function () {
+          var posC = {}; Object.keys(e.posicoes).forEach(function (id) { posC[id] = e.posicoes[id]; });
+          posC[lance.jogadorId] = corte > 0 ? caminho[corte - 1].casa : lance.de;
+          var n = $('#jt-peao-' + k); if (n) colocarPeao(n, lugarNoCircuito(e, lance.jogadorId, g, null, posC));
+        }, 0));
+      }
+      // menos movimento: os números do caminho ficam à vista 450 ms; com a surpresa, a carta vem antes do fim
+      if (temSurpresa) anim.timers.push(setTimeout(function () { abrirSurpresa(function () {
+        caminho.slice(corte >= 0 ? corte : caminho.length).forEach(function (passo, i) { noPouso(passo, (corte >= 0 ? corte : caminho.length) + i); });
+        var n = $('#jt-peao-' + k); if (n && corte < caminho.length) { colocarPeao(n, lugarNoCircuito(e, lance.jogadorId, g)); animarSe(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); }
+        anim.timers.push(setTimeout(function () { anim.fim(); }, corte < caminho.length ? 220 : 0));
+      }); }, reduzir ? 250 : 0));
+      else anim.timers.push(setTimeout(function () { anim.fim(); }, reduzir ? 450 : 120));
     }
-    anim.fim = function () {
+    anim.fim = function (porque) {
       if (!jogoTrilha || jogoTrilha.anim !== anim) return;
+      if (jogoTrilha.surpresa && jogoTrilha.surpresa.anim === anim) fecharCartaSurpresa();
       anim.timers.forEach(clearTimeout);
       anim.movendo.forEach(function (a) { try { a.cancel(); } catch (x) { /* já acabou */ } });
       jogoTrilha.anim = null;
@@ -38109,13 +38183,17 @@
       if (lance.casa === 'descanso') { jogoTrilha.dormindo = jogoTrilha.dormindo || {}; jogoTrilha.dormindo[lance.jogadorId] = true; tocarSom('descanso'); }
       jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
       jogoTrilha.retorno = null;
-      if (lance.surpresas && lance.surpresas.length && lance.casa !== 'sorte') tocarSom('sorte');
       desenharLadoDaTrilha();
       var fim = jogoTrilha.partida.estado.fim;
       if (fim) { if (fim.motivo === 'chegada') festaDoFimNoMundo(); else irParaOFim(); }
+      // o toque pulou antes da carta: ela aparece já virada, sem segurar a vez (o prêmio é a notícia do lance)
+      else if (porque === 'toque' && anim.surpresaPendente && !anim.surpresaVista) cartaSurpresaDepoisDoPulo(lance);
     };
-    var ate = reduzir ? 450 : t + 120;   // menos movimento: os números do caminho ficam à vista 450 ms
-    anim.timers.push(setTimeout(anim.fim, ate));
+  }
+  function cartaSurpresaDepoisDoPulo(lance) {
+    var eP = jogoTrilha.partida.estado;
+    mostrarCartaSurpresa({ tipos: tiposDaCarta(lance), jogadorId: lance.jogadorId, origem: lance.casa === 'sorte' ? 'sorte' : 'largada', virada: true, bloqueia: false,
+      casaDeQuem: Jogos.casaDaPosicao(eP, eP.posicoes[lance.jogadorId]) });
   }
   function textoSvg(t) { return String(t).replace(/[<>&"]/g, ''); }
   /* A seta do sentido entre a casa i e a seguinte. No mundo, ela fica no meio
@@ -38254,6 +38332,19 @@
       no.classList.toggle('jt-da-vez', daVez);
       if (daVez && no.parentNode && no.parentNode.lastChild !== no) no.parentNode.appendChild(no);
     });
+    if (g.mundo) placasQueRecuam();
+  }
+  /* A placa recua (fica quase transparente) quando um personagem ou o nome dele para na frente dela: com dois ou três na mesma casa,
+   * os nomes sobem em degraus e alcançavam a placa do Vale (auditoria, 03/12/2026). A conta é em unidades do mapa, sem ler layout. */
+  function placasQueRecuam() {
+    var zonas = [];
+    document.querySelectorAll('#jogo-trilha .jt-mundo-peoes .jt-peao').forEach(function (no) { if (no._zonas) zonas = zonas.concat(no._zonas); });
+    var k = (jogoTrilha.letraDoMundo || 17) / 17;
+    document.querySelectorAll('#jogo-trilha .jt-m-placas .jt-m-placa').forEach(function (pl) {
+      var x = Number(pl.getAttribute('data-x')), y = Number(pl.getAttribute('data-y')), meia = (pl.textContent.length * 10.4 + 24) / 2 * k, alto = 12.5 * k;
+      // só com sobreposição de verdade (mais de 6 unidades de lado e 3 de altura): encostar não apaga a placa (lente de UI)
+      pl.classList.toggle('jt-placa-recua', zonas.some(function (z) { return z[0] < x + meia - 6 && z[2] > x - meia + 6 && z[1] < y + alto - 3 && z[3] > y - alto + 3; }));
+    });
   }
   function transformDoPeao(a, sobe) { return 'translate(' + n1(a.x) + 'px, ' + n1(a.y - (sobe || 0)) + 'px) scale(' + (a.escala || 1) + ')'; }
   function colocarPeao(no, a) {
@@ -38266,7 +38357,13 @@
       // o nome inteiro fica dentro do mapa (as casas da coluna da esquerda estão a 52 unidades da borda)
       var r = nome.querySelector('rect'), meia = r ? Number(r.getAttribute('width')) / 2 : 0, dx = 0;
       if (meia) dx = Math.max(meia + 4 - a.x, Math.min(0, MUNDO_DA_TRILHA.w - meia - 4 - a.x));
+      /* por cima não há trava: com três na mesma casa da fileira de cima, a 1024 x 640, o terceiro nome passa 3 unidades da borda;
+       * prendê-lo empurrava um nome sobre o outro (auditoria, 03/12/2026: pior que o corte de 3 unidades) */
+      var ah = fs * 0.7;
       nome.setAttribute('transform', 'translate(' + n1(dx / s) + ' ' + n1(((-ALTO_DO_PERSONAGEM - 74) * s - sobe) / s) + ') scale(' + n1(1 / s * 100) / 100 + ')');
+      // onde o nome e o corpo ficam no mapa [x0, y0, x1, y1]: a placa que estiver ali recua (placasQueRecuam)
+      var cy = a.y + (-ALTO_DO_PERSONAGEM - 74) * s - sobe, cx = a.x + dx;
+      no._zonas = [[cx - meia, cy - ah, cx + meia, cy + ah], [a.x - 30 * s, a.y - (ALTO_DO_PERSONAGEM + 58) * s, a.x + 30 * s, a.y + 6]];
     }
   }
   /* A casa de destino acende, e as casas do caminho ganham o número (1, 2, 3...). */
@@ -38320,6 +38417,7 @@
     if (!jogoTrilha || !ehCircuito() || jogoTrilha.anim || jogoTrilha.retorno || jogoTrilha.pausa) return;
     var e = jogoTrilha.partida.estado;
     if (e.dado || e.aberta || e.fim) return;
+    fecharCartaSurpresa();   // a carta que apareceu depois de um pulo não fica por cima do dado
     var depois;
     try { depois = Jogos.jogar(e, { tipo: 'rolar' }); } catch (x) { return; }
     jogoTrilha.partida.estado = depois;
@@ -38375,6 +38473,7 @@
     if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.retorno) return;
     var e = jogoTrilha.partida.estado;
     if (!e.dado || e.aberta || e.fim) return;
+    fecharCartaSurpresa();
     var depois;
     try { depois = Jogos.jogar(e, { tipo: 'virar' }); } catch (x) { return; }
     jogoTrilha.partida.estado = depois;
@@ -38405,6 +38504,8 @@
     var reduzir = menosMovimento();
     var outros = (lance.outros || []).filter(function (o) { return o && o.caminho && o.caminho.length; });
     var anim = { timers: [], movendo: [], jogadorId: reduzir ? null : lance.jogadorId, outros: reduzir ? [] : outros.map(function (o) { return o.jogadorId; }), fim: null };
+    fecharCartaSurpresa();
+    anim.posNoPainel = posicaoAntesDaSurpresa(lance);   // o painel não conta a surpresa antes da carta (lente de UX, A1)
     jogoTrilha.anim = anim;
     jogoTrilha.ultimoLance = lance;
     desenharCamadaDaTrilha();
@@ -38459,8 +38560,17 @@
         });
       });
     };
+    // a carta-surpresa: o mesmo corte do mundo (a carta sai da casa da sorte ou da largada; o personagem anda a surpresa depois)
+    var caminhoT = lance.caminho || [], temSurpresa = !!(lance.surpresas && lance.surpresas.length), corte = temSurpresa ? caminhoT.length - passosDaSurpresa(lance) : -1;
+    anim.surpresaPendente = temSurpresa;
+    var abrirSurpresa = function (depois) {
+      mostrarCartaSurpresa({ tipos: tiposDaCarta(lance), jogadorId: lance.jogadorId, origem: lance.casa === 'sorte' ? 'sorte' : 'largada',
+        casa: lance.casa === 'sorte' ? Jogos.casaDaPosicao(e, lance.de + (lance.dado || 0)) : 0, bloqueia: true, anim: anim,
+        depois: function () { if (jogoTrilha && jogoTrilha.anim === anim) depois(); } });
+    };
+    var fimEm = function (ms) { anim.timers.push(setTimeout(function () { anim.fim(); }, ms)); };
     if (!reduzir && no && typeof no.animate === 'function') {
-      (lance.caminho || []).forEach(function (passo, ip) {
+      var umPasso = function (passo, ip) {
         var pouso = ip === lance.caminho.length - 1 ? pousar(lance.jogadorId, idsOutros) : null;
         var depois = pouso ? pouso.lugar : ancoraNoCircuito(e, Jogos.casaDaPosicao(e, passo.casa), g), de = antes;
         if (passo.voa) {
@@ -38493,29 +38603,289 @@
           t += PULO_DO_PEAO_MS;
         }
         antes = depois;
-      });
-    }
-    if (!reduzir) pularOutros();
-    anim.fim = function () {
+      };
+      if (corte >= 0) {
+        caminhoT.slice(0, corte).forEach(function (passo, i) { umPasso(passo, i); });
+        anim.timers.push(setTimeout(function () {
+          abrirSurpresa(function () { t = 0; caminhoT.slice(corte).forEach(function (passo, i) { umPasso(passo, corte + i); }); pularOutros(); fimEm(t + 120); });
+        }, t + 120));
+      } else {
+        caminhoT.forEach(umPasso);
+        pularOutros();
+        fimEm(Math.max(festejar ? COMEMORACAO_MS : 0, t + 120));
+      }
+    } else if (temSurpresa) anim.timers.push(setTimeout(function () {
+      // menos movimento: o peão aparece onde a surpresa nasce, a carta vira, e só então ele vai à casa final (a ordem causa e efeito)
+      var posC = {}; Object.keys(e.posicoes).forEach(function (id) { posC[id] = e.posicoes[id]; });
+      posC[lance.jogadorId] = corte > 0 ? caminhoT[corte - 1].casa : lance.de;
+      if (no) colocarPeao(no, lugarNoCircuito(e, lance.jogadorId, g, null, posC));
+      abrirSurpresa(function () { if (no) colocarPeao(no, lugarNoCircuito(e, lance.jogadorId, g)); anim.fim(); });
+    }, 0));
+    else if (!reduzir) { pularOutros(); fimEm(Math.max(festejar ? COMEMORACAO_MS : 0, t + 120)); }
+    else fimEm(0);
+    anim.fim = function (porque) {
       if (!jogoTrilha || jogoTrilha.anim !== anim) return;
+      if (jogoTrilha.surpresa && jogoTrilha.surpresa.anim === anim) fecharCartaSurpresa();
       anim.timers.forEach(clearTimeout);
       anim.movendo.forEach(function (a) { try { a.cancel(); } catch (x) { /* já acabou */ } });
       jogoTrilha.anim = null;
       tirarConfete();
       jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
       jogoTrilha.retorno = null;
-      if (lance.surpresas && lance.surpresas.length) tocarSom('sorte');
       desenharLadoDaTrilha();
       var fim = jogoTrilha.partida.estado.fim;
       if (fim) { if (fim.motivo === 'chegada') tocarSom('chegada'); irParaOFim(); }
+      else if (porque === 'toque' && anim.surpresaPendente && !anim.surpresaVista) cartaSurpresaDepoisDoPulo(lance);
     };
-    var dura = Math.max(festejar && !reduzir ? COMEMORACAO_MS : 0, t + 120);
-    anim.timers.push(setTimeout(anim.fim, reduzir ? 0 : dura));
   }
   var NOMES_DAS_CASAS = { assunto: 'uma casa de assunto', desafio: 'o desafio', atalho: 'o atalho', sorte: 'a sorte', descanso: 'o descanso', largada: 'a largada', chegada: 'a chegada',
     duelo: 'o duelo' };
   var ACOES_DAS_CASAS = { sorte: 'Ir para a sorte', descanso: 'Ir descansar', largada: 'Ir para a largada' };
   var FRASES_DAS_SURPRESAS = { avanca1: 'avança 1 casa', avanca2: 'avança 2 casas', mais_uma: 'rola o dado de novo', escudo: 'ganhou um escudo: o próximo desafio vem mais leve' };
+  /* A carta-surpresa (pedido do dono, 03/12/2026: "uma carta com interrogação que ao virar mostra o prêmio; hoje está só no canto"). A
+   * surpresa do baú, da largada e da estrela sai numa carta no centro, por cima do tabuleiro, com o verso de "?" na pele do visual.
+   * Decisão (nw-child-ux: a criança toca no dado e na carta; nw-game-feel: curta e pulável, nada passa de 1 s sem a criança pedir): na vez
+   * de um aluno a criança TOCA para virar (a surpresa é dela, como o dado, e o "?" parado é a antecipação); se ninguém tocar em 2,2 s a
+   * carta vira sozinha, para a aula não parar; na vez da professora ela vira sozinha logo. Com o prêmio à vista, um toque fecha; sem
+   * toque, fecha em 1,4 s (as lentes cegas: 1,3 s e 1,1 s eram curtos demais para tocar e para ler). O motor não muda: regras e efeitos são os mesmos; o personagem anda o que a surpresa deu depois que a carta
+   * fecha (no baú, a carta sai do baú aberto). O toque que pula a caminhada mostra a carta já virada, sem segurar a vez. */
+  var MOV_SURPRESA_ENTRA = 320, MOV_SURPRESA_CONVITE = 2200, MOV_SURPRESA_CONVITE_PROF = 350, MOV_SURPRESA_VIRA = 420, MOV_SURPRESA_MOSTRA = 1400,
+    MOV_SURPRESA_SAI = 220, MOV_BAU_ATE_A_CARTA = 300;
+  var CARTAS_DAS_SURPRESAS = {
+    avanca1: { icone: 'avanca', frase: 'Avança 1 casa!', marca: '+1' },
+    avanca2: { icone: 'avanca', frase: 'Avança 2 casas!', marca: '+2' },
+    mais_uma: { icone: 'dado', frase: 'Rola o dado de novo!' },
+    escudo: { icone: 'escudo', frase: 'Ganhou um escudo!', sub: 'O próximo desafio vem mais leve.' },
+    // a estrela da trilha de prêmios (o motor linear): avança 1 casa ou pega mais uma carta
+    'estrela:avanca': { icone: 'avanca', frase: 'Avança 1 casa!', marca: '+1' },
+    'estrela:mais_uma': { icone: 'cartas', frase: 'Pega mais uma carta!' },
+    // a surpresa que andaria, mas a chegada está logo ali (o motor para na casa antes dela)
+    perto: { icone: 'bandeira', frase: 'Já está na porta da chegada!' }
+  };
+  var ORIGENS_DAS_SURPRESAS = { sorte: 'Surpresa do baú!', largada: 'Passou pela largada!', estrela: 'Estrela!' };
+  /* Quantos passos do fim do caminho são da surpresa (o motor aplica as surpresas depois de andar o lance): no baú, tudo o que vem depois
+   * da casa da sorte; na largada, o que as surpresas andam (a da largada fica longe da chegada, então o motor nunca corta esses passos). */
+  function passosDaSurpresa(lance) {
+    var cam = (lance && lance.caminho) || [], s = (lance && lance.surpresas) || [];
+    if (!s.length) return 0;
+    if (lance.casa === 'sorte') {
+      var bau = lance.de + (lance.dado || 0);
+      for (var i = 0; i < cam.length; i++) if (!cam[i].voa && cam[i].casa === bau) return cam.length - i - 1;
+      return 0;
+    }
+    var n = s.reduce(function (t, x) { return t + (Jogos.ANDA_DA_SURPRESA[x] || 0); }, 0), seguidos = 0;
+    for (var k = cam.length - 1; k >= 0 && !cam[k].voa; k--) seguidos++;
+    return Math.min(n, seguidos);
+  }
+  /* O prêmio que a carta mostra é o que o motor de fato deu: perto da chegada a surpresa para na casa antes dela, e o avança 2 pode virar
+   * avança 1 (ou nada). A carta não promete mais do que o personagem anda (revisão adversarial, B7). */
+  function tiposDaCarta(lance) {
+    var s = (lance.surpresas || []).slice();
+    if (s.length === 1 && Jogos.ANDA_DA_SURPRESA[s[0]] > 0) { var p = passosDaSurpresa(lance); if (p < Jogos.ANDA_DA_SURPRESA[s[0]]) s = [p === 1 ? 'avanca1' : 'perto']; }
+    return s;
+  }
+  /* Onde quem anda está enquanto a carta-surpresa não fechou: a casa onde a surpresa nasce (o baú, o fim do caminho da largada). O painel
+   * usa essa posição até o lance acabar (antes, ele já mostrava a região e a casa do prêmio com a carta ainda no "?"). */
+  function posicaoAntesDaSurpresa(lance) {
+    var p = passosDaSurpresa(lance), cam = (lance && lance.caminho) || [];
+    if (!p) return null;
+    var o = {}; o[lance.jogadorId] = cam.length - p > 0 ? cam[cam.length - p - 1].casa : lance.de;
+    return o;
+  }
+  /* A carta: { tipos, jogadorId, origem ('sorte', 'largada', 'estrela'), casa (de onde ela sai), virada (já mostra o prêmio), bloqueia
+   * (segura a vez até fechar), anim, depois }. Só transform e opacity animam; com menos movimento o giro vira um esmaecer. */
+  function animarSe(no, quadros, op) {
+    // sem WAAPI a carta não prende o lance: devolve uma animação vazia (a revisão adversarial, B4)
+    if (no && typeof no.animate === 'function') return no.animate(quadros, op);
+    return { cancel: function () {}, finish: function () {} };
+  }
+  function mostrarCartaSurpresa(op) {
+    fecharCartaSurpresa();
+    var tipos = (op.tipos || []).filter(function (t) { return CARTAS_DAS_SURPRESAS[t]; });
+    var raiz = $('#jogo-trilha'), mesa = $('#jt-mesa'), mol = $('#jt-moldura');
+    if (!jogoTrilha || !raiz || !mesa || !tipos.length) { if (op.depois) op.depois(); return; }
+    var e = jogoTrilha.partida.estado, j = jogadorDaTrilha(op.jogadorId), reduzir = menosMovimento();
+    var prof = (!!e.professora && op.jogadorId === e.professora) || papelDoJogador(op.jogadorId) === 'professora';
+    var sp = { op: op, fase: 'entra', timers: [], movendo: [], anim: op.anim || null, bloqueia: !!op.bloqueia };
+    jogoTrilha.surpresa = sp;
+    var principal = CARTAS_DAS_SURPRESAS[tipos[0]];
+    var verso = el('span', { class: 'jt-sp-verso', 'aria-hidden': 'true' }, [
+      el('span', { class: 'jt-sp-quem' }, [el('i', { style: 'background:' + corDoJogador(j.id) }), j.nome]),
+      el('span', { class: 'jt-sp-origem', texto: ORIGENS_DAS_SURPRESAS[op.origem] || 'Surpresa!' }),
+      interrogacaoDaCarta(),
+      prof || op.virada ? null : el('span', { class: 'jt-sp-toque', texto: 'Toque para virar' })
+    ]);
+    var frente = el('span', { class: 'jt-sp-frente', 'aria-hidden': 'true' }, [
+      el('span', { class: 'jt-sp-quem' }, [el('i', { style: 'background:' + corDoJogador(j.id) }), j.nome]),
+      el('span', { class: 'jt-sp-premio' }, [
+        el('span', { class: 'jt-sp-medalha' }, [iconeDoJogo(principal.icone), principal.marca ? el('b', { class: 'jt-sp-marca', texto: principal.marca }) : null]),
+        el('span', { class: 'jt-sp-frase', texto: principal.frase }),
+        principal.sub ? el('span', { class: 'jt-sp-sub', texto: principal.sub }) : null
+      ])
+    ].concat(tipos.slice(1).map(function (t) {
+      var c = CARTAS_DAS_SURPRESAS[t];
+      return el('span', { class: 'jt-sp-mais' }, [iconeDoJogo(c.icone), 'E ' + c.frase.charAt(0).toLowerCase() + c.frase.slice(1)]);
+    })));
+    var giro = el('span', { class: 'jt-sp-giro' }, [verso, frente]);
+    // o que o leitor de tela ouve (pela região viva; o rótulo do botão não repete o prêmio)
+    var dita = 'Surpresa! ' + j.nome + ': ' + tipos.map(function (t) { var c = CARTAS_DAS_SURPRESAS[t]; return c.frase + (c.sub ? ' ' + c.sub : ''); }).join(' ');
+    var carta = el('button', { type: 'button', class: 'jt-sp-carta', id: 'jt-sp-carta', 'aria-label': op.virada ? 'Carta surpresa. Toque para fechar.' : 'Carta surpresa. Toque para virar.',
+      aoClick: function () { avancarCartaSurpresa(); } }, [giro]);
+    var veu = sp.bloqueia ? el('div', { class: 'jt-sp-veu' }) : null;
+    var camada = el('div', { class: 'jt-surpresa' + (reduzir ? ' jt-sp-plano' : '') + (op.virada ? ' jt-sp-virada' : ''), id: 'jt-surpresa', 'data-fase': 'entra',
+      'data-tipo': tipos[0], 'data-origem': op.origem || '', 'data-bloqueia': sp.bloqueia ? 'sim' : 'nao' }, [veu, carta]);
+    var H, W, cx = null, cy = null, ondeX = null;
+    if (mol) {
+      // no mundo a carta mora na moldura, e a conta é a do mapa (sem ler layout): o tamanho vem da moldura, o baú do centro da casa
+      mol.appendChild(camada);
+      H = parseFloat(mol.style.height) || 540; W = parseFloat(mol.style.width) || 675;
+      var kM = jogoTrilha.escalaDoMundo || W / MUNDO_DA_TRILHA.w, cM = op.casa !== undefined && op.casa !== null ? MUNDO_DA_TRILHA.centros[op.casa] : null;
+      if (cM) { cx = cM[0] * kM - W / 2; cy = cM[1] * kM - H / 2; }
+      var cQ = op.casaDeQuem !== undefined && op.casaDeQuem !== null ? MUNDO_DA_TRILHA.centros[op.casaDeQuem] : null;
+      if (cQ) ondeX = cQ[0] / MUNDO_DA_TRILHA.w;
+    } else {
+      // fora dele, numa camada do tamanho da mesa, antes da camada da carta e da pausa (que ficam por cima); as leituras vêm juntas, antes das escritas
+      raiz.insertBefore(camada, $('#jt-camada') || null);
+      var base = camada.offsetParent || raiz, rr = base.getBoundingClientRect(), rm = mesa.getBoundingClientRect();
+      var casaT = op.casa !== undefined && op.casa !== null ? raiz.querySelector('.jt-casa[data-casa="' + op.casa + '"]') : null, ro = casaT ? casaT.getBoundingClientRect() : null;
+      var kQ = -1; e.jogadores.forEach(function (jj, ii) { if (jj.id === op.jogadorId) kQ = ii; });
+      var peaoQ = kQ >= 0 ? raiz.querySelector('#jt-peao-' + kQ) : null, rq = peaoQ ? peaoQ.getBoundingClientRect() : null;
+      H = rm.height || 400; W = rm.width || 600;
+      if (ro) { cx = ro.left + ro.width / 2 - (rm.left + rm.width / 2); cy = ro.top + ro.height / 2 - (rm.top + rm.height / 2); }
+      if (rq && rm.width) ondeX = (rq.left + rq.width / 2 - rm.left) / rm.width;
+      camada.style.right = 'auto'; camada.style.bottom = 'auto';
+      camada.style.left = Math.round(rm.left - rr.left) + 'px'; camada.style.top = Math.round(rm.top - rr.top) + 'px';
+      camada.style.width = Math.round(W) + 'px'; camada.style.height = Math.round(H) + 'px';
+    }
+    sp.no = camada;
+    raiz.classList.add('jt-sp-aberta');
+    var aviso = $('#jt-aviso-mundo');
+    if (aviso) aviso.classList.remove('visivel');   // a carta é a notícia agora (o aviso já foi lido: abrirSurpresa espera por ele)   // o ambiente do mundo para enquanto a carta está aberta
+    /* o tamanho acompanha o tabuleiro (dois terços da altura); a letra do texto é a da escala do jogo, e cresce com a letra do aparelho:
+     * se o conteúdo não couber (letra a 130%, duas surpresas), a carta cresce até caber, até 94% da altura (lente de front-end, A1) */
+    var alt = Math.round(Math.max(200, Math.min(H * 0.68, W * 0.6 / 0.72, 440))), larg = Math.round(alt * 0.72);
+    carta.style.width = larg + 'px'; carta.style.height = alt + 'px'; carta.style.fontSize = Math.max(14, Math.round(alt / 17)) + 'px';
+    var precisa = Math.max(frente.scrollHeight, verso.scrollHeight), largura = Math.max(frente.scrollWidth, verso.scrollWidth);
+    if (precisa > alt || largura > larg) {
+      alt = Math.round(Math.min(H * 0.94, Math.max(alt, precisa + 8))); larg = Math.round(Math.min(W * 0.94, Math.max(larg, largura + 8, alt * 0.72)));
+      carta.style.width = larg + 'px'; carta.style.height = alt + 'px';
+    }
+    // a carta vai para a metade do tabuleiro oposta à de quem anda (sem sair dele): o personagem e o nome ficam à vista
+    var desvio = 0;
+    if (ondeX !== null) { var alvoX = (ondeX < 0.5 ? 0.73 : 0.27) * W; alvoX = Math.max(larg / 2 + 10, Math.min(W - larg / 2 - 10, alvoX)); desvio = Math.round(alvoX - W / 2); }
+    carta.style.left = desvio + 'px';
+    var dx = cx === null || reduzir ? 0 : Math.round(cx - desvio), dy = cy === null || reduzir ? 0 : Math.round(cy);
+    var anunciar = function () {
+      var an = $('#jt-anuncio-surpresa');
+      if (an) { an.textContent = ''; sp.timers.push(setTimeout(function () { an.textContent = dita; }, 60)); }
+      carta.setAttribute('aria-label', 'Carta surpresa. Toque para fechar.');
+    };
+    var mostrar = function () {
+      sp.fase = 'mostra';
+      var bal = $('#jt-balao');
+      if (bal && sp.bloqueia && / está andando\.$/.test(bal.textContent)) bal.textContent = 'Surpresa para ' + j.nome + '!';
+      camada.setAttribute('data-fase', 'mostra');
+      camada.classList.add('jt-sp-virada');
+      if (sp.anim) sp.anim.surpresaVista = true;
+      sp.timers.push(setTimeout(function () { sairDaCartaSurpresa(); }, MOV_SURPRESA_MOSTRA));
+    };
+    sp.virar = function () {
+      if (op.virada || (sp.fase !== 'entra' && sp.fase !== 'convite')) return false;
+      sp.timers.forEach(clearTimeout); sp.timers = [];
+      sp.movendo.forEach(function (a) { try { a.finish(); } catch (x) { /* já acabou */ } });
+      sp.fase = 'vira';
+      camada.setAttribute('data-fase', 'vira');
+      if (reduzir) {
+        // menos movimento: sem giro, o prêmio aparece por esmaecer
+        sp.movendo.push(animarSe(frente, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }));
+        sp.movendo.push(animarSe(verso, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }));
+        tocarSom('surpresa'); anunciar(); mostrar();
+        return true;
+      }
+      // a classe do fim do giro entra já no começo: quando a animação acaba, o CSS segura os 180 graus (sem o "?" piscar de volta)
+      camada.classList.add('jt-sp-virada');
+      sp.movendo.push(animarSe(giro, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: MOV_SURPRESA_VIRA, easing: 'ease-in-out' }));
+      sp.timers.push(setTimeout(function () { tocarSom('surpresa'); anunciar(); }, Math.round(MOV_SURPRESA_VIRA / 2)));
+      sp.timers.push(setTimeout(mostrar, MOV_SURPRESA_VIRA));
+      return true;
+    };
+    /* a aba oculta (o tablet apagou): a carta para onde está e volta do mesmo ponto, para a criança ver o prêmio (lente de front-end, M3) */
+    sp.dormir = function () { sp.timers.forEach(clearTimeout); sp.timers = []; };
+    sp.acordar = function () {
+      if (op.virada && sp.fase === 'entra') mostrar();
+      else if (sp.fase === 'convite' || sp.fase === 'entra') sp.timers.push(setTimeout(sp.virar, prof ? MOV_SURPRESA_CONVITE_PROF : MOV_SURPRESA_CONVITE));
+      else if (sp.fase === 'vira') { anunciar(); mostrar(); }
+      else if (sp.fase === 'mostra') sp.timers.push(setTimeout(function () { sairDaCartaSurpresa(); }, MOV_SURPRESA_MOSTRA));
+      else if (sp.fase === 'sai') sp.timers.push(setTimeout(function () { var depois = sp.op.depois; fecharCartaSurpresa(); if (depois) depois(); }, 0));
+    };
+    // a entrada: no baú e na largada a carta sai da casa; com menos movimento, só esmaece
+    if (veu) sp.movendo.push(animarSe(veu, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }));
+    sp.movendo.push(reduzir || (!dx && !dy) ? animarSe(carta, [{ opacity: 0, transform: reduzir ? 'none' : 'scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: reduzir ? 200 : MOV_SURPRESA_ENTRA, easing: 'ease-out' }) :
+      animarSe(carta, [{ opacity: 0, transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.16) rotate(-10deg)' }, { opacity: 1, offset: 0.3 },
+        { opacity: 1, transform: 'none' }], { duration: MOV_SURPRESA_ENTRA, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+    if (op.virada) {
+      tocarSom('surpresa'); anunciar();
+      sp.timers.push(setTimeout(mostrar, reduzir ? 200 : MOV_SURPRESA_ENTRA));
+    } else {
+      sp.timers.push(setTimeout(function () {
+        sp.fase = 'convite';
+        camada.setAttribute('data-fase', 'convite');
+        // um convite só (nunca em laço): a carta balança uma vez pedindo o toque
+        if (!prof && !reduzir) sp.movendo.push(animarSe(carta, [{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)', offset: 0.3 }, { transform: 'rotate(3deg)', offset: 0.65 },
+          { transform: 'rotate(0)' }], { duration: 480, delay: 260, easing: 'ease-in-out' }));
+        sp.timers.push(setTimeout(sp.virar, prof ? MOV_SURPRESA_CONVITE_PROF : MOV_SURPRESA_CONVITE));
+      }, reduzir ? 200 : MOV_SURPRESA_ENTRA));
+    }
+    if (document.hidden) sp.dormir();
+    // o teclado chega na carta (Enter vira e fecha), salvo com a carta da pergunta ou a pausa por cima
+    if (sp.bloqueia && !jogoTrilha.camada) { try { carta.focus({ preventScroll: true }); } catch (x) { /* sem foco */ } }
+  }
+  /* o "?" do verso em SVG: cresce com a carta (a letra do CSS fica na escala do jogo; a trava do sistema visual) */
+  function interrogacaoDaCarta() {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'jt-sp-interroga');
+    s.setAttribute('viewBox', '0 0 100 120');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<text x="50" y="100" text-anchor="middle" font-size="118">?</text>';
+    return s;
+  }
+  /* Um toque (ou Enter) na carta: vira; com o prêmio à vista, fecha. Diz se fez alguma coisa (o toque que não fez nada não é engolido). */
+  function avancarCartaSurpresa() {
+    var sp = jogoTrilha && jogoTrilha.surpresa;
+    if (!sp) return false;
+    if (sp.fase === 'entra' || sp.fase === 'convite') return sp.virar();
+    if (sp.fase === 'mostra') { sairDaCartaSurpresa(); return true; }
+    return false;
+  }
+  function sairDaCartaSurpresa() {
+    var sp = jogoTrilha && jogoTrilha.surpresa;
+    if (!sp || sp.fase === 'sai') return;
+    sp.timers.forEach(clearTimeout); sp.timers = [];
+    sp.fase = 'sai';
+    sp.no.setAttribute('data-fase', 'sai');
+    var carta = sp.no.querySelector('.jt-sp-carta'), veu = sp.no.querySelector('.jt-sp-veu'), dura = menosMovimento() ? 160 : MOV_SURPRESA_SAI;
+    if (carta) sp.movendo.push(animarSe(carta, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: menosMovimento() ? 'none' : 'scale(.9)' }], { duration: dura, easing: 'ease-in', fill: 'forwards' }));
+    if (veu) sp.movendo.push(animarSe(veu, [{ opacity: 1 }, { opacity: 0 }], { duration: dura, easing: 'ease-in', fill: 'forwards' }));
+    sp.timers.push(setTimeout(function () {
+      var depois = sp.op.depois;
+      fecharCartaSurpresa();
+      if (depois) depois();
+    }, dura));
+  }
+  /* Tira a carta na hora, sem continuar o lance (a pausa, o fim da animação, uma jogada nova). */
+  function fecharCartaSurpresa() {
+    var sp = jogoTrilha && jogoTrilha.surpresa;
+    if (!sp) return;
+    jogoTrilha.surpresa = null;
+    sp.timers.forEach(clearTimeout);
+    sp.movendo.forEach(function (a) { try { a.cancel(); } catch (x) { /* já acabou */ } });
+    var raiz = $('#jogo-trilha');
+    if (raiz) raiz.classList.remove('jt-sp-aberta');
+    var focada = sp.no && document.activeElement && sp.no.contains(document.activeElement);
+    if (sp.no && sp.no.parentNode) sp.no.parentNode.removeChild(sp.no);
+    // o foco volta para o painel (o Rolar, se já estiver ligado; senão a primeira ação dele)
+    if (focada) { var alvo = $('#jt-rolar:not([disabled])') || $('#jt-lado button:not([disabled])'); if (alvo && alvo.focus) try { alvo.focus({ preventScroll: true }); } catch (x) { /* sem foco */ } }
+  }
   function nomeDaCasaDoDado(e) {
     if (e.dado.tipo === 'assunto') { var c = e.circuito[e.dado.casa]; var a = e.assuntos[c.assunto]; return a ? 'uma casa de ' + a : NOMES_DAS_CASAS.assunto; }
     return NOMES_DAS_CASAS[e.dado.tipo] || 'a casa';
@@ -38538,9 +38908,11 @@
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, lance = jogoTrilha.ultimoLance, vez = e.jogadores[e.vez];
     if (ret && ret.duelo) return fraseDoDuelo(ret.duelo);
     if (ret && ret.resultado === 'certo' && ret.ajudou) return comPipa() ? 'Quem ajuda também anda!' : fraseDaAjuda(ret.ajudou, ret.jogadorId, ajudaCortada());
-    if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
+    // enquanto a carta-surpresa não fechou, o andou do lance é sem o prêmio dela (a carta conta o prêmio; revisão adversarial de 149bf02)
+    var andou = ret && jogoTrilha.anim && jogoTrilha.anim.posNoPainel && lance ? Math.max(0, ret.andou - passosDaSurpresa(lance)) : ret ? ret.andou : 0;
+    if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(andou, 'casa', 'casas') + '.';
     // o em parte anda o dado menos 1: com o dado 1, fica na casa
-    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + (ret.andou ? ' anda ' + plural(ret.andou, 'casa', 'casas') : ' fica na casa') + '.';
+    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + (andou ? ' anda ' + plural(andou, 'casa', 'casas') : ' fica na casa') + '.';
     if (ret && ret.resultado === 'errado') return 'Essa carta volta daqui a 3 rodadas.';
     var partes = [];
     if (lance && lance.cochilo) {
@@ -38566,13 +38938,23 @@
       partes.push('Tirou ' + e.dado.valor + '! Vai para ' + nomeDaCasaDoDado(e) + '.');
       if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dado + 2.');
       if (e.dado.tipo === 'duelo') partes.push('No duelo, os dois respondem a mesma carta, cada um escondido do outro.');
+    } else if (lance && !lance.cochilo && jogoTrilha.anim && !jogoTrilha.anim.girando && !jogoTrilha.anim.festa && !partes.length) {
+      // o lance ainda anda (e a carta-surpresa pode estar aberta): a vez seguinte só é anunciada quando ele acaba
+      partes.push(jogadorDaTrilha(lance.jogadorId).nome + ' está andando.');
     } else partes.push(partes.length ? 'Agora é a vez de ' + vez.nome + '.' : comPipa() ? 'Sua vez, ' + vez.nome + '! Toque no dado para rolar.' : 'Vez de ' + vez.nome + '. Toque no dado ou no botão.');
     return partes.join(' ');
   }
   function desenharLadoDoCircuito(lado) {
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, anim = jogoTrilha.anim;
     var vez = e.jogadores[e.vez];
+    /* A vez só passa quando o lance acaba (auditoria, 03/12/2026): com o personagem andando, e com a carta-surpresa aberta, o cartão
+     * dizia "Agora é a vez de" quem joga DEPOIS, contra a carta que mostrava o prêmio de quem anda. */
+    var quemAnda = anim && !anim.girando && !anim.festa && jogoTrilha.ultimoLance ? jogoTrilha.ultimoLance.jogadorId : null;
+    e.jogadores.forEach(function (j) { if (quemAnda && j.id === quemAnda) vez = j; });
     var festa = anim && !anim.girando && ret && ret.resultado === 'certo';
+    // enquanto a carta-surpresa não fechou, o painel mostra quem anda onde a surpresa nasce, e o "+N casas" do acerto sem o prêmio dela
+    var ePainel = anim && anim.posNoPainel ? Object.assign({}, e, { posicoes: Object.assign({}, e.posicoes, anim.posNoPainel) }) : e;
+    var andouSemSurpresa = ret && anim && anim.posNoPainel && jogoTrilha.ultimoLance ? Math.max(0, ret.andou - passosDaSurpresa(jogoTrilha.ultimoLance)) : ret ? ret.andou : 0;
     if (noMundo() && jogoTrilha.festaDoFim && e.fim) {
       var jv = jogadorDaTrilha(e.fim.vencedor || vez.id);
       lado.appendChild(el('div', { class: 'jt-cartao jt-festa', id: 'jt-festa', role: 'status' }, [
@@ -38607,7 +38989,7 @@
       lado.appendChild(el('div', { class: 'jt-cartao jt-festa', id: 'jt-festa', role: 'status' }, [
         peaoPequeno(jr, 'jt-peao-grande', 'feliz'),
         el('div', { class: 'jt-festa-tit', texto: comPipa() ? 'Mandou bem, ' + jr.nome + '!' : 'Boa, ' + jr.nome + '.' }),
-        el('span', { class: 'jt-mais' }, [iconeDoJogo(ret.andou ? 'estrela' : 'ponte'), ret.andou ? '+ ' + plural(ret.andou, 'casa', 'casas') : 'Cruzou a ponte'])
+        el('span', { class: 'jt-mais' }, [iconeDoJogo(andouSemSurpresa ? 'estrela' : 'ponte'), andouSemSurpresa ? '+ ' + plural(andouSemSurpresa, 'casa', 'casas') : 'Cruzou a ponte'])
       ]));
     } else if (e.dado && !e.aberta && !(anim && anim.girando)) {
       // o dado parou: o número, a casa de destino e o que fazer
@@ -38658,13 +39040,19 @@
     var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado', chegada: 'completa as voltas', desafio: 'anda o dado + 2',
       atalho: acertoDoDado(e).ponte ? 'cruza a ponte' : 'anda o dado', duelo: 'quem acertar anda 1' }[e.dado.tipo] : null;
     // (a sorte, o descanso e a largada não têm carta: ali a regra do acerto não vale e não aparece)
+    /* o +1 da professora perto já aparece ANTES da carta (auditoria, 03/12/2026: "Tirou 3 e anda 4" só se explicava no acerto); só
+     * quando o motor de fato dá a casa a mais (o teto da jogada pode cortar) */
+    if (premioDaCasa && ['assunto', 'desafio', 'atalho'].indexOf(e.dado.tipo) >= 0 && e.professora && Jogos.temAjuda(e, e.dado.jogadorId) &&
+      Jogos.valeDoAcerto(e, e.dado.de, e.dado.valor, e.dado.tipo, false, 1).anda > Jogos.valeDoAcerto(e, e.dado.de, e.dado.valor, e.dado.tipo, false, 0).anda) {
+      premioDaCasa += ' + 1 (' + jogadorDaTrilha(e.professora).nome + ' está perto)';
+    }
     if (premioDaCasa) lado.appendChild(el('div', { class: 'jt-cartao jt-regra' }, [
       el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic ok' }, [iconeDoJogo('certo')]), el('span', {}, [el('b', { texto: 'Acertou: ' }), premioDaCasa])]),
       el('div', { class: 'jt-regra-linha' }, [el('span', { class: 'jt-regra-ic' }, [iconeDoJogo('volta')]), el('span', {}, [el('b', { texto: 'Errou: ' }), e.dado && e.dado.tipo === 'duelo' ? 'não anda mais, e ninguém volta' : 'fica na casa, não volta'])])
     ]));
     var placar = el('div', { class: 'jt-cartao jt-placar', id: 'jt-placar' });
     e.jogadores.forEach(function (j) {
-      var pos = e.posicoes[j.id], volta = Jogos.voltaDaPosicao(e, pos), casa = Jogos.casaDaPosicao(e, pos);
+      var pos = ePainel.posicoes[j.id], volta = Jogos.voltaDaPosicao(e, pos), casa = Jogos.casaDaPosicao(e, pos);
       var barras = el('div', { class: 'jt-voltas', 'aria-hidden': 'true' });
       for (var v = 0; v < e.voltas; v++) {
         var cheio = Math.max(0, Math.min(1, (pos - v * Jogos.CASAS_DO_CIRCUITO) / Jogos.CASAS_DO_CIRCUITO));
@@ -38682,7 +39070,7 @@
       ]));
     });
     if (noMundo()) {
-      placar.appendChild(selosDoMundo(e, anim && !anim.girando && anim.jogadorId ? anim.jogadorId : vez.id));
+      placar.appendChild(selosDoMundo(ePainel, anim && !anim.girando && anim.jogadorId ? anim.jogadorId : vez.id));
       placar.appendChild(el('p', { class: 'jt-meta-mundo', id: 'jt-meta' }, [el('span', { class: 'jt-t-meta-tit', texto: 'Meta: ' + plural(e.voltas, 'volta', 'voltas') }),
         '. ', el('span', { id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }), '.']));
     } else placar.appendChild(el('span', { class: 'jt-monte-conta', id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }));
@@ -38690,7 +39078,7 @@
     var frase = fraseDoCircuito();
     /* no mundo, a Pipa só fala o que é novidade: na vez de rolar e com o dado parado ela repetiria o cartão e a regra (lentes da F1, M11 do parecer 2);
      * o balão fica no DOM, visualmente escondido, porque é a linha de status do leitor de tela (DECISIONS.md, ISSUE-09) */
-    var calada = noMundo() && ((!ret && !e.aberta && (/^Sua vez, /.test(frase) || (e.dado && /^Tirou /.test(frase)))) ||
+    var calada = noMundo() && ((!ret && !e.aberta && (/^Sua vez, /.test(frase) || / está andando\.$/.test(frase) || (e.dado && /^Tirou /.test(frase)))) ||
       (ret && !ret.duelo && !ret.ajudou && (ret.resultado === 'certo' || ret.resultado === 'errado')));
     lado.appendChild(el('div', { class: 'jt-fala' + (calada ? ' jt-fala-calada' : '') }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: frase })]));
     var ultima = $('#jt-ultima-volta');
@@ -38744,6 +39132,9 @@
     if (!raiz || !jogoTrilha) return;
     ligarTrilha();
     var e = jogoTrilha.partida.estado;
+    // a carta-surpresa não sobrevive ao redesenho: a que segurava a vez termina o lance (o estado já é o final)
+    if (jogoTrilha.surpresa) { var animSp = jogoTrilha.surpresa.anim; fecharCartaSurpresa(); if (animSp && jogoTrilha.anim === animSp) animSp.fim(); }
+    if (!jogoTrilha) return;   // o fim do lance pode ter levado ao resultado
     jogoTrilha.colunas = colunasDaTrilha(e.casas);
     raiz.innerHTML = '';
     raiz.classList.toggle('jt-menos-movimento', !!jogoTrilha.partida.menosMovimento);
@@ -38766,6 +39157,8 @@
       el('div', { class: 'jt-lado', id: 'jt-lado' })
     ]));
     raiz.appendChild(el('div', { class: 'jt-camada', id: 'jt-camada' }));
+    // o leitor de tela ouve o prêmio da carta-surpresa (região viva que já existe antes de mudar, nos três visuais)
+    raiz.appendChild(el('div', { class: 'jt-anuncio', id: 'jt-anuncio-surpresa', 'aria-live': 'polite', 'aria-atomic': 'true' }));
     desenharLadoDaTrilha();
     if (noMundo()) { ajustarMundo(); fitasDaLargada(); regioesVistasNoMundo(); }
     posicionarPeoes();
@@ -39358,28 +39751,54 @@
   function andarPeao(jogId, de, ate, festejar) {
     var reduzir = menosMovimento();
     var anim = { timers: [], jogadorId: reduzir ? null : jogId, fim: null };
+    fecharCartaSurpresa();
     jogoTrilha.anim = anim;
     desenharCamadaDaTrilha();
     desenharLadoDaTrilha();
     if (festejar && !reduzir) soltarConfete();
     var passos = [];
     for (var p = de + 1; p <= ate; p++) passos.push(p);
-    anim.fim = function () {
+    // a estrela (J2): a carta-surpresa vira na casa da estrela, e o "avança 1" anda depois dela
+    var sur = jogoTrilha.retorno && jogoTrilha.retorno.surpresa, corte = sur ? Math.max(0, Math.min(passos.length, sur.casa - de)) : -1;
+    anim.surpresaPendente = !!sur;
+    var abrirSurpresa = function (depois) {
+      mostrarCartaSurpresa({ tipos: ['estrela:' + sur.tipo], jogadorId: sur.jogadorId, origem: 'estrela', casa: sur.casa, bloqueia: true, anim: anim,
+        depois: function () { if (jogoTrilha && jogoTrilha.anim === anim) depois(); } });
+    };
+    anim.fim = function (porque) {
       if (!jogoTrilha || jogoTrilha.anim !== anim) return;
+      if (jogoTrilha.surpresa && jogoTrilha.surpresa.anim === anim) fecharCartaSurpresa();
       anim.timers.forEach(clearTimeout);
       jogoTrilha.anim = null;
       tirarConfete();
       jogoTrilha.ultimoRetorno = jogoTrilha.retorno;
       jogoTrilha.retorno = null;
-      if (jogoTrilha.ultimoRetorno && jogoTrilha.ultimoRetorno.surpresa) tocarSom('sorte');
       desenharLadoDaTrilha();
       var fimLinear = jogoTrilha.partida.estado.fim;
       if (fimLinear) { if (fimLinear.motivo === 'chegada') tocarSom('chegada'); irParaOFim(); }
+      else if (porque === 'toque' && sur && !anim.surpresaVista) mostrarCartaSurpresa({ tipos: ['estrela:' + sur.tipo], jogadorId: sur.jogadorId, origem: 'estrela', virada: true, bloqueia: false });
     };
-    if (!reduzir) passos.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); tocarSom('passo'); }, i * PASSO_DO_PEAO_MS)); });
-    else if (passos.length) tocarSom('passo');
+    var andar = function (lista, desde) {
+      lista.forEach(function (casa, i) { anim.timers.push(setTimeout(function () { moverPeaoPara(jogId, casa); tocarSom('passo'); }, desde + i * PASSO_DO_PEAO_MS)); });
+      return desde + lista.length * PASSO_DO_PEAO_MS;
+    };
+    if (reduzir && passos.length) tocarSom('passo');
+    if (sur) {
+      var t1 = reduzir ? 0 : andar(passos.slice(0, corte), 0);
+      anim.timers.push(setTimeout(function () {
+        // menos movimento: o peão aparece na estrela, a carta vira, e só então ele vai à casa final
+        if (reduzir) moverPeaoPara(jogId, sur.casa);
+        abrirSurpresa(function () {
+          var t2 = reduzir ? 0 : andar(passos.slice(corte), 0);
+          if (reduzir) moverPeaoPara(jogId, ate);
+          anim.timers.push(setTimeout(function () { anim.fim(); }, t2 + 80));
+        });
+      }, t1 + (reduzir ? 0 : 120)));
+      return;
+    }
+    if (!reduzir) andar(passos, 0);
     var dura = Math.max(festejar ? COMEMORACAO_MS : 0, passos.length * PASSO_DO_PEAO_MS + 80);
-    anim.timers.push(setTimeout(anim.fim, dura));
+    anim.timers.push(setTimeout(function () { anim.fim(); }, dura));
   }
   function soltarConfete() {
     var raiz = $('#jogo-trilha');
@@ -39398,6 +39817,7 @@
   // a pausa: Voltar ao jogo, Continuar depois, Encerrar, e a chave Menos movimento
   function pausarTrilha() {
     if (!jogoTrilha) return;
+    fecharCartaSurpresa();
     if (jogoTrilha.anim) jogoTrilha.anim.fim();
     // o lance da chegada arma a festa do fim (mundo): pausar no meio dela vai direto ao resultado
     if (jogoTrilha && jogoTrilha.anim && jogoTrilha.anim.festa) jogoTrilha.anim.fim();
@@ -39435,6 +39855,7 @@
     clearTimeout(tocarNoSegredo.t);
   }
   function irParaOFim() {
+    fecharCartaSurpresa();
     if (!jogoTrilha) return;
     var p = jogoTrilha.partida;
     guardarPartida(p);
@@ -39504,11 +39925,11 @@
     if (res.emParte) esq.appendChild(el('p', { class: 'jf-apoio', texto: 'e ' + plural(res.emParte, 'em parte', 'em parte') + '.' }));
     res.porAssunto.forEach(function (s) {
       var tudo = s.total && s.certas === s.total;
-      esq.appendChild(el('div', { class: 'jf-linha' }, [el('span', { class: 'jf-marca' + (tudo ? ' ok' : ' quase') }, [icone(tudo ? 'check' : 'repeat', tudo ? 'acertou todas' : 'ainda erra')]),
+      esq.appendChild(el('div', { class: 'jf-linha' }, [el('span', { class: 'jf-marca' + (tudo ? ' ok' : ' quase') }, [icone(tudo ? 'check' : 'repeat', tudo ? 'acertou todas' : 'para revisar')]),
         el('span', { class: 'jf-assunto', texto: s.assunto }), el('b', { texto: s.certas + ' de ' + s.total })]));
     });
     if (res.erradas.length) {
-      esq.appendChild(el('h4', { class: 'jf-titulo', texto: 'Onde errou' }));
+      esq.appendChild(el('h4', { class: 'jf-titulo', texto: 'Para revisar' }));
       var ul = el('ul', { class: 'jf-erros', id: 'jogo-fim-erros' });
       res.erradas.forEach(function (x) {
         var c = porId[x.cartaId] || {};

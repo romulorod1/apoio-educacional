@@ -5997,3 +5997,67 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   #modal-jogo-trilha .jt-casa.jt-acesa .jt-bau, #modal-jogo-trilha .jt-casa.jt-tremula .jt-m-simbolo, #modal-jogo-trilha .jt-dado-painel.jt-convida { animation: none; }
   #modal-jogo-trilha .jt-m-expr, #modal-jogo-trilha .jt-b-olhar { transition: none; }
 }
+/* ==================== jogos (carta-surpresa): a surpresa do baú, da largada e da estrela numa carta que vira ==================== */
+/* Pedido do dono (03/12/2026): a surpresa saía só no balão do canto. A carta fica no centro do tabuleiro, com o verso de "?" na pele do
+   visual (aquarela no lúdico, chapada no do meio, escura no sóbrio), vira com giro 3D curto (esmaecer com menos movimento) e mostra o
+   prêmio com ícone grande e frase curta. Só transform e opacity animam (as animações vêm do app.js, WAAPI). */
+#modal-jogo-trilha {
+  --jogo-sp-verso-1: #FFE08A; --jogo-sp-verso-2: #FF9B6A; --jogo-sp-verso-3: #C4472A; --jogo-sp-borda: #6B4A2E; --jogo-sp-papel: #FFFCF4;
+  --jogo-sp-texto: #3B2A4A; --jogo-sp-apoio: #5A4433; --jogo-sp-medalha: #FFC233; --jogo-sp-medalha-borda: #8A5A00; --jogo-sp-interroga: #FFFCF4;
+  --jogo-sp-sombra: rgba(40,24,10,.34); --jogo-sp-veu: rgba(40,24,10,.36); --jogo-sp-raio: 22px 27px 24px 29px; --jogo-sp-estrela: #FFF1B8;
+}
+#modal-jogo-trilha[data-visual="meio"] {
+  --jogo-sp-verso-1: #2BA892; --jogo-sp-verso-2: #0F8F7C; --jogo-sp-verso-3: #0B6B5D; --jogo-sp-borda: #1E2530; --jogo-sp-papel: #FFFFFF;
+  --jogo-sp-texto: #1E2530; --jogo-sp-apoio: #566273; --jogo-sp-medalha: #FFF1D0; --jogo-sp-medalha-borda: #B26A00; --jogo-sp-interroga: #FFFFFF;
+  --jogo-sp-sombra: rgba(30,37,48,.28); --jogo-sp-veu: rgba(30,37,48,.32); --jogo-sp-raio: 16px; --jogo-sp-estrela: rgba(255,255,255,0);
+}
+#modal-jogo-trilha[data-visual="sobrio"] {
+  --jogo-sp-verso-1: #1E2B3D; --jogo-sp-verso-2: #172231; --jogo-sp-verso-3: #121B27; --jogo-sp-borda: #5EEAD4; --jogo-sp-papel: #172231;
+  --jogo-sp-texto: #EAF0F7; --jogo-sp-apoio: #B4C3D6; --jogo-sp-medalha: #1E2B3D; --jogo-sp-medalha-borda: #FFC857; --jogo-sp-interroga: #5EEAD4;
+  --jogo-sp-sombra: rgba(94,234,212,.22); --jogo-sp-veu: rgba(6,10,16,.62); --jogo-sp-raio: 14px; --jogo-sp-estrela: rgba(255,255,255,0);
+}
+#modal-jogo-trilha .jt-surpresa { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#modal-jogo-trilha .jt-sp-veu { position: absolute; inset: 0; background: var(--jogo-sp-veu); }
+/* o mundo para enquanto a carta está aberta (as peças do ambiente e o anel da vez), como com a carta da pergunta */
+#modal-jogo-trilha .jt-sp-aberta .jt-amb i, #modal-jogo-trilha .jt-sp-aberta .jt-amb b, #modal-jogo-trilha .jt-sp-aberta .jt-peao-halo { animation-play-state: paused; }
+#modal-jogo-trilha .jt-sp-carta { position: relative; display: block; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--jogo-sp-texto); cursor: pointer; pointer-events: auto; perspective: 900px; -webkit-tap-highlight-color: transparent; }
+#modal-jogo-trilha .jt-sp-carta:focus-visible { outline: 4px solid var(--jogo-sp-texto); outline-offset: 6px; border-radius: 24px; }
+#modal-jogo-trilha .jt-sp-giro { position: absolute; inset: 0; display: block; transform-style: preserve-3d; }
+#modal-jogo-trilha .jt-sp-verso, #modal-jogo-trilha .jt-sp-frente { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55em; box-sizing: border-box; padding: 1em .9em; text-align: center;
+  border: 3px solid var(--jogo-sp-borda); border-radius: var(--jogo-sp-raio); backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 6px 0 var(--jogo-sp-sombra), 0 10px 20px var(--jogo-sp-sombra); }
+#modal-jogo-trilha .jt-sp-verso { background: radial-gradient(circle at 50% 46%, var(--jogo-sp-estrela) 0, var(--jogo-sp-verso-1) 14%, var(--jogo-sp-verso-2) 48%, var(--jogo-sp-verso-3) 100%); }
+#modal-jogo-trilha .jt-sp-frente { background: var(--jogo-sp-papel); transform: rotateY(180deg); }
+#modal-jogo-trilha .jt-sp-virada .jt-sp-giro { transform: rotateY(180deg); }
+/* menos movimento: sem 3D; o prêmio aparece por esmaecer */
+#modal-jogo-trilha .jt-sp-plano .jt-sp-giro, #modal-jogo-trilha .jt-sp-plano .jt-sp-frente, #modal-jogo-trilha .jt-sp-plano.jt-sp-virada .jt-sp-giro { transform: none; }
+#modal-jogo-trilha .jt-sp-plano .jt-sp-frente { opacity: 0; }
+#modal-jogo-trilha .jt-sp-plano.jt-sp-virada .jt-sp-frente { opacity: 1; }
+#modal-jogo-trilha .jt-sp-plano.jt-sp-virada .jt-sp-verso { opacity: 0; }
+#modal-jogo-trilha .jt-sp-interroga { display: block; width: 52%; height: auto; overflow: visible; }
+#modal-jogo-trilha .jt-sp-interroga text { font-family: var(--jogo-fonte-titulo); font-weight: 800; fill: var(--jogo-sp-interroga); stroke: var(--jogo-sp-borda); stroke-width: 6; paint-order: stroke fill; stroke-linejoin: round; }
+#modal-jogo-trilha .jt-sp-origem, #modal-jogo-trilha .jt-sp-toque { background: var(--jogo-sp-papel); color: var(--jogo-sp-texto); border: 2px solid var(--jogo-sp-borda); border-radius: 999px; padding: .2em .75em; font-weight: 800; font-size: var(--jogo-l-marca); line-height: 1.3; max-width: 100%; box-sizing: border-box; text-wrap: balance; }
+#modal-jogo-trilha .jt-sp-toque { font-weight: 800; font-size: var(--jogo-l-marca); }
+#modal-jogo-trilha .jt-sp-verso .jt-sp-quem { background: var(--jogo-sp-papel); border: 2px solid var(--jogo-sp-borda); border-radius: 999px; padding: .15em .7em; }
+#modal-jogo-trilha .jt-sp-quem { display: inline-flex; align-items: center; gap: .4em; font-weight: 800; font-size: var(--jogo-l-nome); color: var(--jogo-sp-texto); }
+#modal-jogo-trilha .jt-sp-quem i { width: .85em; height: .85em; border-radius: 50%; border: 2px solid var(--jogo-sp-borda); box-sizing: border-box; }
+#modal-jogo-trilha .jt-sp-premio { display: flex; flex-direction: column; align-items: center; gap: .5em; }
+#modal-jogo-trilha .jt-sp-medalha { position: relative; display: flex; align-items: center; justify-content: center; width: 4.6em; height: 4.6em; border-radius: 50%; background: var(--jogo-sp-medalha); border: 3px solid var(--jogo-sp-medalha-borda); color: var(--jogo-sp-texto); }
+#modal-jogo-trilha .jt-sp-medalha .jt-ic { width: 2.7em; height: 2.7em; vertical-align: 0; }
+#modal-jogo-trilha .jt-sp-marca { position: absolute; right: -.55em; bottom: -.35em; background: var(--jogo-sp-papel); color: var(--jogo-sp-texto); border: 2px solid var(--jogo-sp-borda); border-radius: 999px; padding: 0 .4em; font-size: var(--jogo-letra-20); font-weight: 800; line-height: 1.35; }
+#modal-jogo-trilha .jt-sp-frase { font-family: var(--jogo-fonte-titulo); font-weight: 800; font-size: var(--jogo-l-resposta); line-height: 1.15; color: var(--jogo-sp-texto); }
+#modal-jogo-trilha .jt-sp-sub { font-size: var(--jogo-letra-16); font-weight: 600; line-height: 1.3; color: var(--jogo-sp-apoio); }
+#modal-jogo-trilha .jt-sp-mais { display: inline-flex; align-items: center; gap: .35em; font-weight: 700; font-size: var(--jogo-letra-16); color: var(--jogo-sp-texto); }
+#modal-jogo-trilha .jt-sp-mais .jt-ic { width: 1.3em; height: 1.3em; }
+/* ==================== jogos (auditoria da Trilha, 03/12/2026) ==================== */
+/* O botão principal no visual colorido: o coral claro com texto branco dava 2,6:1 (cálculo WCAG), abaixo até do 3:1 de letra
+   grande; os botões da carta (Conferir, Continuar, Mostrar a resposta) passam a usar o coral escuro do mundo, 4,9:1. O do meio
+   e o sóbrio continuam com o coral deles. */
+#modal-jogo-trilha { --jogo-coral-botao: var(--jogo-coral-mundo); --jogo-coral-botao-sombra: var(--jogo-coral-mundo-sombra); }
+#modal-jogo-trilha[data-visual="meio"], #modal-jogo-trilha[data-visual="sobrio"] { --jogo-coral-botao: var(--jogo-coral); --jogo-coral-botao-sombra: var(--jogo-coral-sombra); }
+#modal-jogo-trilha .jt-principal { background: var(--jogo-coral-botao); box-shadow: 0 6px 0 var(--jogo-coral-botao-sombra); }
+/* a placa da região recua quando um personagem (ou o nome dele) para na frente: o nome continua legível, a placa volta quando ele sai */
+#modal-jogo-trilha .jt-m-placa { transition: opacity 200ms ease-out; }
+#modal-jogo-trilha .jt-m-placa.jt-placa-recua { opacity: .45; }
+#modal-jogo-trilha .jt-menos-movimento .jt-m-placa { transition: none; }
+/* o aviso do mundo desce para o pé do mapa quando há alguém parado na fileira de cima (ele cobria o personagem) */
+#modal-jogo-trilha .jt-aviso-mundo.jt-aviso-embaixo { top: auto; bottom: 3%; }
