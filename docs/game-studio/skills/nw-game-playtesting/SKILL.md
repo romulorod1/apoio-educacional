@@ -21,3 +21,7 @@ description: Protocolo de teste dos jogos do NW com a professora e os alunos del
 
 ## Critérios para dizer que validou
 Pelo menos um aluno do lúdico e a professora; as quatro primeiras perguntas do objetivo respondidas com pouca ajuda; nenhum problema P1 novo.
+
+## Validação de jogo animado sem o aparelho (03/12/2026)
+
+`_teste/_valida_mundo.js` abre o app com dados sintéticos, emula tablet Android (agente, toque, isMobile) e faz: prints nos três tamanhos, gravação webm e folha a 10 quadros por segundo de cada momento (a partir da ação, recortada no mundo), tempo de quadro DURANTE cada momento com a CPU limitada, e a sessão longa (heap, nós, ouvintes e notas de som por minuto). Regras: um navegador por vez; o aviso que a própria prova provoca ao reabrir a partida é escondido na gravação; diga sempre o que é emulação e o que só o tablet confirma (roteiro de 10 minutos em `games/trilha-de-cartas/12-GAME-POLISH.md`, seção 11).

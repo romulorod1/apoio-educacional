@@ -289,7 +289,10 @@ const peao = (pag, k) => pag.evaluate(i => {
   const n = document.getElementById('jt-peao-' + i);
   if (!n) return null;
   const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(n.style.transform || '');
-  return { x: m ? Number(m[1]) : null, y: m ? Number(m[2]) : null, animando: n.getAnimations ? n.getAnimations().filter(a => a.playState === 'running').length : 0 };
+  /* animando = animações de DESLOCAMENTO (transform) correndo no peão. Com menos movimento o personagem do mundo
+   * esmaece e reaparece na casa nova (só opacidade, 12-GAME-POLISH 9.3): isso não é movimento e não conta. */
+  return { x: m ? Number(m[1]) : null, y: m ? Number(m[2]) : null, animando: n.getAnimations ? n.getAnimations().filter(a => a.playState === 'running' &&
+    (!a.effect || !a.effect.getKeyframes || a.effect.getKeyframes().some(q => q.transform !== undefined))).length : 0 };
 }, k);
 
 (async function () {
@@ -646,6 +649,20 @@ const peao = (pag, k) => pag.evaluate(i => {
     const b = document.querySelector('#jogo-trilha .jt-t-estrada');
     return !pint && !!b && !!document.querySelector('#jogo-trilha .jt-t-estrada-borda') && !!(b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
   }, visual), true);
+  /* Game Polish (F2): no mundo, o número do caminho em que o personagem pousou
+   * apaga (a conta fica visível sem som). A revisão adversarial achou a regra
+   * morta depois que os números mudaram de SVG: a prova põe um número pisado
+   * onde o app põe os números e lê a opacidade que o CSS dá a ele. */
+  if (visual === 'ludico') conf('no mundo, o número do caminho pisado apaga (opacidade 0) e o que falta continua aceso', await pag.evaluate(() => {
+    const cont = document.querySelector('#jt-contagem');
+    if (!cont) return 'sem #jt-contagem';
+    const ns = 'http://www.w3.org/2000/svg', pis = document.createElementNS(ns, 'g'), fal = document.createElementNS(ns, 'g');
+    pis.setAttribute('class', 'jt-num-passo jt-num-andando jt-pisado'); fal.setAttribute('class', 'jt-num-passo jt-num-andando');
+    cont.appendChild(pis); cont.appendChild(fal);
+    const r = [getComputedStyle(pis).opacity, getComputedStyle(fal).opacity];
+    pis.remove(); fal.remove();
+    return r.join(',');
+  }), '0,1');
   }
   await mexerNaPartida(pag, "p.visual = 'ludico';");
   // a regra do acerto e do erro: só com o dado parado; e a ponte acende quando o dado cai no atalho

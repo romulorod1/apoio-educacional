@@ -127,3 +127,14 @@ Mesmas regras: só link e anotação própria; nenhuma imagem baixada nem vista 
 | REF-16 | Kenney, Hexagon Pack | `License.txt` do próprio pacote (CC0), baixado de https://opengameart.org/content/hexagon-pack-310x | pacote pronto dá família coesa e limpa em uma tarde | usado só no conceito D, que perdeu a comparação: lê como tabuleiro de ladrilhos, não como mundo |
 
 Síntese (INFERÊNCIA): os cinco apontam para a mesma ordem de trabalho que as skills de nível: **rota primeiro, pintura em volta depois, vida em peças pequenas por cima.** Foi a ordem adotada.
+
+## Referências da etapa de Game Polish (03/12/2026)
+
+Sem imagem baixada; só texto e princípio. Detalhe em `knowledge/SOURCES.md` (S35 a S56).
+
+| id | referência | o que se tirou | o que NÃO copiar |
+|---|---|---|---|
+| REF-17 | skill externa `game-feel` (awesome-gamedev-agent-skills, cabeça `93d39af`) | níveis proporcionais ao evento; 2 a 3 canais; cancelar a animação anterior e terminar no repouso | tremor de tela e congelamento (impróprios para tabuleiro infantil) |
+| REF-18 | skill externa `level-design` | marco alto e único; mostrar o objetivo antes de chegar; ritmo em dente de serra | scripts de motor |
+| REF-19 | plugin local `game-playtest` | print obrigatório em jogo visual; conferir acerto, erro, troca de orientação e pausa ao perder o foco | |
+| REF-20 | Material motion (Android) | durações de 50 a 1000 ms; curvas padrão; duração cresce com a distância | o tema de app de produtividade |

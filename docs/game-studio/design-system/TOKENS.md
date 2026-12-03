@@ -37,3 +37,19 @@ Os valores vivem no `styles.css`, nunca aqui (aqui só o papel de cada um). Regr
 | anel do destino (cor do jogador) x casa | dourado igual à sorte e ao atalho | 2,15:1 (aluna, casa de Frações) a 3,47:1, com traço de 6 |
 
 Não é declaração de conformidade WCAG integral: são medidas pontuais nos pares que carregam significado.
+
+## Tokens do mundo pintado (03/12/2026)
+
+Seções `jogos (mundo de aventura)` e `jogos (game feel do mundo)` do `styles.css`, só no `#modal-jogo-trilha`.
+
+| papel | tokens | regra |
+|---|---|---|
+| casa do mundo | `--jogo-base`, `--jogo-traco`, `--jogo-sombra-casa`, `--jogo-m-a0..a3`, `--jogo-m-<tipo>` | base clara com traço de tinta; miolo claro com a forma em cor cheia |
+| madeira, ouro, placa, ponte | `--jogo-madeira*`, `--jogo-ouro*`, `--jogo-placa`, `--jogo-ponte-*` | os objetos de tinta por cima da pintura |
+| personagem | `--jogo-bicho-traco`, `--jogo-raposa*`, `--jogo-coruja*`, `--jogo-bicho-claro`, `--jogo-bico` | contorno escuro sempre |
+| ambiente | `--jogo-amb-*` | translúcidos, peças pequenas |
+| luz da volta | `--jogo-luz-tarde-*`, `--jogo-luz-noite-*` | por baixo das casas; no máximo 25% mais escuro |
+| painel em aquarela | `--jogo-papel-mundo`, `--jogo-tinta-papel`, `--jogo-sombra-papel` | o texto continua 4,5:1 |
+| botão principal no mundo | `--jogo-coral-mundo` `#C4472A`, `--jogo-coral-mundo-sombra` | branco sobre ele: 4,9:1 (o coral claro dava cerca de 2,4:1) |
+| confete | `--jogo-confete-0..4` | só volta e fim |
+| curvas | `--jogo-curva-estalo`, `--jogo-curva-sai` | a curva vira token porque a prova de transição separa por vírgula |
