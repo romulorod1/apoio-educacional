@@ -1,0 +1,3 @@
+# Nada muda para ela: arrumação por dentro da Trilha de Cartas, com a tela e o jogo iguais.
+# O Mundo Encantado passa a morar numa tabela só (regiões, placas, selos, marcos), e os textos do desafio leem o bônus do motor.
+# Os tempos de movimento do mundo viram tokens --jogo-mov-* no CSS, e uma trava nova confere o mundo contra o motor no portão.

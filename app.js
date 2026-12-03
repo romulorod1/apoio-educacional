@@ -37505,12 +37505,16 @@
     w: 1000, h: 800, arte: './arte/trilha-mundo-paisagem.webp',
     centros: [[95, 705], [230, 722], [365, 698], [500, 718], [635, 696], [775, 712], [900, 615], [790, 512], [655, 528], [520, 504], [385, 524], [255, 506], [175, 418], [255, 322],
       [368, 338], [480, 314], [595, 334], [710, 312], [815, 326], [925, 235], [810, 146], [645, 128], [480, 150], [315, 130], [150, 150], [62, 270], [52, 412], [60, 560]],
+    /* as faixas de casas de cada região, em ordem: o nome (placa e rótulo do mapa), o curto (selo), "em" (a Pipa), "emCurto" (o placar),
+     * "a" (o aviso de chegada) e a placa da entrada (x, y, fora das casas). A região da casa 0 é a do marco da volta e do fim.
+     * A placa da Montanha ficava exatamente onde para quem está na casa 19 (auditoria, 03/12/2026: o nome cobria "Montanha" toda vez):
+     * desceu para baixo da casa 19, fora da zona de qualquer personagem. */
     regioes: [
-      { id: 'floresta', nome: 'Floresta', curto: 'Floresta', em: 'na Floresta', a: 'à Floresta', de: 0, ate: 4 },
-      { id: 'rio', nome: 'Rio', curto: 'Rio', em: 'no Rio', a: 'ao Rio', de: 5, ate: 11 },
-      { id: 'vale', nome: 'Vale Encantado', curto: 'Vale', em: 'no Vale Encantado', a: 'ao Vale Encantado', de: 12, ate: 18 },
-      { id: 'montanha', nome: 'Montanha', curto: 'Montanha', em: 'na Montanha', a: 'à Montanha', de: 19, ate: 24 },
-      { id: 'floresta', nome: 'Floresta', curto: 'Floresta', em: 'na Floresta', a: 'à Floresta', de: 25, ate: 27 }
+      { id: 'floresta', nome: 'Floresta', curto: 'Floresta', em: 'na Floresta', emCurto: 'na Floresta', a: 'à Floresta', de: 0, ate: 4 },
+      { id: 'rio', nome: 'Rio', curto: 'Rio', em: 'no Rio', emCurto: 'no Rio', a: 'ao Rio', de: 5, ate: 11, placa: [846, 748] },
+      { id: 'vale', nome: 'Vale Encantado', curto: 'Vale', em: 'no Vale Encantado', emCurto: 'no Vale', a: 'ao Vale Encantado', de: 12, ate: 18, placa: [652, 386] },
+      { id: 'montanha', nome: 'Montanha', curto: 'Montanha', em: 'na Montanha', emCurto: 'na Montanha', a: 'à Montanha', de: 19, ate: 24, placa: [925, 291] },
+      { id: 'floresta', nome: 'Floresta', curto: 'Floresta', em: 'na Floresta', emCurto: 'na Floresta', a: 'à Floresta', de: 25, ate: 27 }
     ],
     /* o nome do lugar só vale com o tipo da casa (a Curta não tem o descanso
      * da 23; a Longa não tem a sorte da 17) */
@@ -37544,10 +37548,18 @@
     return '<g class="jt-m-placa" data-x="' + x + '" data-y="' + y + '" transform="translate(' + x + ' ' + y + ') scale(' + n1(fs / 17 * 100) / 100 + ')"><rect x="' + n1(-larg / 2) + '" y="-12.5" width="' + larg +
       '" height="25" rx="7"/><text y="6" text-anchor="middle" font-size="17">' + textoSvg(texto) + '</text></g>';
   }
-  /* As placas das regiões (lentes da F1: a criança de 7 anos não ligava "no Rio" a um lugar do mapa): na entrada de cada região, fora das casas. */
-  /* A da Montanha ficava exatamente onde para quem está na casa 19 (auditoria, 03/12/2026: o nome cobria "Montanha" toda vez): desceu
-   * para baixo da casa 19, fora da zona de qualquer personagem. */
-  var PLACAS_DAS_REGIOES = [['Rio', 846, 748], ['Vale Encantado', 652, 386], ['Montanha', 925, 291]];
+  /* As placas das regiões (lentes da F1: a criança de 7 anos não ligava "no Rio" a um lugar do mapa): na entrada de cada região, fora das
+   * casas; o texto é o nome da região e a posição é a "placa" dela em MUNDO_DA_TRILHA.regioes. */
+  /* As regiões do mundo, uma vez cada, na ordem da viagem (a Floresta da largada e a da chegada são a mesma): os selos, as placas e o rótulo do mapa. */
+  function regioesDoMundo() {
+    var vistas = {};
+    return MUNDO_DA_TRILHA.regioes.filter(function (r) { if (vistas[r.id]) return false; vistas[r.id] = true; return true; });
+  }
+  /* "Floresta, Rio, Vale Encantado e Montanha" */
+  function nomesDasRegioes() {
+    var n = regioesDoMundo().map(function (r) { return r.nome; });
+    return n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1] : n.join('');
+  }
   /* as casas do mundo: elipse (o miolo da clareira pintada), e o personagem fica na borda de cima */
   var CASA_RX = 35, CASA_RY = 31, ALTO_DO_PERSONAGEM = 32;
   function noMundo() { return ehCircuito() && visualDaTrilha() === 'ludico'; }
@@ -37562,7 +37574,7 @@
   }
   /* a curva suave que passa pelos centros (Catmull-Rom): é o caminho pintado */
   function naCurvaDoMundo(i, t) {
-    var P = function (k) { return MUNDO_DA_TRILHA.centros[((k % 28) + 28) % 28]; };
+    var cm = MUNDO_DA_TRILHA.centros, n = cm.length, P = function (k) { return cm[((k % n) + n) % n]; };
     var a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2), t2 = t * t, t3 = t2 * t;
     var f = function (k) { return 0.5 * (2 * b[k] + (-a[k] + c[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * t3); };
     return { x: f(0), y: f(1) };
@@ -37682,13 +37694,13 @@
         ' transform="translate(' + p[0] + ' ' + p[1] + ')"><g class="jt-m-ficha">' + casaDoMundo(c.tipo, c.assunto) + '</g>' +
         (i === 0 ? placaDoMundo('Largada', 0, 47, fs) + '<g class="jt-m-fitas"></g>' : '') + '</g>';
     }
-    s += '</g><g class="jt-m-placas">' + PLACAS_DAS_REGIOES.map(function (pl) { return placaDoMundo(pl[0], pl[1], pl[2], fs); }).join('') + '</g>';
+    s += '</g><g class="jt-m-placas">' + regioesDoMundo().filter(function (r) { return r.placa; }).map(function (r) { return placaDoMundo(r.nome, r.placa[0], r.placa[1], fs); }).join('') + '</g>';
     var casas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     casas.setAttribute('class', 'jt-tabuleiro jt-circuito jt-mundo-casas');
     casas.setAttribute('viewBox', '0 0 ' + M.w + ' ' + M.h);
     casas.setAttribute('preserveAspectRatio', 'none');
     casas.setAttribute('role', 'img');
-    casas.setAttribute('aria-label', 'Mapa da Trilha: Floresta, Rio, Vale Encantado e Montanha; ' + Jogos.CASAS_DO_CIRCUITO + ' casas, meta de ' + plural(e.voltas, 'volta', 'voltas'));
+    casas.setAttribute('aria-label', 'Mapa da Trilha: ' + nomesDasRegioes() + '; ' + Jogos.CASAS_DO_CIRCUITO + ' casas, meta de ' + plural(e.voltas, 'volta', 'voltas'));
     casas.innerHTML = s;
     var p = '';
     e.jogadores.forEach(function (j, k) { p += personagemDoMundo(j, k, fs); });
@@ -37759,7 +37771,7 @@
     var e = jogoTrilha.partida.estado, c = e.circuito[i];
     if (!c || e.aberta) return;
     var lugar = lugarDaCasa(e, i), reg = regiaoDaCasa(i);
-    var o = { assunto: 'Aqui sai uma carta de ' + (e.assuntos[c.assunto] || 'assunto') + '.', desafio: 'Desafio: quem acerta anda o dado e mais 2.', atalho: 'Atalho: a ponte corta caminho.',
+    var o = { assunto: 'Aqui sai uma carta de ' + (e.assuntos[c.assunto] || 'assunto') + '.', desafio: 'Desafio: quem acerta anda o dado e mais ' + Jogos.A_MAIS_NO_DESAFIO + '.', atalho: 'Atalho: a ponte corta caminho.',
       sorte: 'Sorte: o baú guarda uma surpresa boa.', descanso: 'Descanso: um respiro, sem carta.', largada: 'A viagem começa e termina aqui.',
       duelo: 'Duelo: todos respondem à mesma carta, escondidos.' }[c.tipo] || '';
     falarNoMundo((lugar ? lugar.charAt(0).toUpperCase() + lugar.slice(1) + '. ' : 'Casa ' + i + ', ' + reg.em + '. ') + o);
@@ -37827,14 +37839,15 @@
     var vistos = {};
     MUNDO_DA_TRILHA.regioes.forEach(function (r) { if (r.de <= casa) vistos[r.id] = true; });
     return el('div', { class: 'jt-selos', id: 'jt-selos', role: 'img', 'aria-label': jogadorDaTrilha(jogId).nome + ' está ' + regiaoDaCasa(casa).em },
-      [el('span', { class: 'jt-selos-quem', texto: jogadorDaTrilha(jogId).nome })].concat([['floresta', 'Floresta'], ['rio', 'Rio'], ['vale', 'Vale'], ['montanha', 'Montanha']].map(function (r) {
-        return el('span', { class: 'jt-selo' + (vistos[r[0]] ? ' visto' : '') + (r[0] === aqui ? ' aqui' : ''), 'data-r': r[0], texto: r[1] });
+      [el('span', { class: 'jt-selos-quem', texto: jogadorDaTrilha(jogId).nome })].concat(regioesDoMundo().map(function (r) {
+        return el('span', { class: 'jt-selo' + (vistos[r.id] ? ' visto' : '') + (r.id === aqui ? ' aqui' : ''), 'data-r': r.id, texto: r.curto });
       })));
   }
   // ---------- o game feel do mundo (12-GAME-POLISH.md, seções 3 a 6 e 9.3) ----------
   /* Os tempos (tokens de movimento): a caminhada conta casa por casa, mais
    * devagar quando são poucas casas (a criança de 6 anos conta junto) e nunca
-   * mais de 1,9 s com 8 casas; a ponte, a tampa do baú, o aviso e a festa. */
+   * mais de 1,9 s com 8 casas; a ponte, a tampa do baú, o aviso e a festa.
+   * Os tempos que só o CSS usa (curto, estalo, aviso, respira, pisca) são os tokens --jogo-mov-* do styles.css. */
   var MOV_PASSO_POUCAS = 380, MOV_PASSO = 300, MOV_PASSO_MINIMO = 220, MOV_CAMINHADA_MAXIMA = 1800, MOV_PONTE = 1000, MOV_BAU_ESPERA = 150, MOV_BAU = 650,
     MOV_AVISO = 1300, MOV_FESTA_FIM = 1600, MOV_FESTA_FIM_REDUZIDO = 1400, MOV_CONVITE_DO_DADO = 8000;
   function passoDoMundo(n) { return n <= 3 ? MOV_PASSO_POUCAS : n <= 6 ? MOV_PASSO : Math.max(MOV_PASSO_MINIMO, Math.round(MOV_CAMINHADA_MAXIMA / n)); }
@@ -37843,7 +37856,7 @@
   /* Um passo de casa em casa pela curva pintada: antecipação (encolhe), arco (sobe e se inclina para o lado em que anda), pouso (amassa) e repouso.
    * de e para são os lugares (com o desvio de quem divide a casa); casa é a casa de saída (a curva vai de casa a casa + 1). */
   function passoNoMundo(no, de, para, casa, dura, ultimo, movendo) {
-    var cm = MUNDO_DA_TRILHA.centros, c0 = cm[((casa % 28) + 28) % 28], c1 = cm[((casa + 1) % 28 + 28) % 28];
+    var cm = MUNDO_DA_TRILHA.centros, n = cm.length, c0 = cm[((casa % n) + n) % n], c1 = cm[((casa + 1) % n + n) % n];
     var o0 = { x: de.x - c0[0], y: de.y - c0[1] }, o1 = { x: para.x - c1[0], y: para.y - c1[1] }, e0 = de.escala || 1, e1 = para.escala || 1;
     var ponto = function (t) { var p = naCurvaDoMundo(casa, t); return { x: p.x + o0.x + (o1.x - o0.x) * t, y: p.y + o0.y + (o1.y - o0.y) * t, escala: e0 + (e1 - e0) * t }; };
     var lado = para.x < de.x - 4 ? -1 : 1, amassa = ultimo ? 0.18 : 0.12;
@@ -37967,7 +37980,7 @@
     var fimE = jogoTrilha.partida.estado.fim, quem = fimE && fimE.vencedor ? jogadorDaTrilha(fimE.vencedor).nome : '';
     desenharLadoDaTrilha();
     exprimirNoMundo();
-    avisoNoMundo(quem ? quem + ' completou a viagem!' : 'Viagem completa!', 'floresta');
+    avisoNoMundo(quem ? quem + ' completou a viagem!' : 'Viagem completa!', regiaoDaCasa(0).id);
     confeteNoMundo(28, 1400);
     tocarSom('chegada');
     if (!reduzir) document.querySelectorAll('#jogo-trilha .jt-mundo-peoes .jt-m-pulo').forEach(function (p) {
@@ -38048,7 +38061,7 @@
         fitasDaLargada();
         var cas0 = $('#jogo-trilha .jt-casa[data-casa="0"]');
         if (cas0 && !reduzir) { cas0.classList.remove('jt-tremula'); requestAnimationFrame(function () { requestAnimationFrame(function () { cas0.classList.add('jt-tremula'); }); }); setTimeout(function () { cas0.classList.remove('jt-tremula'); }, 1200); }
-        avisoNoMundo(jogadorDaTrilha(lance.jogadorId).nome + ' completou a volta!', 'floresta');
+        avisoNoMundo(jogadorDaTrilha(lance.jogadorId).nome + ' completou a volta!', regiaoDaCasa(0).id);
         confeteNoMundo(16, 1000);
         tocarSom('volta');
         return;
@@ -38292,7 +38305,7 @@
     Jogos.assuntosDaCor(e).forEach(function (nomesDaCor, k) {
       if (nomesDaCor.length) lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), nomesDaCor.join(' · ')]));
     });
-    var tipos = [['desafio', 'desafio: vale o dado + 2'],['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']];
+    var tipos = [['desafio', 'desafio: vale o dado + ' + Jogos.A_MAIS_NO_DESAFIO],['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']];
     // J5: a casa de duelo, só quando a partida tem (dois alunos)
     if (e.circuito.some(function (c) { return c.tipo === 'duelo'; })) tipos.push(['duelo', 'duelo: os dois respondem']);
     tipos.forEach(function (t) {
@@ -38936,7 +38949,7 @@
     else if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
     else if (e.dado) {
       partes.push('Tirou ' + e.dado.valor + '! Vai para ' + nomeDaCasaDoDado(e) + '.');
-      if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dado + 2.');
+      if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dado + ' + Jogos.A_MAIS_NO_DESAFIO + '.');
       if (e.dado.tipo === 'duelo') partes.push('No duelo, os dois respondem a mesma carta, cada um escondido do outro.');
     } else if (lance && !lance.cochilo && jogoTrilha.anim && !jogoTrilha.anim.girando && !jogoTrilha.anim.festa && !partes.length) {
       // o lance ainda anda (e a carta-surpresa pode estar aberta): a vez seguinte só é anunciada quando ele acaba
@@ -39037,7 +39050,7 @@
     /* A regra do acerto e do erro aparece na hora em que vale: com o dado
      * parado e a carta para abrir (antes ficava fixa, um cartão a mais
      * competindo com a vez e o placar o tempo todo). */
-    var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado', chegada: 'completa as voltas', desafio: 'anda o dado + 2',
+    var premioDaCasa = lado.querySelector('#jt-tirou') && e.dado ? { assunto: 'anda o dado', chegada: 'completa as voltas', desafio: 'anda o dado + ' + Jogos.A_MAIS_NO_DESAFIO,
       atalho: acertoDoDado(e).ponte ? 'cruza a ponte' : 'anda o dado', duelo: 'quem acertar anda 1' }[e.dado.tipo] : null;
     // (a sorte, o descanso e a largada não têm carta: ali a regra do acerto não vale e não aparece)
     /* o +1 da professora perto já aparece ANTES da carta (auditoria, 03/12/2026: "Tirou 3 e anda 4" só se explicava no acerto); só
@@ -39064,7 +39077,7 @@
           el('div', { class: 'jt-jog-nome', texto: j.nome }),
           // no mundo, o lugar da viagem (o nome curto da região, o mesmo dos selos) no lugar do número da casa
           el('div', { class: 'jt-jog-onde', texto: pos >= e.meta ? 'Completou ' + plural(e.voltas, 'volta', 'voltas') : 'Volta ' + volta + ' de ' + e.voltas + ', ' +
-            (noMundo() ? regiaoDaCasa(casa).em.replace(' Encantado', '') : 'casa ' + casa) }),
+            (noMundo() ? regiaoDaCasa(casa).emCurto : 'casa ' + casa) }),
           barras
         ])
       ]));
@@ -39320,7 +39333,7 @@
     if (e.modo === 'circuito' && !ret && e.aberta) {
       var v = valeNoCircuito(e, !!jogoTrilha.partida.dica);
       premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais ' + v.extra : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
-      if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dado + 2']);
+      if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dado + ' + Jogos.A_MAIS_NO_DESAFIO]);
       else if (e.aberta.tipo === 'atalho') selo = el('span', { class: 'jt-tag jt-tag-atalho', id: 'jt-selo-atalho' }, [iconeDoJogo('ponte'), 'Atalho']);
     }
     /* J5: a carta que outro aluno errou e volta agora: acertando, os dois andam 1 a mais */
