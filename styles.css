@@ -5733,3 +5733,170 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   #modal-jogo-trilha .jt-ponte { transition: none; }
 }
 #modal-jogo-trilha .jt-menos-movimento .jt-ponte { transition: none; }
+
+/* ==================== jogos (mundo de aventura): o visual lúdico do circuito ==================== */
+/* O baseline A aprovado pelo dono em 03/12/2026 (docs/game-studio/games/trilha-de-cartas/
+   11-MUNDO-DE-AVENTURA.md) e o polimento (12-GAME-POLISH.md). Camadas: a pintura, o
+   ambiente (peças pequenas), a luz da volta (por baixo das casas), o SVG das casas e o SVG
+   dos personagens (separado: a caminhada não repinta as casas). Só transform e opacity
+   animam; o ambiente para com a carta, a pausa e a aba oculta, e some com menos movimento.
+   Nenhuma peça do ambiente sai da moldura (a trava de transbordo mede cada uma). */
+#modal-jogo-trilha {
+  --jogo-moldura: #6B4A2E; --jogo-moldura-sombra: rgba(40,24,10,.28); --jogo-mundo-chao: #7FAE6A;
+  --jogo-traco: #5A4433; --jogo-base: #FBF4E2; --jogo-sombra-casa: rgba(52,36,24,.34);
+  --jogo-m-a0: #FFE1D6; --jogo-m-a1: #DCEBFF; --jogo-m-a2: #D6F3E6; --jogo-m-a3: #FDE3EE;
+  --jogo-m-desafio: #E9E0FF; --jogo-m-atalho: #FFEFC2; --jogo-m-sorte: #FFF8E6; --jogo-m-descanso: #ECE6FB; --jogo-m-duelo: #E3EEFA; --jogo-m-largada: #3B2A4A;
+  --jogo-madeira: #C9995A; --jogo-madeira-2: #8A5A2B; --jogo-ouro: #FFC233; --jogo-ouro-traco: #8A5A00;
+  --jogo-placa: #F3DFAE; --jogo-seta-mundo: #FFFDF2; --jogo-seta-mundo-sombra: rgba(58,36,18,.9);
+  --jogo-ponte-chao: #8A5A2B; --jogo-ponte-tabua-m: #D9AE72; --jogo-ponte-corda: #5A3A1E; --jogo-ponte-luz: #FFE27A;
+  --jogo-bicho-traco: #3B2A4A; --jogo-raposa: #F28A3C; --jogo-raposa-orelha: #5A3A2A; --jogo-bicho-claro: #FFF4E2; --jogo-coruja: #9A7658; --jogo-coruja-2: #7A5A44;
+  --jogo-coruja-peito: #E6CFA8; --jogo-bico: #FFB300; --jogo-branco: #FFFFFF;
+  --jogo-amb-vaga: rgba(255,251,208,1); --jogo-amb-vaga-2: rgba(255,236,130,.7); --jogo-amb-aura: rgba(255,244,200,.55); --jogo-amb-aura-2: rgba(236,170,255,.28);
+  --jogo-amb-branco: rgba(255,255,255,.92); --jogo-amb-branco-2: rgba(255,255,255,.55); --jogo-amb-agua: rgba(255,255,255,.85); --jogo-amb-folha: #E8A23A;
+  --jogo-amb-sombra: rgba(30,40,70,.20); --jogo-amb-fumaca: rgba(255,255,255,.8); --jogo-amb-passaro: #3B2A4A;
+  --jogo-luz-tarde-1: rgba(255,122,60,.22); --jogo-luz-tarde-2: rgba(255,170,80,.10); --jogo-luz-tarde-3: rgba(120,60,140,.16);
+  --jogo-luz-noite-1: rgba(30,40,110,.25); --jogo-luz-noite-2: rgba(16,26,70,.22);
+  --jogo-curva-estalo: cubic-bezier(.3, 1.6, .5, 1); --jogo-curva-sai: cubic-bezier(.2, .8, .2, 1);
+  --jogo-aviso-borda: #3B2A4A; --jogo-selo-visto: #FFC233; --jogo-selo-aqui: #FF7A59; --jogo-selo-trilho: #F0E2C4;
+}
+#modal-jogo-trilha .jt-mundo { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; }
+#modal-jogo-trilha .jt-moldura { position: relative; overflow: hidden; border-radius: 22px; background: var(--jogo-mundo-chao); box-shadow: 0 0 0 4px var(--jogo-moldura), 0 8px 22px var(--jogo-moldura-sombra); }
+#modal-jogo-trilha .jt-mundo-pintura { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+#modal-jogo-trilha .jt-amb, #modal-jogo-trilha .jt-luz, #modal-jogo-trilha .jt-festa-mundo { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#modal-jogo-trilha .jt-mundo-casas, #modal-jogo-trilha .jt-mundo-peoes { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#modal-jogo-trilha .jt-mundo-peoes { pointer-events: none; will-change: transform; }
+#modal-jogo-trilha .jt-mundo-peoes .jt-peao { pointer-events: auto; cursor: pointer; }
+/* a luz da volta: por baixo das casas, no máximo 25% mais escura (crítica, A7) */
+#modal-jogo-trilha .jt-luz { opacity: 0; transition: opacity 1.6s ease-out; }
+#modal-jogo-trilha .jt-moldura[data-luz="tarde"] .jt-luz { opacity: 1; background: linear-gradient(180deg, var(--jogo-luz-tarde-1), var(--jogo-luz-tarde-2) 55%, var(--jogo-luz-tarde-3)); }
+#modal-jogo-trilha .jt-moldura[data-luz="noite"] .jt-luz { opacity: 1; background: radial-gradient(120% 90% at 50% 40%, var(--jogo-luz-noite-1), var(--jogo-luz-noite-2)); }
+/* o ambiente: cada peça pequena; só transform e opacity */
+#modal-jogo-trilha .jt-amb i, #modal-jogo-trilha .jt-festa-mundo i { position: absolute; display: block; }
+#modal-jogo-trilha .jt-a-vaga { width: 1.1%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--jogo-amb-vaga) 0 28%, var(--jogo-amb-vaga-2) 42%, transparent 70%); animation: jt-a-vaga 11s ease-in-out infinite; }
+@keyframes jt-a-vaga { 0% { transform: translate(0, 0); opacity: .15; } 20% { opacity: 1; } 35% { transform: translate(140%, -160%); opacity: .5; } 55% { transform: translate(-60%, -260%); opacity: 1; } 80% { transform: translate(-190%, -90%); opacity: .35; } 100% { transform: translate(0, 0); opacity: .15; } }
+#modal-jogo-trilha .jt-a-aura { border-radius: 50%; background: radial-gradient(closest-side, var(--jogo-amb-aura), var(--jogo-amb-aura-2) 55%, transparent); animation: jt-a-aura 6s ease-in-out infinite; }
+@keyframes jt-a-aura { 0%, 100% { opacity: .35; transform: scale(.94); } 50% { opacity: 1; transform: scale(1); } }
+#modal-jogo-trilha .jt-a-brilho { width: 1.7%; height: .45%; border-radius: 50%; background: var(--jogo-amb-branco); animation: jt-a-brilho 3.4s ease-in-out infinite; }
+/* o brilho da água corre num sentido só, da cachoeira para o lago: o Rio lê como rio (crítica e ALTO 3 do parecer 1) */
+@keyframes jt-a-brilho { 0% { opacity: 0; transform: translateX(-60%) scaleX(.6); } 50% { opacity: .95; transform: translateX(20%) scaleX(1); } 100% { opacity: 0; transform: translateX(90%) scaleX(.6); } }
+#modal-jogo-trilha .jt-a-queda { overflow: hidden; border-radius: 30% 30% 45% 45%; }
+#modal-jogo-trilha .jt-a-queda b { position: absolute; left: 0; top: -100%; width: 100%; height: 200%; background: repeating-linear-gradient(180deg, transparent 0 9%, var(--jogo-amb-agua) 12% 17%, transparent 21% 25%); animation: jt-a-queda 1.5s linear infinite; }
+#modal-jogo-trilha .jt-a-queda b + b { opacity: .6; animation-duration: 2.1s; left: 22%; width: 78%; }
+@keyframes jt-a-queda { to { transform: translateY(50%); } }
+#modal-jogo-trilha .jt-a-nevoa { border-radius: 50%; background: radial-gradient(closest-side, var(--jogo-amb-branco), transparent); animation: jt-a-aura 3.6s ease-in-out infinite; }
+#modal-jogo-trilha .jt-a-folha { width: 1.1%; aspect-ratio: 2 / 1; border-radius: 0 100% 0 100%; background: var(--jogo-amb-folha); opacity: 0; animation: jt-a-folha 9s linear infinite; }
+@keyframes jt-a-folha { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 12% { opacity: .95; } 50% { transform: translate(260%, 700%) rotate(200deg); } 88% { opacity: .9; } 100% { transform: translate(-80%, 1500%) rotate(420deg); opacity: 0; } }
+#modal-jogo-trilha .jt-a-floco { width: .7%; aspect-ratio: 1; border-radius: 50%; background: var(--jogo-branco); opacity: 0; animation: jt-a-floco 8s linear infinite; }
+@keyframes jt-a-floco { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: .95; } 50% { transform: translate(-220%, 900%); } 90% { opacity: .85; } 100% { transform: translate(120%, 1900%); opacity: 0; } }
+/* nuvem e sombra de nuvem atravessam devagar SEM sair da moldura: entram e saem esmaecendo */
+#modal-jogo-trilha .jt-a-nuvem { width: 22%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, var(--jogo-amb-branco), var(--jogo-amb-branco-2) 60%, transparent); opacity: 0; animation: jt-a-nuvem 70s linear infinite; }
+@keyframes jt-a-nuvem { 0% { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateX(330%); opacity: 0; } }
+#modal-jogo-trilha .jt-a-sombra-nuvem { width: 46%; height: 30%; border-radius: 50%; background: radial-gradient(closest-side, var(--jogo-amb-sombra), transparent); opacity: 0; animation: jt-a-sombra 95s linear infinite; }
+@keyframes jt-a-sombra { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(110%); opacity: 0; } }
+#modal-jogo-trilha .jt-a-fumaca { width: 1.6%; aspect-ratio: 1; border-radius: 50%; background: var(--jogo-amb-fumaca); opacity: 0; animation: jt-a-fumaca 5s ease-out infinite; }
+@keyframes jt-a-fumaca { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 20% { opacity: .8; } 100% { transform: translate(90%, -420%) scale(1.9); opacity: 0; } }
+#modal-jogo-trilha .jt-a-passaro { width: 2.2%; aspect-ratio: 2 / 1; opacity: 0; animation: jt-a-passaro 26s linear infinite; }
+#modal-jogo-trilha .jt-a-passaro::before, #modal-jogo-trilha .jt-a-passaro::after { content: ""; position: absolute; top: 0; width: 50%; height: 100%; border-top: 2.5px solid var(--jogo-amb-passaro); border-radius: 50% 50% 0 0; }
+#modal-jogo-trilha .jt-a-passaro::before { left: 0; }
+#modal-jogo-trilha .jt-a-passaro::after { right: 0; }
+@keyframes jt-a-passaro { 0% { transform: translate(0, 0); opacity: 0; } 4% { opacity: .9; } 46% { transform: translate(2300%, -500%); opacity: .9; } 50%, 100% { transform: translate(2400%, -540%); opacity: 0; } }
+#modal-jogo-trilha .jt-a-cintila { width: 1.2%; aspect-ratio: 1; background: var(--jogo-branco); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: jt-a-cintila 4.2s ease-in-out infinite; }
+@keyframes jt-a-cintila { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+#modal-jogo-trilha .jt-a-cintila.jt-uma { width: 2%; animation: jt-a-cintila 1s ease-out 1 both; }
+/* o mundo para quando a criança pensa: carta, pausa e aba oculta; e some com menos movimento */
+#modal-jogo-trilha .jt-amb-parado .jt-amb i, #modal-jogo-trilha .jt-amb-parado .jt-amb b, #modal-jogo-trilha .jt-amb-parado .jt-peao-halo { animation-play-state: paused; }
+#modal-jogo-trilha .jt-menos-movimento .jt-amb i:not(.jt-a-aura), #modal-jogo-trilha .jt-menos-movimento .jt-amb b { display: none; }
+#modal-jogo-trilha .jt-menos-movimento .jt-amb .jt-a-aura { animation: none; opacity: .7; }
+@media (prefers-reduced-motion: reduce) {
+  #modal-jogo-trilha .jt-amb i:not(.jt-a-aura), #modal-jogo-trilha .jt-amb b { display: none; }
+  #modal-jogo-trilha .jt-amb .jt-a-aura { animation: none; opacity: .7; }
+}
+/* as casas do mundo: base de pedra clara com traço de tinta; cor e forma da categoria */
+#modal-jogo-trilha .jt-m-casas, #modal-jogo-trilha .jt-m-pontes, #modal-jogo-trilha .jt-m-setas { filter: url(#jt-tinta); }
+#modal-jogo-trilha .jt-m-sombra { fill: var(--jogo-sombra-casa); }
+#modal-jogo-trilha .jt-m-base { fill: var(--jogo-base); stroke: var(--jogo-traco); stroke-width: 2.6; }
+#modal-jogo-trilha .jt-m-miolo { opacity: .96; }
+#modal-jogo-trilha .jt-m-a0 { fill: var(--jogo-m-a0); }
+#modal-jogo-trilha .jt-m-a1 { fill: var(--jogo-m-a1); }
+#modal-jogo-trilha .jt-m-a2 { fill: var(--jogo-m-a2); }
+#modal-jogo-trilha .jt-m-a3 { fill: var(--jogo-m-a3); }
+#modal-jogo-trilha .jt-m-desafio { fill: var(--jogo-m-desafio); }
+#modal-jogo-trilha .jt-m-atalho { fill: var(--jogo-m-atalho); }
+#modal-jogo-trilha .jt-m-sorte { fill: var(--jogo-m-sorte); }
+#modal-jogo-trilha .jt-m-descanso { fill: var(--jogo-m-descanso); }
+#modal-jogo-trilha .jt-m-duelo { fill: var(--jogo-m-duelo); }
+#modal-jogo-trilha .jt-m-largada { fill: var(--jogo-m-largada); }
+#modal-jogo-trilha .jt-m-ouro { fill: var(--jogo-ouro); stroke: var(--jogo-ouro-traco); stroke-width: 1.2; }
+#modal-jogo-trilha .jt-m-madeira { fill: var(--jogo-madeira); stroke: var(--jogo-traco); stroke-width: 1.6; }
+#modal-jogo-trilha .jt-m-madeira2 { fill: var(--jogo-madeira-2); stroke: var(--jogo-traco); stroke-width: 1.6; }
+#modal-jogo-trilha .jt-bau-estrelas { opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .5s; }
+#modal-jogo-trilha .jt-bau-tampa { transition: transform .35s var(--jogo-curva-estalo); transform-origin: -17px -17px; }
+#modal-jogo-trilha .jt-casa.jt-bau-aberto .jt-bau-tampa { transform: rotate(-32deg); }
+#modal-jogo-trilha .jt-casa.jt-bau-aberto .jt-bau-estrelas { opacity: 1; transform: none; }
+#modal-jogo-trilha .jt-casa-mundo { cursor: pointer; }
+#modal-jogo-trilha .jt-casa-mundo .jt-t-acesa { fill: none; stroke-width: 7; }
+#modal-jogo-trilha .jt-casa-mundo.jt-acesa .jt-t-acesa { opacity: 1; fill-opacity: 0; stroke-width: 7; }
+#modal-jogo-trilha .jt-casa.jt-tocou .jt-m-ficha { animation: jt-m-toque 300ms cubic-bezier(.3, 1.6, .5, 1); transform-box: fill-box; transform-origin: center; }
+@keyframes jt-m-toque { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+#modal-jogo-trilha .jt-m-placa rect { fill: var(--jogo-placa); stroke: var(--jogo-traco); stroke-width: 2.4; }
+#modal-jogo-trilha .jt-m-placa text, #modal-jogo-trilha .jt-m-nome text { font-family: var(--jogo-fonte-titulo); font-weight: 800; fill: var(--jogo-tinta); }
+#modal-jogo-trilha .jt-m-setas .jt-t-seta { stroke: var(--jogo-seta-mundo); stroke-width: 4.4; opacity: .9; }
+#modal-jogo-trilha .jt-m-seta-s { fill: none; stroke: var(--jogo-seta-mundo-sombra); stroke-width: 8.6; stroke-linecap: round; stroke-linejoin: round; }
+#modal-jogo-trilha .jt-segredo { fill: transparent; cursor: pointer; }
+/* as pontes do mundo */
+#modal-jogo-trilha .jt-ponte-mundo .jt-t-ponte-deck { fill: none; stroke: var(--jogo-ponte-chao); stroke-width: 27; stroke-linecap: butt; }
+#modal-jogo-trilha .jt-m-tabua { fill: none; stroke: var(--jogo-ponte-tabua-m); stroke-width: 9; stroke-linecap: round; }
+#modal-jogo-trilha .jt-m-corda { fill: none; stroke: var(--jogo-ponte-corda); stroke-width: 3; stroke-linecap: round; }
+#modal-jogo-trilha .jt-m-ponte-luz { fill: none; stroke: var(--jogo-ponte-luz); stroke-width: 38; stroke-linecap: round; opacity: 0; transition: opacity .25s; }
+#modal-jogo-trilha .jt-ponte-mundo { opacity: 1; }
+#modal-jogo-trilha .jt-ponte-mundo.jt-ponte-acesa .jt-m-ponte-luz { opacity: .55; }
+/* os personagens: o pedestal com a cor e a forma do papel, o bicho (ou o boneco) e o nome */
+#modal-jogo-trilha .jt-m-pedestal { stroke: var(--jogo-bicho-traco); stroke-width: 2.6; }
+#modal-jogo-trilha .jt-peao-mundo .jt-peao-halo { opacity: 0; transform-box: fill-box; transform-origin: center; }
+#modal-jogo-trilha .jt-peao-mundo.jt-da-vez .jt-peao-halo { opacity: .95; animation: jt-m-halo 2.4s ease-in-out infinite; }
+@keyframes jt-m-halo { 0%, 100% { transform: scale(1); opacity: .95; } 50% { transform: scale(1.12); opacity: .45; } }
+#modal-jogo-trilha .jt-menos-movimento .jt-peao-mundo.jt-da-vez .jt-peao-halo { animation: none; }
+@media (prefers-reduced-motion: reduce) { #modal-jogo-trilha .jt-peao-mundo.jt-da-vez .jt-peao-halo { animation: none; } }
+#modal-jogo-trilha .jt-m-nome rect { fill: var(--jogo-branco); stroke-width: 2.4; }
+#modal-jogo-trilha .jt-b-tr { stroke: var(--jogo-bicho-traco); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+#modal-jogo-trilha .jt-b-pelo { fill: var(--jogo-raposa); }
+#modal-jogo-trilha .jt-b-orelha { fill: var(--jogo-raposa-orelha); }
+#modal-jogo-trilha .jt-b-claro { fill: var(--jogo-bicho-claro); }
+#modal-jogo-trilha .jt-b-penas { fill: var(--jogo-coruja); }
+#modal-jogo-trilha .jt-b-penas2 { fill: var(--jogo-coruja-2); }
+#modal-jogo-trilha .jt-b-peito { fill: var(--jogo-coruja-peito); }
+#modal-jogo-trilha .jt-b-bico { fill: var(--jogo-bico); }
+#modal-jogo-trilha .jt-b-olho { fill: var(--jogo-bicho-traco); }
+#modal-jogo-trilha .jt-b-brilho { fill: var(--jogo-branco); }
+#modal-jogo-trilha .jt-b-gola { stroke: var(--jogo-bicho-traco); stroke-width: 2; }
+#modal-jogo-trilha .jt-b-risco { fill: none; stroke: var(--jogo-bicho-traco); stroke-width: 2.6; stroke-linecap: round; }
+#modal-jogo-trilha .jt-m-zz { font-family: var(--jogo-fonte-titulo); font-weight: 800; fill: var(--jogo-bicho-traco); }
+/* a expressão: só olhos e boca trocam (vale também com menos movimento) */
+#modal-jogo-trilha .jt-b-feliz, #modal-jogo-trilha .jt-b-dorme, #modal-jogo-trilha .jt-b-riso, #modal-jogo-trilha .jt-b-o, #modal-jogo-trilha .jt-m-zz { display: none; }
+#modal-jogo-trilha [data-ex="feliz"] .jt-b-olhos, #modal-jogo-trilha [data-ex="dorme"] .jt-b-olhos, #modal-jogo-trilha [data-ex="feliz"] .jt-b-boca, #modal-jogo-trilha [data-ex="pensa"] .jt-b-boca { display: none; }
+#modal-jogo-trilha [data-ex="feliz"] .jt-b-feliz, #modal-jogo-trilha [data-ex="feliz"] .jt-b-riso, #modal-jogo-trilha [data-ex="dorme"] .jt-b-dorme, #modal-jogo-trilha [data-ex="dorme"] .jt-m-zz, #modal-jogo-trilha [data-ex="pensa"] .jt-b-o { display: inline; }
+#modal-jogo-trilha [data-ex="pensa"] .jt-b-olhos { transform: translate(1.6px, -2.2px); }
+/* o aviso de região, no alto do mundo, de uma linha */
+#modal-jogo-trilha .jt-aviso-mundo { position: absolute; left: 50%; top: 4%; max-width: 92%; transform: translate(-50%, -12px); background: var(--jogo-branco); color: var(--jogo-tinta);
+  border: 3px solid var(--jogo-aviso-borda); border-radius: 18px; padding: 4px 18px; font: var(--jogo-peso-forte) var(--jogo-l-texto)/1.2 var(--jogo-fonte-titulo);
+  opacity: 0; transition: opacity 220ms ease-out, transform 220ms ease-out; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modal-jogo-trilha .jt-aviso-mundo.visivel { opacity: 1; transform: translate(-50%, 0); }
+/* o painel do mundo: o dado grande no cartão da vez e no "Tirou" */
+#modal-jogo-trilha .jt-vez-mundo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+#modal-jogo-trilha .jt-dado-painel { flex: none; width: 84px; height: 84px; display: block; }
+#modal-jogo-trilha .jt-dado-painel[role="button"] { cursor: pointer; border-radius: 22px; }
+#modal-jogo-trilha .jt-dado-painel[role="button"]:active { transform: scale(.94); }
+#modal-jogo-trilha .jt-dado-painel:focus-visible { outline: 3px solid var(--jogo-tinta); outline-offset: 2px; }
+#modal-jogo-trilha .jt-selos { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+#modal-jogo-trilha .jt-selo { flex: 1 1 auto; white-space: nowrap; text-align: center; font-size: var(--jogo-l-apoio); color: var(--jogo-apoio); border-bottom: 4px solid var(--jogo-selo-trilho); padding-bottom: 2px; }
+#modal-jogo-trilha .jt-selo.visto { border-color: var(--jogo-selo-visto); color: var(--jogo-tinta); }
+#modal-jogo-trilha .jt-selo.aqui { border-color: var(--jogo-selo-aqui); border-bottom-width: 7px; font-weight: var(--jogo-peso-forte); }
+#modal-jogo-trilha .jt-selo.visto::before { content: "\2713\00a0"; }
+#modal-jogo-trilha .jt-selo.aqui::before { content: "\25CF\00a0"; color: var(--jogo-selo-aqui); }
+#modal-jogo-trilha .jt-meta-mundo { margin: 2px 0 0; font-size: var(--jogo-l-apoio); color: var(--jogo-apoio); text-align: center; }
+#modal-jogo-trilha .jt-mini-mundo { width: 26px; height: 25px; }
+/* tablet deitado baixo (1024 x 640): o painel mais estreito para o mundo crescer */
+@media (orientation: landscape) and (max-height: 700px) {
+  #modal-jogo-trilha .jt-com-mundo .jt-jogo { grid-template-columns: minmax(0, 1fr) 340px; }
+  #modal-jogo-trilha .jt-dado-painel { width: 68px; height: 68px; }
+}

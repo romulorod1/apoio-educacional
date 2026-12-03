@@ -595,9 +595,18 @@ const peao = (pag, k) => pag.evaluate(i => {
       const r = document.querySelector('#jogo-trilha .jt-casa[data-casa="' + casa + '"] [class^="jt-t-c-"]').getBoundingClientRect();
       const c = no.querySelector('.jt-t-peao').getBoundingClientRect();
       const cx = c.x + c.width / 2, cy = c.y + c.height / 2;
-      // o centro do peão dentro da casa dele, e o círculo dele sem passar da casa (folga de 2 px)
-      const dentro = cx > r.left && cx < r.right && cy > r.top && cy < r.bottom;
-      const cabe = c.left >= r.left - 2 && c.right <= r.right + 2 && c.top >= r.top - 2 && c.bottom <= r.bottom + 2;
+      /* No mundo (visual lúdico, 12-GAME-POLISH), o .jt-t-peao é o pedestal, e o
+       * personagem fica de pé na borda de cima da clareira para o símbolo da casa
+       * continuar à vista (M4 do parecer 2): o pedestal fica sobre a faixa de cima
+       * da casa (do topo menos um terço da altura até o centro) e não passa dela
+       * de lado mais que um décimo da largura (dois na mesma casa ficam a 21
+       * unidades do centro, como no protótipo aprovado; o veneno os põe a 34). Nos outros visuais, o centro do peão dentro da casa dele, e o
+       * círculo dele sem passar da casa (folga de 2 px). */
+      const mundo = !!no.closest('.jt-mundo');
+      const dentro = mundo ? cx > r.left && cx < r.right && cy > r.top - r.height / 3 && cy < r.top + r.height / 2
+        : cx > r.left && cx < r.right && cy > r.top && cy < r.bottom;
+      const cabe = mundo ? c.left >= r.left - r.width / 10 && c.right <= r.right + r.width / 10
+        : c.left >= r.left - 2 && c.right <= r.right + 2 && c.top >= r.top - 2 && c.bottom <= r.bottom + 2;
       return j.id + '@' + casa + ':' + (dentro ? 'dentro' : 'FORA') + (cabe ? '' : ',passa');
     });
   });
@@ -624,8 +633,12 @@ const peao = (pag, k) => pag.evaluate(i => {
   });
   prop('a estrada tem uma seta em cada vão (' + setas.n + ' de 28), e cada uma aponta para a casa seguinte (erradas: ' + (setas.erradas.join(', ') || 'nenhuma') + ')',
     setas.n === 28 && setas.erradas.length === 0, ['--envenenado-seta-para-tras']);
-  conf('a estrada contínua está desenhada (a borda e o leito, por baixo das casas)', await pag.evaluate(() => {
-    const b = document.querySelector('#jogo-trilha .jt-t-estrada'), c = document.querySelector('#jogo-trilha .jt-casa');
+  /* No mundo (lúdico), o caminho contínuo é a própria pintura: ela tem de ter
+   * carregado de verdade (1280 x 1024) e ficar por baixo das casas. */
+  conf('o caminho contínuo está desenhado (no mundo, a pintura carregada; fora dele, a borda e o leito), por baixo das casas', await pag.evaluate(() => {
+    const c = document.querySelector('#jogo-trilha .jt-casa'), pint = document.querySelector('#jogo-trilha .jt-mundo-pintura');
+    if (pint) return pint.complete && pint.naturalWidth === 1280 && pint.naturalHeight === 1024 && !!(pint.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const b = document.querySelector('#jogo-trilha .jt-t-estrada');
     return !!b && !!document.querySelector('#jogo-trilha .jt-t-estrada-borda') && !!(b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
   }), true);
   // a regra do acerto e do erro: só com o dado parado; e a ponte acende quando o dado cai no atalho
@@ -875,10 +888,12 @@ const peao = (pag, k) => pag.evaluate(i => {
   await semTransbordo(pag, '#modal-jogo-comecar .modal', 'o começar do modo teste a 1280 x 800');
   await clicar(pag, '#jogo-comecar');
   await esperar('a Trilha de teste abriu', () => aberto(pag, 'modal-jogo-trilha'), Boolean, 5000);
-  conf('a Trilha de teste mostra o selo Modo teste, o dado frontal e o peão N da Nath',
+  /* O teste abre no visual lúdico, que é o mundo: ali o personagem leva o nome
+   * escrito (a Nath é a coruja com "Nath"), no lugar da inicial do tabuleiro. */
+  conf('a Trilha de teste mostra o selo Modo teste, o dado frontal e o peão da Nath com o nome dela',
     [await texto(pag, '#jt-badge-teste'), await attr(pag, '#jt-dado-giro', 'data-modo'),
-     await pag.evaluate(() => Array.from(document.querySelectorAll('#jogo-trilha .jt-peao')).map(g => g.textContent.trim()).sort())],
-    ['Modo teste', 'frontal', ['N', 'T']]);
+     await pag.evaluate(() => Array.from(document.querySelectorAll('#jogo-trilha .jt-peao')).map(g => (g.querySelector('.jt-m-nome') || g).textContent.trim()).sort())],
+    ['Modo teste', 'frontal', ['Nath', 'Teste']]);
   await clicar(pag, '#jt-rolar');
   await esperar('o dado do teste parou', () => existe(pag, '#jt-tirou'), Boolean, 5000);
   const faceTeste = await pag.evaluate(() => ({

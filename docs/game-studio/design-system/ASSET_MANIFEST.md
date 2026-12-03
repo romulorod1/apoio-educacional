@@ -14,6 +14,16 @@ Nenhum asset de terceiros entrou nesta revisão. Nenhuma imagem foi baixada.
 
 Candidatos estudados e não usados: Kenney Board Game Info (CC0, `references/INDEX.md`, REF-10). Se algum dia entrar asset de fora, registre aqui a URL, a data, a licença do pacote e o SHA-256 do arquivo, e confira que a família visual combina com a gramática do `ART_DIRECTION.md`.
 
+## No app desde a etapa de Game Polish (03/12/2026, ramo `jogos/mundo-polimento`)
+
+| asset | arquivo no app | origem | licença | peso e memória | SHA-256 |
+|---|---|---|---|---|---|
+| cenário do mundo de aventura (paisagem), o baseline A aprovado | `arte/trilha-mundo-paisagem.webp` (1280 x 1024), no cache do service worker | o MESMO arquivo `prototipo/arte/A-paisagem.webp` descrito abaixo (gerado por IA em 02/12/2026, FLUX.2 klein 4B pelo Workers AI), copiado sem mudança | a da linha do cenário A, abaixo; aviso de IA: decisão do dono (documento 11, seção 10, item 6) | 341.296 bytes; 5,0 MB decodificada; o único arquivo novo no cache | `5af6d390314f1a1f8b2562cf518b820ce83ce70fece15a02e2dde4ba4122a518` (igual ao do protótipo) |
+| casas, pontes, setas, personagens (raposa e coruja), ambiente, marcos | gerados no `app.js` (SVG) e no `styles.css` (CSS) | portados do protótipo e desenhados no código | do projeto | sem arquivo | |
+| sons | Web Audio no `app.js` | sintetizados no aparelho | sem arquivo | | |
+
+Retrato: a pintura própria de retrato foi tentada em 03/12/2026 às 06:24 (klein 4B, esboço `r2.png`, prompt `A_livro2.txt`) e voltou HTTP 429, sem consumo (a franquia do dia ainda estava gasta). Enquanto não houver pintura própria, o retrato mostra a composição de paisagem inteira, sem esticar.
+
 ## Assets da rodada "mundo de aventura" (02 e 03/12/2026): NENHUM está no app
 
 São do protótipo em `games/trilha-de-cartas/evidence/concepts/mundo/prototipo/`. Só entram no app com a aprovação do dono, e a arte gerada por IA depende das decisões de licença e de aviso da seção 10 do `11-MUNDO-DE-AVENTURA.md`. **Aprovação de arte é do dono: nota de agente não aprova.**
