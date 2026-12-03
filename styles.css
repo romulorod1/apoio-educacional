@@ -5903,7 +5903,6 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-fala-calada .jt-pipa-caixa { display: none; }
 #modal-jogo-trilha .jt-com-mundo .jt-fala { position: relative; }
 #modal-jogo-trilha .jt-fala-calada .jt-balao { position: absolute; left: 0; top: 0; width: 100%; clip-path: inset(50%); pointer-events: none; }
-#modal-jogo-trilha .jt-mundo { position: relative; }
 #modal-jogo-trilha .jt-anuncio { position: absolute; left: 0; top: 0; width: 100%; clip-path: inset(50%); pointer-events: none; }
 #modal-jogo-trilha .jt-dado-interroga { font-family: var(--jogo-fonte-titulo); font-weight: var(--jogo-peso-forte); fill: var(--jogo-apoio); }
 /* o botão principal do mundo: coral mais escuro, branco a 4,5:1 (o coral claro dava cerca de 2,4:1) */
@@ -5958,10 +5957,10 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-menos-movimento .jt-m-vira, #modal-jogo-trilha .jt-menos-movimento .jt-b-olhos, #modal-jogo-trilha .jt-menos-movimento .jt-acena .jt-m-expr { animation: none; }
 #modal-jogo-trilha .jt-menos-movimento .jt-m-expr, #modal-jogo-trilha .jt-menos-movimento .jt-b-olhar { transition: none; }
 /* os números do caminho apagam quando o personagem pousa neles; aparecem um a um quando o dado para */
-#modal-jogo-trilha .jt-mundo-casas .jt-num-passo { transition: opacity 200ms ease-out; animation: jt-m-surge 200ms ease-out both; }
+#modal-jogo-trilha .jt-mundo-peoes .jt-num-passo { transition: opacity 200ms ease-out; animation: jt-m-surge 200ms ease-out both; }
 @keyframes jt-m-surge { from { opacity: 0; transform: translateY(4px); } }
-#modal-jogo-trilha .jt-mundo-casas .jt-num-passo.jt-pisado { opacity: 0; }
-#modal-jogo-trilha .jt-mundo-casas .jt-num-andando { animation: none; }
+#modal-jogo-trilha .jt-mundo-peoes .jt-num-passo.jt-pisado { opacity: 0; }
+#modal-jogo-trilha .jt-mundo-peoes .jt-num-andando { animation: none; }
 /* o destino antes da resposta é convite (tracejado); some devagar no erro */
 #modal-jogo-trilha .jt-casa-mundo .jt-t-acesa { stroke-dasharray: 10 7; transition: opacity 400ms ease-out; }
 /* o baú chama quando o dado o revela */

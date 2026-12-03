@@ -37893,7 +37893,7 @@
   /* O aviso no alto do mundo e o gesto do marco da região. Não seguram a vez: o dado já aceita o toque. */
   function avisoNoMundo(texto, marco) {
     var av = $('#jt-aviso-mundo'), mol = $('#jt-moldura'), anuncio = $('#jt-anuncio');
-    if (anuncio && texto) anuncio.textContent = texto;
+    if (anuncio && texto) { anuncio.textContent = ''; setTimeout(function () { anuncio.textContent = texto; }, 60); }
     if (av && texto) {
       clearTimeout(jogoTrilha.avisoTimer);
       av.textContent = texto;
@@ -37903,7 +37903,7 @@
     if (mol && marco && !menosMovimento()) {
       clearTimeout(jogoTrilha.marcoTimer);
       mol.removeAttribute('data-marco');
-      requestAnimationFrame(function () { mol.setAttribute('data-marco', marco); });
+      requestAnimationFrame(function () { requestAnimationFrame(function () { mol.setAttribute('data-marco', marco); }); });
       jogoTrilha.marcoTimer = setTimeout(function () { var m = $('#jt-moldura'); if (m) m.removeAttribute('data-marco'); }, 1300);
     }
   }
@@ -38001,7 +38001,7 @@
     if (contagem) contagem.innerHTML = sNum;
     if (festejar) tocarSom('acerto');
     var noPouso = function (passo, ip) {
-      var num = contagem && contagem.querySelector('[data-i="' + ip + '"]');
+      var num = !reduzir && contagem && contagem.querySelector('[data-i="' + ip + '"]');
       if (num) num.classList.add('jt-pisado');
       var casa = Jogos.casaDaPosicao(e, passo.casa);
       // a volta: passou pela largada (sem ser a chegada)
@@ -38011,7 +38011,7 @@
         if (mol) mol.setAttribute('data-luz', luzDaVolta(e));
         fitasDaLargada();
         var cas0 = $('#jogo-trilha .jt-casa[data-casa="0"]');
-        if (cas0 && !reduzir) { cas0.classList.remove('jt-tremula'); requestAnimationFrame(function () { cas0.classList.add('jt-tremula'); }); }
+        if (cas0 && !reduzir) { cas0.classList.remove('jt-tremula'); requestAnimationFrame(function () { requestAnimationFrame(function () { cas0.classList.add('jt-tremula'); }); }); setTimeout(function () { cas0.classList.remove('jt-tremula'); }, 1200); }
         avisoNoMundo(jogadorDaTrilha(lance.jogadorId).nome + ' completou a volta!', 'floresta');
         confeteNoMundo(16, 1000);
         tocarSom('volta');
@@ -38055,7 +38055,7 @@
               var bau = $('#jogo-trilha .jt-casa[data-casa="' + Jogos.casaDaPosicao(e, bauEm) + '"]');
               if (bau) bau.classList.add('jt-bau-aberto');
               var an = $('#jt-anuncio');
-              if (an) an.textContent = 'O baú abriu!';
+              if (an) { an.textContent = ''; setTimeout(function () { an.textContent = 'O baú abriu!'; }, 60); }
               tocarSom('bau');
             }, t + MOV_BAU_ESPERA));
             t += MOV_BAU_ESPERA + MOV_BAU;
@@ -38699,7 +38699,7 @@
       // a troca de vez: quem vai jogar acena (crítica 9.3, o momento mais repetido com dois alunos)
       if (!anim && !e.fim && jogoTrilha.vezVista !== undefined && jogoTrilha.vezVista !== e.vez && !menosMovimento()) {
         var noVez = $('#jt-peao-' + e.vez);
-        if (noVez) { noVez.classList.remove('jt-acena'); requestAnimationFrame(function () { noVez.classList.add('jt-acena'); }); setTimeout(function () { noVez.classList.remove('jt-acena'); }, 550); }
+        if (noVez) { noVez.classList.remove('jt-acena'); requestAnimationFrame(function () { requestAnimationFrame(function () { noVez.classList.add('jt-acena'); }); }); setTimeout(function () { noVez.classList.remove('jt-acena'); }, 600); }
       }
       jogoTrilha.vezVista = e.vez;
       // o dado parado há 8 s na vez de rolar balança uma vez (um convite, não um laço)
