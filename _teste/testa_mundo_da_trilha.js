@@ -24,6 +24,10 @@
  * só se viu). Sem veneno, tudo tem de passar, inclusive o lado de lá: o
  * comentário que cita uma região, o "Vale 8 casas" da carta e o "% 28" num
  * comentário NÃO podem ser acusados.
+ * Texto legítimo que precise de uma palavra de região fora da tabela (uma
+ * pergunta "Qual é o maior Rio do Brasil?" escrita no bloco dos jogos) é
+ * acusado: o texto do mundo vai para a tabela; o que não for do mundo ganha
+ * aqui uma exceção nomeada, com o motivo, e nunca um filtro largo.
  * Sai 0 quando passa, 1 quando reprova, 2 quando não consegue ler o que precisa.
  */
 'use strict';
@@ -56,7 +60,13 @@ const VENENOS = {
   '--envenenado-marco-sem-regiao': { alvo: 'marcos-do-css', trocas: [['css', '.jt-moldura[data-marco="vale"] .jt-marco-vale', '.jt-moldura[data-marco="lago"] .jt-marco-vale']] },
   '--envenenado-peca-sem-css': { alvo: 'pecas-do-css', trocas: [['app', "['caverna', 515, 222, 0, 58, 46]", "['gruta', 515, 222, 0, 58, 46]"]] },
   '--envenenado-token-mov-sem-definicao': { alvo: 'mov-usados-existem', trocas: [['css', 'transition: opacity var(--jogo-mov-aviso) ease-out, transform', 'transition: opacity var(--jogo-mov-avisa) ease-out, transform']] },
-  '--envenenado-token-mov-sem-uso': { alvo: 'mov-existentes-usados', trocas: [['css', 'animation: jt-m-respira var(--jogo-mov-respira) ease-in-out', 'animation: jt-m-respira 3.2s ease-in-out']] }
+  '--envenenado-placar-a-mao': { alvo: 'nomes-so-na-tabela', trocas: [['app', 'regiaoDaCasa(casa).emCurto', "'no Vale'"]] },
+  '--envenenado-id-dentro-de-texto': { alvo: 'nomes-so-na-tabela', trocas: [['app', "' completou a volta!', regiaoDaCasa(0).id);", "' completou a volta!', $('[data-r=floresta]') && regiaoDaCasa(0).id);"]] },
+  '--envenenado-crase-no-codigo': { alvo: 'sem-crase', trocas: [['app', '  function nomesDasRegioes() {', '  var semCrase = `Rio`;\n  function nomesDasRegioes() {']] },
+  '--envenenado-desafio-sem-espaco': { alvo: 'desafio-do-motor', trocas: [['app', "atalho: 'Atalho: a ponte corta caminho.',", "atalho: 'Atalho: a ponte corta caminho; o desafio, o dado +2.',"]] },
+  '--envenenado-placa-na-faixa-repetida': { alvo: 'placa-na-primeira-faixa', trocas: [['app', "a: 'à Floresta', de: 25, ate: 27 }", "a: 'à Floresta', de: 25, ate: 27, placa: [100, 100] }"]] },
+  '--envenenado-token-mov-fora-do-escopo': { alvo: 'mov-no-escopo', trocas: [['css', '  --jogo-mov-curto: 200ms; --jogo-mov-estalo', '}\n#modal-jogo-fim {\n  --jogo-mov-curto: 200ms; --jogo-mov-estalo']] },
+  '--envenenado-token-mov-sem-uso':{ alvo: 'mov-existentes-usados', trocas: [['css', 'animation: jt-m-respira var(--jogo-mov-respira) ease-in-out', 'animation: jt-m-respira 3.2s ease-in-out']] }
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -102,7 +112,7 @@ function numero(app, nome) {
  * regulares (a barra depois de operador ou de "return" abre uma). Devolve
  * [{ texto, pos }] e o código sem comentários (os comentários viram espaço). */
 function textosDoCodigo(cod) {
-  const textos = [];
+  const textos = [], crases = [];
   let semComent = '', i = 0, ultimo = '';
   while (i < cod.length) {
     const ch = cod[i], prox = cod[i + 1];
@@ -119,10 +129,12 @@ function textosDoCodigo(cod) {
       while (j < cod.length && cod[j] !== '\n') { if (cod[j] === '\\') { j += 2; continue; } if (cod[j] === '[') classe = true; else if (cod[j] === ']') classe = false; else if (cod[j] === '/' && !classe) break; j++; }
       semComent += cod.slice(i, j + 1); i = j + 1; ultimo = '/'; continue;
     }
+    /* a crase (template literal) este leitor não entende: o texto dentro dela escaparia, então ela é acusada */
+    if (ch === '`') crases.push(i);
     if (!/\s/.test(ch)) ultimo = ch;
     semComent += ch; i++;
   }
-  return { textos, semComent };
+  return { textos, semComent, crases };
 }
 /* O bloco dos jogos no app.js: do J1 até a seção seguinte. */
 function blocoDosJogos(app) {
@@ -162,6 +174,9 @@ function conferir(app, css) {
   add('regioes-completas', !incompletas.length, 'toda faixa de região tem ' + CAMPOS.join(', ') + ' (incompletas: ' + (incompletas.join(', ') || 'nenhuma') + ')');
   const semPar = regioes.filter(x => { const u = unicas.find(v => v.id === x.id); return ['nome', 'curto', 'em', 'emCurto', 'a'].some(k => x[k] !== u[k]); }).map(x => x.id + ' ' + x.de);
   add('regiao-repetida-igual', !semPar.length, 'a região que aparece em duas faixas (a Floresta da largada e da chegada) tem os mesmos nomes nas duas (diferentes: ' + (semPar.join(', ') || 'nenhuma') + ')');
+  /* regioesDoMundo() desenha a placa da primeira faixa de cada região: placa numa faixa repetida sumiria calada */
+  const placaPerdida = regioes.filter(x => x.placa && unicas.indexOf(x) < 0).map(x => x.id + ' ' + x.de);
+  add('placa-na-primeira-faixa', !placaPerdida.length, 'a placa de cada região está na primeira faixa dela, a que o mapa desenha (placa em faixa repetida: ' + (placaPerdida.join(', ') || 'nenhuma') + ')');
   const cobertura = Array.from({ length: N }, (_, i) => regioes.filter(x => i >= x.de && i <= x.ate).length);
   const buracos = cobertura.map((n, i) => n === 0 ? i : null).filter(x => x !== null), duplas = cobertura.map((n, i) => n > 1 ? i : null).filter(x => x !== null);
   add('regioes-cobrem', !buracos.length && !duplas.length, 'as regiões cobrem as casas 0 a ' + (N - 1) + ' uma vez cada (sem região: ' + (buracos.join(', ') || 'nenhuma') + '; em duas: ' + (duplas.join(', ') || 'nenhuma') + ')');
@@ -187,14 +202,19 @@ function conferir(app, css) {
   // B. o mundo mora num lugar só
   const B = blocoDosJogos(app);
   if (T.ini < B.ini || T.fim > B.fim) morrer('a tabela MUNDO_DA_TRILHA fora do bloco dos jogos');
-  const { textos, semComent } = textosDoCodigo(B.cod);
+  const { textos, semComent, crases } = textosDoCodigo(B.cod);
+  add('sem-crase', !crases.length, 'o bloco dos jogos não tem crase fora de comentário (o leitor desta prova não entende template literal; achadas: ' + crases.length + ')');
   const foraDaTabela = textos.filter(t => B.ini + t.pos < T.ini || B.ini + t.pos > T.fim);
-  /* o que denuncia uma cópia: o id ou o nome curto como texto inteiro, o nome
+  /* o que denuncia uma cópia: o id ou o nome curto como texto inteiro (com
+   * exato: "vale " com espaço é o verbo da carta), o id entre aspas, colchete ou igual dentro de um
+   * texto (um seletor [data-r="montanha"]), o "emCurto" do placar, o nome
    * dentro de um texto, e o pedaço do nome que o curto tira ("Encantado") */
   const termos = [];
   unicas.forEach(x => {
     termos.push({ re: new RegExp('^' + escRe(x.id) + '$'), qual: x.id });
+    termos.push({ re: new RegExp('(^|["\'=\\[])' + escRe(x.id) + '($|["\'\\]])'), qual: x.id });
     termos.push({ re: new RegExp('^' + escRe(x.curto) + '$'), qual: x.curto });
+    termos.push({ re: new RegExp('(^|[^\\wÀ-ú])' + escRe(x.emCurto) + '($|[^\\wÀ-ú])'), qual: x.emCurto });
     termos.push({ re: new RegExp('(^|[^\\wÀ-ú])' + escRe(x.nome) + '($|[^\\wÀ-ú])'), qual: x.nome });
     x.nome.split(' ').filter(w => x.curto.split(' ').indexOf(w) < 0).forEach(w => termos.push({ re: new RegExp('(^|[^\\wÀ-ú])' + escRe(w) + '($|[^\\wÀ-ú])'), qual: w }));
   });
@@ -203,7 +223,7 @@ function conferir(app, css) {
   add('nomes-so-na-tabela', !copias.length, 'nenhum texto do bloco dos jogos repete o id, o nome ou o pedaço do nome de uma região fora da tabela (' + foraDaTabela.length + ' textos olhados; cópias: ' + (copias.join('; ') || 'nenhuma') + ')');
   const vinteOito = (semComent.match(/%\s*28\b/g) || []).length;
   add('sem-28', vinteOito === 0, 'o bloco dos jogos não faz "% 28" (o mundo usa o tamanho da lista de centros, o motor Jogos.CASAS_DO_CIRCUITO): ' + vinteOito + ' achado(s)');
-  const desafioAMao = foraDaTabela.filter(t => /dado (\+|e mais) \d/.test(t.texto)).map(t => '"' + t.texto + '"');
+  const desafioAMao = foraDaTabela.filter(t => /dado\s*(\+|e mais|mais)\s*\d/.test(t.texto)).map(t => '"' + t.texto + '"');
   const doMotor = (semComent.match(/Jogos\.A_MAIS_NO_DESAFIO/g) || []).length;
   add('desafio-do-motor', !desafioAMao.length && doMotor >= 5, 'nenhum texto escreve o bônus do desafio à mão (' + (desafioAMao.join(', ') || 'nenhum') + ') e os textos do desafio leem Jogos.A_MAIS_NO_DESAFIO (' + doMotor + ' leituras, 5 ou mais)');
   const marcosCss = Array.from(new Set((css.match(/data-marco="([a-z]+)"/g) || []).map(s => s.slice(12, -1))));
@@ -221,6 +241,13 @@ function conferir(app, css) {
   const usadosSemDef = movUso.filter(t => movDef.indexOf(t) < 0), defSemUso = movDef.filter(t => movUso.indexOf(t) < 0);
   add('mov-usados-existem', movUso.length > 0 && !usadosSemDef.length, 'todo token --jogo-mov-* usado no CSS existe (' + movUso.length + ' usados; sem definição: ' + (usadosSemDef.join(', ') || 'nenhum') + ')');
   add('mov-existentes-usados', movDef.length > 0 && !defSemUso.length, 'todo token --jogo-mov-* definido é usado (' + movDef.length + ' definidos; sem uso: ' + (defSemUso.join(', ') || 'nenhum') + ')');
+  /* o escopo: os tokens moram no bloco #modal-jogo-trilha, e toda regra que os usa está dentro dele (fora, a duração some calada) */
+  const regras = [];
+  css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, corpo) => { regras.push({ sel: sel.trim(), corpo }); return m; });
+  const defForaDoBloco = regras.filter(x => /--jogo-mov-[a-z0-9-]+\s*:/.test(x.corpo) && x.sel !== '#modal-jogo-trilha').map(x => x.sel.slice(0, 60));
+  const usoForaDoBloco = regras.filter(x => /var\(\s*--jogo-mov-/.test(x.corpo) && !x.sel.split(',').every(s => /^#modal-jogo-trilha\s/.test(s.trim()))).map(x => x.sel.slice(0, 60));
+  add('mov-no-escopo', movDef.length > 0 && !defForaDoBloco.length && !usoForaDoBloco.length, 'os tokens --jogo-mov-* são definidos só no bloco #modal-jogo-trilha e usados só dentro dele (definidos fora: ' +
+    (defForaDoBloco.join('; ') || 'nenhum') + '; usados fora: ' + (usoForaDoBloco.join('; ') || 'nenhum') + ')');
   return { r, M, foraDaTabela, textos };
 }
 
@@ -245,6 +272,7 @@ conf('os textos DA tabela são achados e ficam de fora da vigia ("no Vale Encant
   real.textos.some(t => t.texto === 'no Vale Encantado') && !real.foraDaTabela.some(t => t.texto === 'no Vale Encantado'), true);
 /* o lado de lá: o que NÃO pode ser acusado */
 const inocente = APP.replace('  function regioesDoMundo() {', "  // a Floresta e o Vale Encantado; 'floresta' num comentário; o dado + 2; x % 28\n  /* 'Montanha' e \"Rio\" em comentário de bloco */\n  function regioesDoMundo() {");
+conf('o controle do lado de lá é outro texto (a troca achou a âncora)', inocente !== APP, true);
 const rInocente = conferir(inocente, CSS);
 conf('comentário que cita região, o "dado + 2" e o "% 28" NÃO são acusados', rInocente.r.filter(x => !x.ok).map(x => x.id), []);
 conf('o "Vale " da carta ("Vale 8 casas") NÃO é região: existe no bloco e não é acusado', real.foraDaTabela.some(t => t.texto === 'Vale ') && real.r.find(x => x.id === 'nomes-so-na-tabela').ok, true);

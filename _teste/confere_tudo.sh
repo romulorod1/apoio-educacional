@@ -467,7 +467,8 @@ done
 roda "jogos (mundo da trilha)"                    node _teste/testa_mundo_da_trilha.js
 for v in lugar-de-outro-tipo regiao-com-buraco casa-por-cima-de-outra centro-a-menos placa-fora-da-pintura regiao-repetida-diferente \
          nome-de-regiao-fora selos-a-mao encantado-tirado-a-mao marco-escrito vinte-e-oito desafio-escrito desafio-e-mais \
-         marco-sem-regiao peca-sem-css token-mov-sem-definicao token-mov-sem-uso; do
+         marco-sem-regiao peca-sem-css token-mov-sem-definicao token-mov-sem-uso placar-a-mao id-dentro-de-texto \
+         crase-no-codigo desafio-sem-espaco placa-na-faixa-repetida token-mov-fora-do-escopo; do
   roda "jogos (mundo) --envenenado-$v" node _teste/testa_mundo_da_trilha.js --envenenado-$v
 done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco
