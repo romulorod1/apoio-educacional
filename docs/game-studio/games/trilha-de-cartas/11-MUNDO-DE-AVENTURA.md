@@ -2,6 +2,8 @@
 
 **Estado: o dono APROVOU o conceito A (Livro de aventuras), com a pintura de paisagem e a geometria que estão no protótipo, como baseline em 03/12/2026, e pediu que o tabuleiro não seja reformulado de novo.** Nada aqui está no app ainda. O `jogos.js` e o `app.js` não foram tocados. Nenhum PR, merge ou deploy. Ramo `jogos/trilha-tematica` (documentação, ferramentas e evidências). A etapa seguinte (polimento e implementação no app) é de outro agente e começa pela seção 10.
 
+**Nota da consolidação (03/12/2026):** o estado acima é o do dia da aprovação. O mundo entrou no app no PR #266 e o polimento no #267 (`12-GAME-POLISH.md`); o que ainda falta da seção 10 está no `../../ROADMAP.md`.
+
 Data: 02 e 03/12/2026. Base: o commit `9a573da` deste ramo (a trilha temática da rodada anterior, documento 10).
 
 **Resumo.** O tabuleiro da Trilha vira um mundo pintado (aquarela de livro infantil) em que o caminho nasce na própria pintura, no lugar exato das 28 casas; casas, personagens e interface ficam em vetor por cima, e a vida do cenário vem de 50 peças pequenas em CSS. Regras, pedagogia e configurações não mudam. Dois pareceres de crítico cego julgaram o salto qualitativo e não marginal (seções 8.2 e 8.5). O pedido de três direções distintas NÃO foi cumprido: só o A foi pintado; B e C ficaram como prompts prontos (seção 7). O que falta para o polimento está na seção 10.

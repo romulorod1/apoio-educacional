@@ -2,6 +2,8 @@
 
 **Estado: PROPOSTA, aguardando a aprovação do dono.** Nada aqui está no app. Nenhum PR, merge ou deploy foi feito. O ramo é `jogos/trilha-tematica` (só documentação e protótipo).
 
+**Nota da consolidação (03/12/2026):** este documento está na main e ficou como histórico. A proposta foi superada pelo mundo de aventura (`11-MUNDO-DE-AVENTURA.md`), cujo conceito A o dono aprovou e que está no app desde o PR #266.
+
 Data: 02/12/2026. Base: `origin/main` em `5264a10` (já com o ritmo do PR #265).
 
 ## 0. O pedido e a resposta em uma página

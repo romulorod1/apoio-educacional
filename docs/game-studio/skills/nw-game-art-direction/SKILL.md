@@ -27,7 +27,7 @@ Na revisão de 02/12/2026, as casas do lúdico passaram de cor cheia (7 matizes 
 ## Referências
 REF-05 (Monument Valley: paleta contida), REF-10 (Kenney: família coesa) em `references/INDEX.md`; `create-game-assets` e `gamedev-ui-designer` em `knowledge/EXTERNAL_SKILLS.md`.
 
-## Patamar "mundo ilustrado" (proposta de 03/12/2026; vale quando o dono aprovar)
+## Patamar "mundo ilustrado" (03/12/2026; o conceito A foi aprovado pelo dono como baseline, documento 11, seção 10, item 1, e está no app desde o PR #266, só no visual lúdico)
 
 Use quando o pedido for "mais lúdico", "mais bonito" ou "um mundo", e não só "mais legível". Fonte: `design-system/ART_DIRECTION.md` (seção "Novo patamar") e `games/trilha-de-cartas/11-MUNDO-DE-AVENTURA.md`.
 
@@ -60,3 +60,22 @@ Passa no checklist "é um mundo, ou é um tabuleiro temático?" do `ART_DIRECTIO
 - Marco é luz e movimento sobre o que já está pintado (a névoa da cachoeira, a aura da árvore do Vale, a luz na boca da caverna), nunca vetor decorativo novo; o único objeto novo é a fita de tinta na Largada, uma por volta.
 - O nome da região vai em placa de madeira desenhada no código, na entrada da região e longe das casas.
 - A luz da volta (tarde, noite) fica por baixo das casas, no máximo 25% mais escura.
+
+## Padrão de personagem e de mundo (consolidado em 03/12/2026)
+
+Derivado pela consolidação de `research/EXPANSAO-TRILHA.md` (seções 2.4 e 3.3 a 3.4) e `architecture/REUSO-MUNDOS-E-PERSONAGENS.md` (seções 1 a 3); a frente de pesquisa recomendou atualizar esta skill sem redigir o texto. É especificação proposta: nenhum bicho ou mundo novo foi feito.
+
+**Personagem: um bicho novo é só desenho.**
+- Declara: busto em vetor de partes dentro de 48 x 44 unidades (orelha ou casco até 14 acima), contorno escuro em toda a silhueta, uma cor de corpo, uma clara e no máximo uma de detalhe, nariz ou bico, e **três bocas** na mesma posição (neutra, sorriso aberto, "o").
+- Não declara: olhos (são o bloco compartilhado do motor, o que deixa toda expressão valer para todo bicho), animação, som, tamanho, posição, cor do jogador, texto.
+- Aceite: em cinza, a 44 px, distingue-se dos outros da tela de escolha; as cinco expressões funcionam sem ajustar os olhos; legível sobre as quatro regiões e nas três formas de base, com 3:1 contra a pintura; sem acessório que sugira gênero, idade ou "nível"; passa na revisão cega (`nw-game-visual-review`).
+- Bicho pintado em folha de quadros: não recomendado (multiplica o custo e perde a expressão compartilhada; documento 11, seção 4).
+
+**Mundo: mesma rota, pintura nova.**
+- Todo mundo usa **os mesmos 28 centros**: as provas de circuito e de posição continuam valendo e a partida guardada abre em qualquer mundo. Perda aceita: composições muito diferentes não cabem.
+- Declara: identidade (nome de até 3 palavras e uma premissa), paleta e material do caminho por região, pinturas de paisagem e de retrato próprias (até 500 kB cada, sem texto, nada sob as casas), quatro regiões na mesma divisão de casas, nome de cada lugar especial, pelo menos 7 segredos, até 50 peças de ambiente (14 por região) do vocabulário comum, a luz das voltas, a narrativa e a linha de créditos com o uso de IA.
+- **Não declara** regra, tipo ou posição de casa, pontes, ritmo nem pontuação.
+- Aceite: as cinco provas do documento 11 (encaixe das 28 casas, cinza, retrato e paisagem, peso, tempo de quadro), a revisão cega e a **prova da troca** (a mesma partida gravada dá os mesmos lances nos dois mundos).
+- Peso: cabem dois mundos com paisagem e retrato no teto de 1,5 MB do jogo (`REUSO-MUNDOS-E-PERSONAGENS.md`, seção 8, INFERÊNCIA supondo o mesmo peso da pintura atual).
+
+**Aviso de IA.** Os termos do modelo proíbem apresentar a pintura como inteiramente feita por humano (documento 11, seções 2.3 e 10, item 6). O app ainda não tem a linha de créditos: decisão aberta no `ROADMAP.md`.
