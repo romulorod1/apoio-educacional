@@ -112,3 +112,18 @@ Objetivo comum: a criança vê onde está o peão, para onde vai, de quem é a v
 - Aprender na ação: REF-06.
 - Ícones coerentes e licença livre: REF-10.
 - Sem leitura direta do visual de nenhum jogo, nada aqui substitui olhar as imagens e testar com a criança.
+
+## REF-11 a REF-16. Mundos de jogo estudados na rodada "mundo de aventura" (03/12/2026)
+
+Mesmas regras: só link e anotação própria; nenhuma imagem baixada nem vista por ferramenta; nada de arte, nome, personagem ou forma característica é copiado. **Nenhum nome desta lista entra em prompt de geração de imagem.** O detalhe está em `games/trilha-de-cartas/11-MUNDO-DE-AVENTURA.md`, seção 2.2.
+
+| ref | jogo | fonte lida | princípio transferível | evitar |
+|---|---|---|---|---|
+| REF-11 | Mario Party (tabuleiros) | wiki de fãs e análise de fã; nenhuma entrevista de desenvolvedor achada | o tabuleiro é um lugar de tema único e o caminho é feito do material dele; a chegada é visível | personagens, minijogos, casa que tira progresso |
+| REF-12 | Candy Crush Saga (mapa) | duas matérias da pocketgamer.biz com a equipe de arte | estilo com regra escrita; paleta por região; o mapa muda com o avanço | travar a criança numa fase; monetização no mapa |
+| REF-13 | Rayman Origins e Legends | matéria da CGW e artigo da Game Developer; a palestra da GDC só teve a descrição lida | pintura à mão como base; peças separadas para animar; biblioteca de padrões | deformação por esqueleto; traço e personagens |
+| REF-14 | Super Mario Bros. Wonder | três partes da entrevista oficial com os desenvolvedores | a animação comunica o estado do personagem; corpo no sentido do movimento e rosto para a câmera; detalhe para quem olha de perto | mapa livre em 3D; personagens |
+| REF-15 | Kingdom Rush (o original) | artigo de 2013 e matéria sobre o processo do estúdio; nada achado sobre o Origins | rota antes da arte; poucos pontos fixos junto ao caminho | densidade de detalhe animado |
+| REF-16 | Kenney, Hexagon Pack | `License.txt` do próprio pacote (CC0), baixado de https://opengameart.org/content/hexagon-pack-310x | pacote pronto dá família coesa e limpa em uma tarde | usado só no conceito D, que perdeu a comparação: lê como tabuleiro de ladrilhos, não como mundo |
+
+Síntese (INFERÊNCIA): os cinco apontam para a mesma ordem de trabalho que as skills de nível: **rota primeiro, pintura em volta depois, vida em peças pequenas por cima.** Foi a ordem adotada.

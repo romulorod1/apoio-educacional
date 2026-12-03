@@ -26,3 +26,31 @@ Na revisão de 02/12/2026, as casas do lúdico passaram de cor cheia (7 matizes 
 
 ## Referências
 REF-05 (Monument Valley: paleta contida), REF-10 (Kenney: família coesa) em `references/INDEX.md`; `create-game-assets` e `gamedev-ui-designer` em `knowledge/EXTERNAL_SKILLS.md`.
+
+## Patamar "mundo ilustrado" (proposta de 03/12/2026; vale quando o dono aprovar)
+
+Use quando o pedido for "mais lúdico", "mais bonito" ou "um mundo", e não só "mais legível". Fonte: `design-system/ART_DIRECTION.md` (seção "Novo patamar") e `games/trilha-de-cartas/11-MUNDO-DE-AVENTURA.md`.
+
+### Receita do cenário pintado (pipeline)
+
+1. **Geometria primeiro.** Uma tabela de centros das casas num plano fixo (na Trilha: 28 centros em 1000 x 800). Ela desenha o esboço, posiciona as casas e define a curva do personagem.
+2. **Esboço com cara de pintura tosca:** chão colorido por região, água, marcos como manchas, o caminho fino, irregular e sem contorno, uma elipse chata e clara por casa.
+3. **Prompt de EDIÇÃO em três blocos.** TRAVAS ("Repaint the reference image... Keep EXACTLY the same composition", o que cada forma do esboço fixa). MUNDO (o que cada mancha de cor vira e de que material é o caminho em cada região). ESTILO (a única parte que muda entre conceitos). Sempre fechar com as exclusões: sem texto, letra, número, interface, pessoa, nada em cima das casas.
+4. **Dois ou três candidatos** e escolha por mosaico. Não há semente.
+5. **Conferir o encaixe** com as casas por cima, nos tamanhos reais de tela.
+6. **Entregar** em WebP, uma pintura por composição (paisagem e retrato são duas pinturas, do mesmo esboço esticado).
+7. **Registrar** cada geração (modelo, prompt, referência, consumo) e lançar o asset no `ASSET_MANIFEST.md`.
+
+### O que deu errado e não deve se repetir
+
+- Prompt que DESCREVE a cena faz o modelo ignorar o traçado. Para travar geometria, só prompt de edição.
+- Repintar o resultado anterior degrada. Volte sempre ao esboço.
+- Caminho largo e contornado no esboço vira tubo ("faixa sobreposta").
+- Vetor decorativo por cima de pintura parece sujeira.
+- Modelo novo: confira o consumo na primeira chamada. Um modelo maior gastou a franquia do dia numa imagem.
+- Só o FLUX.2 klein 4B tem licença de uso comercial (Apache 2.0). O klein 9B é não comercial.
+- Nunca nome de jogo, estúdio, personagem ou artista no prompt.
+
+### Critério novo
+
+Passa no checklist "é um mundo, ou é um tabuleiro temático?" do `ART_DIRECTION.md`, e passa por um crítico cego que responde "é só marginalmente mais bonito?" (skill `nw-game-visual-review`).

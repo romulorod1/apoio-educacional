@@ -229,6 +229,10 @@ var ARQUIVOS = [
    * do sistema. */
   './letras/Baloo2-latin.woff2',
   './letras/Nunito-latin.woff2',
+  /* O mundo de aventura da Trilha (visual lúdico): a pintura do cenário, WebP
+   * de 341 kB (gerada com IA, origem e licença em docs/game-studio/design-system/
+   * ASSET_MANIFEST.md). Fora da lista, a Trilha sem sinal abriria sem o mundo. */
+  './arte/trilha-mundo-paisagem.webp',
   './app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

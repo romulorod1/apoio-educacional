@@ -144,3 +144,33 @@ Objetivo do tabuleiro: a criança olha e sabe onde está o peão, para onde vai,
 | 12 | Mecânica serve à experiência (S04) | Cada mudança liga-se a uma experiência desejada e se confirma jogando |
 
 Fontes não acessadas ou só em parte: S03 (paga), S05 (ERIC e editora falharam; resumo de segunda mão), S04 (só o resumo), S13 (editora redirecionou; resumo de busca).
+
+## F. Fontes da rodada "mundo de aventura" (02 e 03/12/2026)
+
+O detalhe de cada uma (o que a página diz, o princípio tirado e o que não copiar) está em `games/trilha-de-cartas/11-MUNDO-DE-AVENTURA.md`, seção 2. Aqui fica o índice, para a próxima rodada não pesquisar de novo. LIDO = a página foi aberta por um agente com leitura de página; nenhuma imagem foi vista.
+
+| # | tema | URL | estado | princípio em uma linha |
+|---|---|---|---|---|
+| S14 | ilustração de livro como direção de jogo | https://news.xbox.com/en-us/?p=4396 | LIDO | uma referência de ilustração única para mundo, casas e personagens |
+| S15 | aquarela pintada à mão em jogo | https://gamedeveloper.com/design/q-a-hand-painting-the-watercolor-world-of-i-dordogne-i- | LIDO | o fundo pintado fica parado; a vida vem de peças pequenas por cima |
+| S16 | mapa de saga e ritmo | https://gamedeveloper.com/design/gummy-drop-rethinking-the-saga-map | LIDO | o mapa controla ritmo, não só marca progresso |
+| S17 | mapa que evolui | http://www.pocketgamer.biz/how-saga-adventures-make-candy-crush-a-living-breathing-universe/ | LIDO | o mapa é desenhado para caber nos níveis, e muda com o avanço |
+| S18 | arte com regra escrita e paleta por estação | https://www.pocketgamer.biz/the-secret-ingredients-behind-the-art-of-candy-crush-saga/ | LIDO | cada região com paleta própria |
+| S19 | tabuleiro como objeto de tema único | https://www.mariowiki.com/Peach's_Birthday_Cake | LIDO (wiki) | o caminho é feito do material do lugar |
+| S20 | parallax | https://www.slynyrd.com/blog/2019/11/12/pixelblog-23-parallax-scrolling | LIDO | o parallax só convence se a cena parada já tem profundidade |
+| S21 | folha de sprites em CSS | https://joshwcomeau.com/animation/sprites | LIDO | `steps()` para laços curtos em peças pequenas |
+| S22 | linguagem de formas de personagem | https://rocketbrush.com/blog/shape-language-in-game-character-design-how-to-make-characters-readable-and-consistent | LIDO (não trata de criança) | forma redonda é amigável; a silhueta decide; testar em cinza |
+| S23 | guia visual | https://gamedeveloper.com/design/6-elements-of-visual-guidance | LIDO | contraste de saturação e brilho destaca o que importa |
+| S24 | indicar o que é interativo | https://gameaccessibilityguidelines.com/give-a-clear-indication-that-interactive-elements-are-interactive/ | LIDO | um padrão único e consistente para o interativo |
+| S25 | memória de imagem decodificada | https://imagecompressor.com/blog/how-browsers-handle-images | LIDO (blog) | largura x altura x 4 bytes; o orçamento é em pixels |
+| S26 | limite de decodificação do Chrome | https://codereview.chromium.org/220993003/ | LIDO (2014) | proporcional à memória do aparelho, sem número fixo |
+| S27 | `will-change` e contagem de camadas | https://developer.mozilla.org/en-US/docs/Web/CSS/will-change e https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count | LIDO | último recurso; cada camada custa memória |
+| S28 | expressão e animação de personagem | https://www.nintendo.com/sg/interview/aqmx/02.html e `/04.html` | LIDO | a animação comunica o estado; corpo no sentido do movimento, rosto para a câmera |
+| S29 | arte pintada direto no jogo | https://www.cgw.com/Publications/CGW/2012/Volume-35-Issue-5-Aug-Sept-2012-/Fine-Tooning.aspx | LIDO | pintura como base, peças separadas para animar |
+| S30 | processo de mapa (rota antes da arte) | https://gameworldobserver.com/?p=888 e https://www.gamedeveloper.com/design/kingdom-rush---the-wonderful-campaign-level-design | LIDO | ideia, rota, esboço, teste e só então arte final |
+| S31 | licença do FLUX.2 klein 4B | https://huggingface.co/black-forest-labs/FLUX.2-klein-4B | LIDO | Apache 2.0. O klein 9B é NÃO comercial: não usar |
+| S32 | termos da BFL | https://bfl.ai/legal/terms-of-service | LIDO | não reivindicam a saída; proíbem dizer que é inteiramente feita por humano |
+| S33 | Workers AI: conteúdo do cliente | https://developers.cloudflare.com/workers-ai/platform/privacy/ | LIDO | entradas e saídas são do cliente; não treinam com elas |
+| S34 | narrativa ambiental | https://gamedesignskills.com/game-design/environmental-storytelling/ | NÃO ACESSADA (403) | sem princípio extraído |
+
+Não achado: entrevista de quem desenhou os tabuleiros do Mario Party; iluminação e camadas do Rayman Legends; qualquer fonte sobre Rayman Adventures; o caminho pintado do Kingdom Rush Origins.

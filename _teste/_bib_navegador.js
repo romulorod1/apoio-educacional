@@ -55,7 +55,7 @@ const TIPOS = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8', '.webp': 'image/webp',
   /* O leitor de PDF (C14) é módulo e WebAssembly: o navegador recusa módulo
    * servido como application/octet-stream, e o GitHub Pages manda os dois
    * com o tipo certo. */

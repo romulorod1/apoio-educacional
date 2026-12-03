@@ -19,3 +19,19 @@ Bonito no mockup e quebrado na tela real; simplificar tirando informação neces
 
 ## Referências
 `templates/VISUAL_REVIEW.md`, `games/trilha-de-cartas/07-REVISAO-FINAL.md` (exemplo), skill externa `gamedev-reviewer` (lida em parte).
+
+## Revisão de conceitos antes do protótipo (acrescentado em 03/12/2026)
+
+Quando o pedido é de salto de qualidade ("não aceite um tabuleiro apenas marginalmente mais bonito"), a revisão acontece DUAS vezes:
+
+1. **Antes de escolher:** ao menos três conceitos visualmente distintos, cada um com a tela inteira em paisagem e em retrato e uma prancha de detalhe (casas, personagens, paleta, técnica). Um crítico cego (só os PNGs, os princípios do app e o pedido literal do dono; sem código e sem o raciocínio do autor) responde três perguntas: algum é só marginalmente mais bonito que o anterior? qual a ordem? o que falta para ser um mundo? O parecer entra no documento **sem edição**.
+2. **Depois do protótipo:** o mesmo tipo de crítico vê só os prints novos, as folhas de quadros das gravações e o antes no mesmo tamanho.
+
+Regras:
+- Inclua o "antes" (o tabuleiro da main e a rodada anterior) na mesma prancha: sem base de comparação o crítico elogia tudo.
+- Inclua um conceito feito por outra técnica (por exemplo, pacote de sprites pronto), para a comparação não ser entre três variações da mesma ideia.
+- Animação se revisa por gravação ou folha de quadros, nunca por print parado.
+- Parecer de modelo não é opinião de criança. A matriz registra a origem da nota; o playtest com a professora continua sendo o que valida.
+- O que o crítico reprovar e não for corrigido fica listado como pendência, com o motivo.
+- Tamanho de texto se MEDE, não se estima no olho: a trava do print informa o menor texto visível em px de tela (HTML pelo estilo; SVG pelo tamanho vezes a escala da tela) e quem é ele. Em mapa com `viewBox` o texto encolhe com a tela; o tamanho precisa depender da escala (piso de 12,5 px). Acrescentado em 03/12/2026: o crítico estimou 9 a 10 px a 1024 x 640; depois do conserto a trava mediu 12,9 px.
+- Ao conferir transbordo, inclua o estado com tudo aberto ao mesmo tempo (legenda, regra, balão) na menor tela: foi esse estado que revelou o balão empurrado para fora da tela a 1024 x 640.

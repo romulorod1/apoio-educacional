@@ -37051,6 +37051,7 @@
   function trilhaFechou() {
     if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.anim.timers.forEach(clearTimeout); jogoTrilha.anim = null; }
     if (jogoTrilha) guardarPartida(jogoTrilha.partida);
+    pararObservadorDoMundo();
     jogoTrilha = null;
     tirarConfete();
     setTimeout(atualizarBlocoJogar, 0);
@@ -37070,6 +37071,12 @@
       if (jogoTrilha && jogoTrilha.engolir && Date.now() - jogoTrilha.engolir < 700) { ev.stopPropagation(); ev.preventDefault(); }
       if (jogoTrilha) jogoTrilha.engolir = false;
     }, true);
+    /* A aba oculta (o tablet apagou, ela trocou de app): o ambiente para e o som
+     * dorme; volta como estava (12-GAME-POLISH, seção 8). */
+    document.addEventListener('visibilitychange', function () {
+      raiz.classList.toggle('jt-amb-parado', !!document.hidden || !!(jogoTrilha && jogoTrilha.camada));
+      if (somDoJogo.ctx) { try { if (document.hidden) somDoJogo.ctx.suspend(); else if (somLigado()) somDoJogo.ctx.resume(); } catch (x) { /* sem som */ } }
+    });
     /* O tablet girou: o tabuleiro escolhe de novo quantas casas por linha (só o
      * desenho; a partida não muda). */
     var espera = null;
@@ -37079,6 +37086,7 @@
         if (!jogoTrilha || !$('#modal-jogo-trilha').classList.contains('aberto')) return;
         // J4: o circuito vira de 9 por 7 para 7 por 9 quando o tablet gira
         if (ehCircuito()) {
+          if (jogoTrilha.geo && jogoTrilha.geo.mundo && noMundo()) return;   // o mundo é o mesmo deitado e em pé: o observador ajusta a moldura
           if (jogoTrilha.geo && geometriaDoCircuito().deitado === jogoTrilha.geo.deitado) return;
           if (jogoTrilha.anim) jogoTrilha.anim.fim();
           if (jogoTrilha) desenharJogoTrilha();
@@ -37299,12 +37307,15 @@
   var CELULA = 112, MARGEM_DO_CIRCUITO = 74, LADO_DA_CASA = 88, LARGURA_DA_ESTRADA = 104;
   function geometriaDoCircuito() {
     var W = window.innerWidth || 1280, H = window.innerHeight || 800, deitado = W >= H;
+    // o mundo (lúdico): a mesma composição nas duas orientações, sem esticar a pintura
+    if (noMundo()) return { mundo: true, deitado: deitado, C: 0, R: 0, larg: MUNDO_DA_TRILHA.w, alt: MUNDO_DA_TRILHA.h };
     var C = deitado ? 9 : 7, R = deitado ? 7 : 9;
     return { C: C, R: R, deitado: deitado, larg: (C - 1) * CELULA + 2 * MARGEM_DO_CIRCUITO, alt: (R - 1) * CELULA + 2 * MARGEM_DO_CIRCUITO };
   }
   function centroDaCasa(i, g) {
     var C = g.C, R = g.R, col, lin;
     i = ((i % Jogos.CASAS_DO_CIRCUITO) + Jogos.CASAS_DO_CIRCUITO) % Jogos.CASAS_DO_CIRCUITO;
+    if (g.mundo) { var cm = MUNDO_DA_TRILHA.centros[i]; return { x: cm[0], y: cm[1], col: -1, lin: -1 }; }
     if (i <= C - 1) { col = i; lin = R - 1; }
     else if (i <= C + R - 3) { col = C - 1; lin = R - 1 - (i - (C - 1)); }
     else if (i <= 2 * C + R - 3) { col = C - 1 - (i - (C + R - 2)); lin = 0; }
@@ -37392,7 +37403,8 @@
     return s;
   }
   function miniCasa(tipo, assunto) {
-    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    if (noMundo()) return miniCasaDoMundo(tipo, assunto);
+    var s =document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('class', 'jt-mini-casa');
     s.setAttribute('viewBox', '-52 -52 104 110');
     s.setAttribute('aria-hidden', 'true');
@@ -37441,8 +37453,362 @@
     g += '<g transform="' + mtx(u, vv, P(0, 0, -1)) + '">' + faceDoDado(v, 'jt-t-dado-frente') + '</g>';
     return g;
   }
+  // ---------- o mundo de aventura (visual lúdico do circuito) ----------
+  /* docs/game-studio/games/trilha-de-cartas/11-MUNDO-DE-AVENTURA.md (o baseline
+   * A, aprovado pelo dono em 03/12/2026) e 12-GAME-POLISH.md. Só o visual
+   * lúdico do circuito; o do meio e o sóbrio continuam no tabuleiroDoCircuito.
+   * Camadas, de baixo para cima: a pintura (uma imagem), o ambiente (peças
+   * pequenas em CSS), a luz da volta, o SVG das casas (setas, segredos, pontes,
+   * casas, números do caminho) e o SVG dos personagens, separado para a
+   * caminhada não repintar as casas. A tabela de centros é a fonte única: ela
+   * guiou a pintura, põe as casas e é a curva por onde o personagem anda.
+   * Regras nenhuma: o tipo de cada casa vem do motor (e.circuito). */
+  var MUNDO_DA_TRILHA = {
+    w: 1000, h: 800, arte: './arte/trilha-mundo-paisagem.webp',
+    centros: [[95, 705], [230, 722], [365, 698], [500, 718], [635, 696], [775, 712], [900, 615], [790, 512], [655, 528], [520, 504], [385, 524], [255, 506], [175, 418], [255, 322],
+      [368, 338], [480, 314], [595, 334], [710, 312], [815, 326], [925, 235], [810, 146], [645, 128], [480, 150], [315, 130], [150, 150], [62, 270], [52, 412], [60, 560]],
+    regioes: [
+      { id: 'floresta', nome: 'Floresta', curto: 'Floresta', em: 'na Floresta', a: 'à Floresta', de: 0, ate: 4 },
+      { id: 'rio', nome: 'Rio', curto: 'Rio', em: 'no Rio', a: 'ao Rio', de: 5, ate: 11 },
+      { id: 'vale', nome: 'Vale Encantado', curto: 'Vale', em: 'no Vale Encantado', a: 'ao Vale Encantado', de: 12, ate: 18 },
+      { id: 'montanha', nome: 'Montanha', curto: 'Montanha', em: 'na Montanha', a: 'à Montanha', de: 19, ate: 24 },
+      { id: 'floresta', nome: 'Floresta', curto: 'Floresta', em: 'na Floresta', a: 'à Floresta', de: 25, ate: 27 }
+    ],
+    /* o nome do lugar só vale com o tipo da casa (a Curta não tem o descanso
+     * da 23; a Longa não tem a sorte da 17) */
+    lugares: { 0: ['largada', 'o Acampamento da Largada'], 3: ['sorte', 'o Baú da Floresta'], 4: ['atalho', 'a Ponte do Rio'], 6: ['desafio', 'a Pedra da Cachoeira'],
+      9: ['descanso', 'a Cabana do Pescador'], 10: ['duelo', 'a Clareira do Duelo'], 12: ['sorte', 'o Baú do Vale'], 15: ['desafio', 'o Cristal do Desafio'], 17: ['sorte', 'o Baú das Estrelas'],
+      18: ['atalho', 'a Ponte de Corda'], 21: ['desafio', 'o Pico do Desafio'], 23: ['descanso', 'o Abrigo da Fogueira'], 24: ['duelo', 'o Rochedo do Duelo'], 26: ['sorte', 'o Baú da Descida'] },
+    /* lugares da pintura que respondem ao toque: x, y, raio e a fala. Nenhuma regra muda. */
+    segredos: [[543, 244, 34, 'A caverna da Montanha. Dizem que o eco responde a tabuada.'], [366, 400, 36, 'A cachoeira! É dela que nasce o Rio.'],
+      [850, 560, 34, 'A casa na árvore do pescador. Dá para ver o mundo inteiro lá de cima.'], [488, 580, 30, 'A Cabana do Pescador. Sempre tem fumaça na chaminé.'],
+      [118, 650, 36, 'O Acampamento da Largada. A barraca espera a volta dos viajantes.'], [826, 312, 50, 'A árvore mais velha do Vale Encantado. Ela acende quando anoitece.'],
+      [560, 624, 34, 'O lago das vitórias-régias. Os sapos moram aqui.']],
+    /* o ambiente: [classe, x, y, atraso em ms, largura, altura] em coordenadas da pintura */
+    ambiente: [
+      ['sombra-nuvem', 0, 300, 0], ['sombra-nuvem', 0, 560, -47000], ['nuvem', 20, 18, 0], ['nuvem', 20, 52, -36000],
+      ['passaro', 60, 660, 0], ['passaro', 120, 470, -13000],
+      ['folha', 180, 640, 0], ['folha', 560, 640, -3000], ['folha', 30, 330, -6000], ['folha', 880, 660, -4500], ['folha', 320, 745, -7500],
+      ['queda', 352, 356, 0, 34, 112], ['nevoa', 334, 462, 0, 72, 34],
+      ['brilho', 300, 600, 0], ['brilho', 360, 622, -900], ['brilho', 250, 615, -1800], ['brilho', 470, 610, -2600], ['brilho', 560, 606, -500], ['brilho', 650, 612, -1500], ['brilho', 740, 606, -2300],
+      ['fumaca', 488, 552, 0], ['fumaca', 488, 552, -1700], ['fumaca', 488, 552, -3400],
+      ['aura', 420, 372, 0, 146, 84], ['aura', 840, 330, -2500, 150, 130], ['aura', 250, 372, -4000, 90, 70], ['aura', 640, 386, -1200, 90, 70],
+      ['vaga', 300, 400, 0], ['vaga', 380, 270, -2000], ['vaga', 470, 380, -5000], ['vaga', 560, 270, -7000], ['vaga', 640, 400, -3000], ['vaga', 730, 370, -8500], ['vaga', 860, 400, -1000],
+      ['vaga', 940, 330, -6000], ['vaga', 210, 370, -4200], ['vaga', 520, 440, -9300],
+      ['cintila', 330, 384, 0], ['cintila', 610, 380, -1400], ['cintila', 760, 264, -2800], ['cintila', 905, 372, -700],
+      ['floco', 120, 20, 0], ['floco', 260, 40, -2500], ['floco', 400, 10, -5000], ['floco', 540, 50, -1200], ['floco', 690, 15, -6400], ['floco', 820, 45, -3600], ['floco', 950, 20, -4800],
+      ['floco', 330, 90, -7300], ['floco', 620, 80, -900]
+    ]
+  };
+  /* Uma placa de madeira com texto do código: desenhada na letra 17 e escalada para a letra do mapa (nunca abaixo de 12,5 px na tela). */
+  function placaDoMundo(texto, x, y, fs) {
+    var larg = n1(String(texto).length * 10.4 + 24);
+    return '<g class="jt-m-placa" data-x="' + x + '" data-y="' + y + '" transform="translate(' + x + ' ' + y + ') scale(' + n1(fs / 17 * 100) / 100 + ')"><rect x="' + n1(-larg / 2) + '" y="-12.5" width="' + larg +
+      '" height="25" rx="7"/><text y="6" text-anchor="middle" font-size="17">' + textoSvg(texto) + '</text></g>';
+  }
+  /* As placas das regiões (lentes da F1: a criança de 7 anos não ligava "no Rio" a um lugar do mapa): na entrada de cada região, fora das casas. */
+  var PLACAS_DAS_REGIOES = [['Rio', 846, 748], ['Vale Encantado', 600, 418], ['Montanha', 900, 182]];
+  /* as casas do mundo: elipse (o miolo da clareira pintada), e o personagem fica na borda de cima */
+  var CASA_RX = 35, CASA_RY = 31, ALTO_DO_PERSONAGEM = 32;
+  function noMundo() { return ehCircuito() && visualDaTrilha() === 'ludico'; }
+  function regiaoDaCasa(i) {
+    var r = MUNDO_DA_TRILHA.regioes, c = ((i % Jogos.CASAS_DO_CIRCUITO) + Jogos.CASAS_DO_CIRCUITO) % Jogos.CASAS_DO_CIRCUITO;
+    for (var k = 0; k < r.length; k++) if (c >= r[k].de && c <= r[k].ate) return r[k];
+    return r[0];
+  }
+  function lugarDaCasa(e, i) {
+    var l = MUNDO_DA_TRILHA.lugares[i], c = e.circuito[i];
+    return l && c && c.tipo === l[0] ? l[1] : null;
+  }
+  /* a curva suave que passa pelos centros (Catmull-Rom): é o caminho pintado */
+  function naCurvaDoMundo(i, t) {
+    var P = function (k) { return MUNDO_DA_TRILHA.centros[((k % 28) + 28) % 28]; };
+    var a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2), t2 = t * t, t3 = t2 * t;
+    var f = function (k) { return 0.5 * (2 * b[k] + (-a[k] + c[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * t3); };
+    return { x: f(0), y: f(1) };
+  }
+  /* a letra do mapa nunca abaixo de 12,5 px na tela (M5 do parecer 2): a escala vem do tamanho da moldura */
+  function letraDoMundo(escala) { return Math.max(17, Math.ceil(12.5 / (escala || 1))); }
+  var ICONES_DO_MUNDO = {
+    largada: '<path d="M-8 13v-26" stroke="var(--jogo-largada-forma)" stroke-width="4" stroke-linecap="round"/><path d="M-6-13h18l-5 6.5 5 6.5H-6Z" fill="var(--jogo-largada-forma)"/>',
+    desafio: '<path d="M3-17-10 3h8l-3 14 13-20H0Z" fill="var(--jogo-desafio-forma)" stroke="var(--jogo-desafio-forma)" stroke-width="1.5" stroke-linejoin="round"/>',
+    atalho: '<path d="M-17 6q17-22 34 0M-17 9h34M-11 9v-9M-4 9v-13M4 9v-13M11 9v-9" fill="none" stroke="var(--jogo-atalho-forma)" stroke-width="3.2" stroke-linecap="round"/>',
+    sorte: '<g class="jt-bau" transform="translate(0 12) scale(.92)"><g class="jt-bau-estrelas"><path d="M0-46l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" class="jt-m-ouro"/>' +
+      '<circle cx="-18" cy="-36" r="3.4" class="jt-m-ouro"/><circle cx="18" cy="-38" r="3" class="jt-m-ouro"/></g><rect x="-17" y="-17" width="34" height="17" rx="3" class="jt-m-madeira2"/>' +
+      '<g class="jt-bau-tampa"><path d="M-17-16v-5a9 9 0 0 1 9-9h16a9 9 0 0 1 9 9v5Z" class="jt-m-madeira"/></g><rect x="-4" y="-20" width="8" height="9" rx="2" class="jt-m-ouro"/></g>',
+    descanso: '<path d="M4-13a13 13 0 1 0 9 22A14 14 0 0 1 4-13Z" fill="var(--jogo-descanso-forma)"/><path d="M9-13h7l-7 8h7" fill="none" stroke="var(--jogo-descanso-forma)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    duelo: '<g transform="translate(-13 -13) scale(1.08)" color="var(--jogo-duelo-forma)">' + ICONES_DO_JOGO.duelo + '</g>'
+  };
+  /* uma casa do mundo, centrada em (0, 0): sombra, base de pedra clara com traço de tinta, miolo na cor do tipo e o símbolo */
+  function casaDoMundo(tipo, assunto) {
+    var k = tipo === 'assunto' ? (assunto > 0 ? assunto : 0) % 4 : 0;
+    var s = '<ellipse class="jt-t-acesa" rx="' + (CASA_RX + 9) + '" ry="' + (CASA_RY + 9) + '"/>';
+    s += '<ellipse class="jt-m-sombra" cy="5" rx="' + (CASA_RX + 1.5) + '" ry="' + (CASA_RY + 1.5) + '"/>';
+    s += '<ellipse class="jt-t-c-' + tipo + ' jt-m-base" rx="' + CASA_RX + '" ry="' + CASA_RY + '"/>';
+    s += '<ellipse class="jt-m-miolo jt-m-' + (tipo === 'assunto' ? 'a' + k : tipo) + '" rx="' + (CASA_RX - 5) + '" ry="' + (CASA_RY - 5) + '"/>';
+    s += '<g class="jt-m-simbolo">' + (tipo === 'assunto' ? formaDoAssunto(k, 0, 0, 30) : ICONES_DO_MUNDO[tipo] || '') + '</g>';
+    return s;
+  }
+  /* o personagem do mundo: o boneco do jogador, ou o bicho do papel dele, num pedestal com a cor e a forma do papel, e o nome */
+  var FORMA_DO_PAPEL = { aluno: 'redondo', professora: 'losango', convidado: 'quadrado' };
+  var OLHOS_DO_BICHO = '<g class="jt-b-olhos"><circle class="jt-b-olho" cx="-8.5" cy="-3" r="3.5"/><circle class="jt-b-olho" cx="8.5" cy="-3" r="3.5"/><circle cx="-7.4" cy="-4.2" r="1.1" class="jt-b-brilho"/>' +
+    '<circle cx="9.6" cy="-4.2" r="1.1" class="jt-b-brilho"/></g><path class="jt-b-risco jt-b-feliz" d="M-12.5-2q4-6 8 0M4.5-2q4-6 8 0"/><path class="jt-b-risco jt-b-dorme" d="M-12.5-3q4 4 8 0M4.5-3q4 4 8 0"/>';
+  var BICHOS_DO_MUNDO = {
+    raposa: '<path class="jt-b-tr jt-b-pelo" d="M-21-9-19-33-5-20Z"/><path class="jt-b-tr jt-b-pelo" d="M21-9 19-33 5-20Z"/><path class="jt-b-orelha" d="M-17-14-16.5-26-9-19Z"/><path class="jt-b-orelha" d="M17-14 16.5-26 9-19Z"/>' +
+      '<ellipse class="jt-b-tr jt-b-pelo" rx="23" ry="19.5"/><path class="jt-b-claro" d="M-22 3Q-11 4-6-4Q0 4 6-4Q11 4 22 3Q16 19 0 19.5Q-16 19-22 3Z"/>' + OLHOS_DO_BICHO +
+      '<ellipse cx="0" cy="6" rx="3.3" ry="2.5" class="jt-b-olho"/><path class="jt-b-risco jt-b-boca" d="M-5 11q5 4 10 0"/><path class="jt-b-olho jt-b-riso" d="M-6.5 10.5h13q-1 7.5-6.5 7.5t-6.5-7.5Z"/>' +
+      '<ellipse class="jt-b-olho jt-b-o" cx="3" cy="13" rx="2.6" ry="2.2"/>',
+    coruja: '<ellipse class="jt-b-tr jt-b-penas" rx="23.5" ry="21.5"/><path class="jt-b-penas2" d="M-22-8Q-12-26 0-14Q12-26 22-8Q10-18 0-9Q-10-18-22-8Z"/><path class="jt-b-penas2" d="M-23 6q-5 8-1 15q5-5 4-13ZM23 6q5 8 1 15q-5-5-4-13Z"/>' +
+      '<circle cx="-9" cy="-3" r="9.5" class="jt-b-claro"/><circle cx="9" cy="-3" r="9.5" class="jt-b-claro"/><path class="jt-b-peito" d="M-12 12q12 9 24 0q-12 4-24 0Z"/>' + OLHOS_DO_BICHO +
+      '<path class="jt-b-tr jt-b-bico" d="M-4 4h8l-4 7Z"/><path class="jt-b-risco jt-b-boca" d="M-4 14.5q4 2.5 8 0"/><path class="jt-b-olho jt-b-riso" d="M-5 13.5h10q-1 5.5-5 5.5t-5-5.5Z"/>' +
+      '<ellipse class="jt-b-olho jt-b-o" cx="4" cy="15.5" rx="2.2" ry="1.9"/>'
+  };
+  function papelDoJogador(id) {
+    var p = jogoTrilha && jogoTrilha.partida;
+    var papel = p && p.papeis ? p.papeis[id] : null;
+    return papel || (p && id === p.alunoId ? 'aluno' : 'convidado');
+  }
+  function pedestalDoMundo(forma, cor) {
+    if (forma === 'losango') return '<path class="jt-t-peao jt-m-pedestal" d="M-27 0 0-12 27 0 0 12Z" fill="' + cor + '" stroke-linejoin="round"/>';
+    if (forma === 'quadrado') return '<rect class="jt-t-peao jt-m-pedestal" x="-22" y="-10" width="44" height="20" rx="6" fill="' + cor + '"/>';
+    return '<ellipse class="jt-t-peao jt-m-pedestal" rx="25" ry="10.5" fill="' + cor + '"/>';
+  }
+  /* o busto, com o pedestal em y = 0: o boneco do ateliê ou o bicho (raposa para aluno e convidado, coruja para a professora) */
+  function bustoDoMundo(j, k, expr) {
+    var partida = jogoTrilha.partida, cor = corDoJogador(j.id), papel = papelDoJogador(j.id);
+    var fig = Jogos.figuraDoJogador(avatarDoJogador(partida, j.id), 'ludico');
+    var s = pedestalDoMundo(FORMA_DO_PAPEL[papel] || 'redondo', cor);
+    if (fig.tipo === 'boneco') {
+      s += '<g class="jt-m-boneco">' + Jogos.desenharBoneco(fig.boneco, { id: 'jt-mb' + k, classe: 'jb-av', expr: expr === 'feliz' ? 'feliz' : null, rubor: expr === 'feliz' })
+        .replace('<svg ', '<svg x="-25" y="-52" width="50" height="55" ') + '</g>';
+    } else {
+      s += '<path class="jt-b-gola" d="M-15-6q15 9 30 0l-2 7q-13 6-26 0Z" fill="' + cor + '"/>';
+      s += '<g transform="translate(0 -25)">' + BICHOS_DO_MUNDO[papel === 'professora' ? 'coruja' : 'raposa'] + '</g>';
+    }
+    return s + '<text class="jt-m-zz" x="18" y="-50" font-size="22">z z</text>';
+  }
+  function personagemDoMundo(j, k, fs) {
+    var cor = corDoJogador(j.id), nome = textoSvg(j.nome), larg = n1((String(j.nome).length * 0.62 + 1.2) * fs), alt = n1(fs * 1.4);
+    return '<g class="jt-peao jt-peao-mundo" id="jt-peao-' + k + '" data-k="' + k + '" data-ex="normal" data-figura="' + Jogos.figuraDoJogador(avatarDoJogador(jogoTrilha.partida, j.id), 'ludico').tipo +
+      '" data-jogador="' + String(j.id).replace(/[^A-Za-z0-9_:-]/g, '') + '">' +
+      '<ellipse class="jt-t-peao-sombra" cy="' + (-ALTO_DO_PERSONAGEM + 4) + '" rx="24" ry="8"/>' +
+      '<g class="jt-m-pulo"><g transform="translate(0 ' + (-ALTO_DO_PERSONAGEM) + ')"><ellipse class="jt-peao-halo" rx="34" ry="15" fill="none" stroke="' + cor + '" stroke-width="5"/>' +
+      '<g class="jt-m-vira">' + bustoDoMundo(j, k, null) + '</g></g></g>' +
+      '<g class="jt-m-nome" transform="translate(0 ' + (-ALTO_DO_PERSONAGEM - 74) + ')"><rect x="' + n1(-larg / 2) + '" y="' + n1(-alt / 2) + '" width="' + larg + '" height="' + alt + '" rx="' + n1(alt / 2) + '" stroke="' + cor + '"/>' +
+      '<text y="' + n1(fs * 0.34) + '" text-anchor="middle" font-size="' + fs + '" data-fs="1">' + nome + '</text></g></g>';
+  }
+  /* a ponte do mundo: reta de casa a casa, de tábuas e corda, com o traço da pintura */
+  function ponteDoMundo(de, para) {
+    var a = MUNDO_DA_TRILHA.centros[de], b = MUNDO_DA_TRILHA.centros[para], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux, r = CASA_RX + 6;
+    var p0 = { x: a[0] + ux * r, y: a[1] + uy * r }, p1 = { x: b[0] - ux * r, y: b[1] - uy * r }, t = '';
+    for (var q = r + 10; q < L - r - 4; q += 13) t += 'M' + n1(a[0] + ux * q + nx * 12) + ' ' + n1(a[1] + uy * q + ny * 12) + 'L' + n1(a[0] + ux * q - nx * 12) + ' ' + n1(a[1] + uy * q - ny * 12);
+    var reta = 'M' + n1(p0.x) + ' ' + n1(p0.y) + 'L' + n1(p1.x) + ' ' + n1(p1.y);
+    return '<g class="jt-ponte jt-ponte-mundo" data-de="' + de + '" aria-hidden="true"><path class="jt-m-ponte-luz" d="' + reta + '"/><path class="jt-t-ponte-deck" d="' + reta + '"/>' +
+      '<path class="jt-m-tabua" d="' + t + '"/><path class="jt-m-corda" d="M' + n1(p0.x + nx * 13) + ' ' + n1(p0.y + ny * 13) + 'L' + n1(p1.x + nx * 13) + ' ' + n1(p1.y + ny * 13) +
+      'M' + n1(p0.x - nx * 13) + ' ' + n1(p0.y - ny * 13) + 'L' + n1(p1.x - nx * 13) + ' ' + n1(p1.y - ny * 13) + '"/></g>';
+  }
+  function ambienteDoMundo() {
+    var W = MUNDO_DA_TRILHA.w, H = MUNDO_DA_TRILHA.h, s = '';
+    MUNDO_DA_TRILHA.ambiente.forEach(function (a) {
+      var st = 'left:' + n1(a[1] / W * 100) + '%;top:' + n1(a[2] / H * 100) + '%;animation-delay:' + a[3] + 'ms;';
+      if (a[4]) st += 'width:' + n1(a[4] / W * 100) + '%;height:' + n1(a[5] / H * 100) + '%;';
+      s += '<i class="jt-a-' + a[0] + '" style="' + st + '">' + (a[0] === 'queda' ? '<b></b><b></b>' : '') + '</i>';
+    });
+    return s;
+  }
+  /* a volta mais adiantada entre os alunos acende a luz do mundo: a manhã, o entardecer (volta 2) e a noite estrelada (volta 3) */
+  function luzDaVolta(e) {
+    var v = 1;
+    e.jogadores.forEach(function (j) { if (j.id !== e.professora) v = Math.max(v, Jogos.voltaDaPosicao(e, e.posicoes[j.id])); });
+    return v >= 3 ? 'noite' : v === 2 ? 'tarde' : 'manha';
+  }
+  function tabuleiroDoMundo(e) {
+    var g = geometriaDoCircuito(), M = MUNDO_DA_TRILHA, s = '', i, fs = letraDoMundo(jogoTrilha.escalaDoMundo);
+    jogoTrilha.geo = g;
+    // o sentido: uma seta em cada vão, no meio da curva do caminho
+    s += '<defs><filter id="jt-tinta" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="r"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="r" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></defs>';
+    s += '<g class="jt-segredos">' + M.segredos.map(function (sg, k) { return '<circle class="jt-segredo" data-k="' + k + '" cx="' + sg[0] + '" cy="' + sg[1] + '" r="' + sg[2] + '"/>'; }).join('') + '</g>';
+    s += '<g class="jt-m-pontes">';
+    e.circuito.forEach(function (c, k) { if (c.tipo === 'atalho') s += ponteDoMundo(k, c.ponte); });
+    s += '</g>';
+    s += '<g class="jt-setas jt-m-setas" aria-hidden="true">';
+    for (i = 0; i < Jogos.CASAS_DO_CIRCUITO; i++) s += setaDoCircuito(i, g);
+    s += '</g><g class="jt-m-casas">';
+    for (i = 0; i < Jogos.CASAS_DO_CIRCUITO; i++) {
+      var c = e.circuito[i], p = M.centros[i];
+      s += '<g class="jt-casa jt-casa-mundo" data-casa="' + i + '" data-tipo="' + c.tipo + '"' + (c.tipo === 'assunto' ? ' data-assunto="' + c.assunto + '"' : '') +
+        ' transform="translate(' + p[0] + ' ' + p[1] + ')"><g class="jt-m-ficha">' + casaDoMundo(c.tipo, c.assunto) + '</g>' +
+        (i === 0 ? placaDoMundo('Largada', 0, 47, fs) : '') + '</g>';
+    }
+    s += '</g><g class="jt-m-placas">' + PLACAS_DAS_REGIOES.map(function (pl) { return placaDoMundo(pl[0], pl[1], pl[2], fs); }).join('') + '</g><g id="jt-contagem"></g>';
+    var casas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    casas.setAttribute('class', 'jt-tabuleiro jt-circuito jt-mundo-casas');
+    casas.setAttribute('viewBox', '0 0 ' + M.w + ' ' + M.h);
+    casas.setAttribute('preserveAspectRatio', 'none');
+    casas.setAttribute('role', 'img');
+    casas.setAttribute('aria-label', 'Mapa da Trilha: Floresta, Rio, Vale Encantado e Montanha; ' + Jogos.CASAS_DO_CIRCUITO + ' casas, meta de ' + plural(e.voltas, 'volta', 'voltas'));
+    casas.innerHTML = s;
+    var p = '';
+    e.jogadores.forEach(function (j, k) { p += personagemDoMundo(j, k, fs); });
+    var peoes = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    peoes.setAttribute('class', 'jt-mundo-peoes jt-circuito');
+    peoes.setAttribute('viewBox', '0 0 ' + M.w + ' ' + M.h);
+    peoes.setAttribute('preserveAspectRatio', 'none');
+    peoes.setAttribute('aria-hidden', 'true');
+    peoes.innerHTML = p;
+    var img = el('img', { class: 'jt-mundo-pintura', alt: '', src: M.arte, draggable: 'false', decoding: 'async' });
+    var moldura = el('div', { class: 'jt-moldura', id: 'jt-moldura', 'data-luz': luzDaVolta(e) }, [img, el('div', { class: 'jt-amb', id: 'jt-amb', 'aria-hidden': 'true' }),
+      el('div', { class: 'jt-luz', 'aria-hidden': 'true' }), casas, peoes, el('div', { class: 'jt-festa-mundo', id: 'jt-festa-mundo', 'aria-hidden': 'true' }),
+      el('div', { class: 'jt-aviso-mundo', id: 'jt-aviso-mundo', 'aria-hidden': 'true' })]);
+    moldura.querySelector('.jt-amb').innerHTML = ambienteDoMundo();
+    var mundo = el('div', { class: 'jt-mundo', id: 'jt-mundo' }, [moldura]);
+    /* a moldura acompanha o tamanho da mesa (a janela abrindo, o tablet girando); um observador só por vez */
+    pararObservadorDoMundo();
+    if (window.ResizeObserver) { jogoTrilha.observadorDoMundo = new ResizeObserver(function () { ajustarMundo(); }); jogoTrilha.observadorDoMundo.observe(mundo); }
+    // um toque no mundo: o personagem de quem ainda não tem boneco abre o ateliê; a casa e o segredo dizem o que são
+    mundo.addEventListener('click', function (ev) {
+      var alvo = ev.target && ev.target.closest ? ev.target.closest('.jt-peao, .jt-segredo, .jt-casa') : null;
+      if (!alvo) return;
+      if (alvo.classList.contains('jt-peao')) tocarNoPeao(Number(alvo.getAttribute('data-k')));
+      else if (alvo.classList.contains('jt-segredo')) tocarNoSegredo(Number(alvo.getAttribute('data-k')));
+      else tocarNaCasa(Number(alvo.getAttribute('data-casa')));
+    });
+    return mundo;
+  }
+  function pararObservadorDoMundo() {
+    if (jogoTrilha && jogoTrilha.observadorDoMundo) { try { jogoTrilha.observadorDoMundo.disconnect(); } catch (x) { /* já parado */ } jogoTrilha.observadorDoMundo = null; }
+  }
+  /* A moldura do tamanho que cabe na mesa, sem esticar a pintura; a letra do mapa acompanha a escala. */
+  function ajustarMundo() {
+    var mundo = $('#jt-mundo'), mol = $('#jt-moldura');
+    if (!mundo || !mol || !jogoTrilha) return;
+    var W = mundo.clientWidth, H = mundo.clientHeight, M = MUNDO_DA_TRILHA;
+    if (!W || !H) return;
+    var k = Math.min(W / M.w, H / M.h);
+    mol.style.width = Math.floor(M.w * k) + 'px';
+    mol.style.height = Math.floor(M.h * k) + 'px';
+    var fs = letraDoMundo(k);
+    jogoTrilha.escalaDoMundo = k;
+    if (fs === jogoTrilha.letraDoMundo) return;
+    jogoTrilha.letraDoMundo = fs;
+    // o nome e a placa no tamanho novo (o resto do desenho não depende da letra)
+    var e = jogoTrilha.partida.estado;
+    mol.querySelectorAll('.jt-mundo-peoes .jt-peao').forEach(function (no) {
+      var j = e.jogadores[Number(no.getAttribute('data-k'))], velho = no.querySelector('.jt-m-nome');
+      if (!j || !velho) return;
+      var tmp = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      tmp.innerHTML = personagemDoMundo(j, Number(no.getAttribute('data-k')), fs);
+      velho.replaceWith(tmp.querySelector('.jt-m-nome'));
+    });
+    mol.querySelectorAll('.jt-m-placa').forEach(function (pl) {
+      pl.setAttribute('transform', 'translate(' + pl.getAttribute('data-x') + ' ' + pl.getAttribute('data-y') + ') scale(' + n1(fs / 17 * 100) / 100 + ')');
+    });
+    // os nomes novos voltam ao lugar de quem divide a casa
+    posicionarPeoesNoCircuito(jogoTrilha.anim && !jogoTrilha.anim.girando ? [jogoTrilha.anim.jogadorId].concat(jogoTrilha.anim.outros || []) : null);
+    if (jogoTrilha.partida.estado.dado) acenderDestino();
+  }
+  /* A Pipa diz o que a casa é. Só fala: nenhuma regra muda e nada anda. */
+  function falarNoMundo(texto) {
+    var b = $('#jt-balao');
+    if (b) { b.textContent = texto; if (b.parentNode) b.parentNode.classList.remove('jt-fala-calada'); }
+  }
+  function tocarNaCasa(i) {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.pausa) return;
+    var e = jogoTrilha.partida.estado, c = e.circuito[i];
+    if (!c || e.aberta) return;
+    var lugar = lugarDaCasa(e, i), reg = regiaoDaCasa(i);
+    var o = { assunto: 'Aqui sai uma carta de ' + (e.assuntos[c.assunto] || 'assunto') + '.', desafio: 'Desafio: quem acerta anda o dado e mais 2.', atalho: 'Atalho: a ponte corta caminho.',
+      sorte: 'Sorte: o baú guarda uma surpresa boa.', descanso: 'Descanso: um respiro, sem carta.', largada: 'A viagem começa e termina aqui.',
+      duelo: 'Duelo: todos respondem à mesma carta, escondidos.' }[c.tipo] || '';
+    falarNoMundo((lugar ? lugar.charAt(0).toUpperCase() + lugar.slice(1) + '. ' : 'Casa ' + i + ', ' + reg.em + '. ') + o);
+    var no = $('#jogo-trilha .jt-casa[data-casa="' + i + '"]');
+    if (no && !menosMovimento()) { no.classList.remove('jt-tocou'); void no.getBoundingClientRect(); no.classList.add('jt-tocou'); }
+    tocarSom('toque');
+  }
+  function tocarNoSegredo(k) {
+    if (!jogoTrilha || jogoTrilha.anim || jogoTrilha.pausa || jogoTrilha.partida.estado.aberta) return;
+    var sg = MUNDO_DA_TRILHA.segredos[k];
+    if (!sg) return;
+    falarNoMundo(sg[3]);
+    tocarSom('segredo');
+    var festa = $('#jt-festa-mundo');
+    if (!festa || menosMovimento()) return;
+    var s = '';
+    for (var u = 0; u < 6; u++) {
+      var x = sg[0] + Math.cos(u * 1.05) * sg[2] * 0.6, y = sg[1] + Math.sin(u * 1.05) * sg[2] * 0.6;
+      s += '<i class="jt-a-cintila jt-uma" style="left:' + n1(x / MUNDO_DA_TRILHA.w * 100) + '%;top:' + n1(y / MUNDO_DA_TRILHA.h * 100) + '%;animation-delay:' + (u * 70) + 'ms"></i>';
+    }
+    festa.innerHTML = s;
+    clearTimeout(tocarNoSegredo.t);
+    tocarNoSegredo.t = setTimeout(function () { var f = $('#jt-festa-mundo'); if (f) f.innerHTML = ''; }, 1500);
+  }
+  /* A mini casa da legenda no traço do mundo. */
+  function miniCasaDoMundo(tipo, assunto) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'jt-mini-casa jt-mini-mundo');
+    s.setAttribute('viewBox', '-40 -36 80 76');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = casaDoMundo(tipo, assunto);
+    return s;
+  }
+  /* O dado do painel no mundo: o mesmo desenho do tabuleiro (frontal parado,
+   * cubo girando). Na vez de rolar, ele é o botão (#jt-dado); com o dado
+   * parado, mostra o número sorteado no cartão "Tirou". */
+  function dadoDoPainel(valor, rolavel) {
+    var anim = jogoTrilha.anim, girando = !!(anim && anim.girando), pousou = !!jogoTrilha.pousouAgora;
+    jogoTrilha.pousouAgora = false;
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'jt-dado-mini jt-dado-painel');
+    s.setAttribute('viewBox', '-70 -70 140 140');
+    if (rolavel) {
+      s.setAttribute('id', 'jt-dado');
+      s.setAttribute('role', 'button');
+      s.setAttribute('tabindex', '0');
+      s.setAttribute('aria-label', 'Rolar o dado');
+      s.addEventListener('click', rolarDado);
+      s.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); rolarDado(); } });
+    } else s.setAttribute('aria-hidden', 'true');
+    /* valor 0: o dado ainda não rolou nesta vez, e a face mostra "?" (a face 5 parada parecia um resultado já tirado) */
+    s.innerHTML = '<g class="jt-dado-giro' + (girando ? ' jt-girando' : pousou && !menosMovimento() ? ' jt-dado-pousou' : '') + '" id="jt-dado-giro" data-face="' + valor + '" data-modo="frontal">' +
+      dadoFrontal(valor || 0, 110, !!jogoTrilha.partida.estado.dado) + (valor ? '' : '<text class="jt-dado-interroga" y="18" text-anchor="middle" font-size="54">?</text>') + '</g>';
+    return s;
+  }
+  /* O bicho do papel (quem ainda não tem boneco), para o placar e o cartão da vez no mundo. */
+  function bichoPequeno(j, classe, expr) {
+    var caixa = el('span', { class: 'jt-peao-mini jg-fig jt-bicho-mini ' + (classe || ''), style: 'border-color:' + corDoJogador(j.id), 'aria-hidden': 'true', 'data-figura': 'bicho', 'data-ex': expr || 'normal' });
+    caixa.innerHTML = '<svg viewBox="-34 -36 68 64" class="jt-bicho-svg"><g transform="translate(0 20)">' + bustoDoMundo(j, 'p' + j.id.replace(/[^A-Za-z0-9]/g, ''), expr) + '</g></svg>';
+    return caixa;
+  }
+  /* Os selos das regiões no placar: visto (já passou nesta volta), aqui (onde está), com marca além da cor (M6 do parecer 2). */
+  function selosDoMundo(e, jogId) {
+    var casa = Jogos.casaDaPosicao(e, e.posicoes[jogId]), aqui = regiaoDaCasa(casa).id;
+    var vistos = {};
+    MUNDO_DA_TRILHA.regioes.forEach(function (r) { if (r.de <= casa) vistos[r.id] = true; });
+    return el('div', { class: 'jt-selos', id: 'jt-selos', role: 'img', 'aria-label': jogadorDaTrilha(jogId).nome + ' está ' + regiaoDaCasa(casa).em },
+      [['floresta', 'Floresta'], ['rio', 'Rio'], ['vale', 'Vale'], ['montanha', 'Montanha']].map(function (r) {
+        return el('span', { class: 'jt-selo' + (vistos[r[0]] ? ' visto' : '') + (r[0] === aqui ? ' aqui' : ''), 'data-r': r[0], texto: r[1] });
+      }));
+  }
   function textoSvg(t) { return String(t).replace(/[<>&"]/g, ''); }
+  /* A seta do sentido entre a casa i e a seguinte. No mundo, ela fica no meio
+   * da curva do caminho pintado, com uma sombra de tinta por baixo. */
+  function setaDoCircuito(i, g) {
+    var pa = centroDaCasa(i, g), pb = centroDaCasa(i + 1, g), ang = Math.round(Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI);
+    var m = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
+    if (g.mundo) {
+      /* no meio da curva pintada; onde a curva entorta, um pouco adiante, até a seta ficar mais perto da casa seguinte (sem isso, 3 setas pareciam voltar) */
+      for (var t = 0.5; t <= 0.8; t += 0.05) {
+        m = naCurvaDoMundo(i, t);
+        if (Math.hypot(m.x - pb.x, m.y - pb.y) + 8 < Math.hypot(m.x - pa.x, m.y - pa.y)) break;
+      }
+    }
+    var tr = ' transform="translate(' + n1(m.x) + ' ' + n1(m.y) + ') rotate(' + ang + ')"';
+    return (g.mundo ? '<path class="jt-m-seta-s" d="M-4.5 -7.5 L4 0 L-4.5 7.5"' + tr + '/>' : '') +
+      '<path class="jt-t-seta" d="M-4.5 -7.5 L4 0 L-4.5 7.5"' + tr + ' fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
   function tabuleiroDoCircuito(e) {
+    if (noMundo()) return tabuleiroDoMundo(e);
     var g = geometriaDoCircuito(), s = '', i;
     jogoTrilha.geo = g;
     var visual = visualDaTrilha(), partida = jogoTrilha.partida;
@@ -37452,10 +37818,7 @@
     s += '<rect class="jt-t-estrada"' + estrada + ' stroke-width="' + LARGURA_DA_ESTRADA + '"/>';
     // o sentido: uma seta pequena na estrada entre cada casa e a seguinte
     s += '<g class="jt-setas" aria-hidden="true">';
-    for (i = 0; i < Jogos.CASAS_DO_CIRCUITO; i++) {
-      var pa = centroDaCasa(i, g), pb = centroDaCasa(i + 1, g), ang = Math.round(Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI);
-      s += '<path class="jt-t-seta" d="M-4.5 -7.5 L4 0 L-4.5 7.5" transform="translate(' + n1((pa.x + pb.x) / 2) + ' ' + n1((pa.y + pb.y) / 2) + ') rotate(' + ang + ')" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
-    }
+    for (i = 0; i < Jogos.CASAS_DO_CIRCUITO; i++) s += setaDoCircuito(i, g);
     s += '</g>';
     // as pontes, por baixo das casas e dos peões
     e.circuito.forEach(function (c, k) { if (c.tipo === 'atalho') s += desenhoDaPonte(curvaDaPonte(e, k, c.ponte, g), k); });
@@ -37540,7 +37903,10 @@
     });
     var n = grupo.length, idx = grupo.indexOf(id);
     var a = ancoraNoCircuito(e, casa, g), desvio = n > 1 ? (idx - (n - 1) / 2) * (n > 2 ? 26 : 34) : 0;
-    return { x: a.x + a.t.x * desvio, y: a.y + a.t.y * desvio, angulo: a.angulo, t: a.t, escala: n > 2 ? 0.58 : n > 1 ? 0.72 : 1 };
+    /* no mundo, quem divide a casa fica lado a lado na borda de cima dela (a casa é uma clareira oval, mais baixa que larga) */
+    var t = g.mundo ? { x: 1, y: 0 } : a.t;
+    if (g.mundo) desvio *= 1.25;   // dois na casa: a 21 unidades do centro, como no protótipo aprovado
+    return { x: a.x + t.x * desvio, y: a.y + t.y * desvio, angulo: a.angulo, t: t, escala: n > 2 ? 0.58 : n > 1 ? 0.72 : 1, idx: idx };
   }
   function posicionarPeoesNoCircuito(menos) {
     var e = jogoTrilha.partida.estado, g = jogoTrilha.geo || geometriaDoCircuito();
@@ -37560,6 +37926,16 @@
   function transformDoPeao(a, sobe) { return 'translate(' + n1(a.x) + 'px, ' + n1(a.y - (sobe || 0)) + 'px)' + (a.escala && a.escala !== 1 ? ' scale(' + a.escala + ')' : ''); }
   function colocarPeao(no, a) {
     no.style.transform = transformDoPeao(a);
+    /* no mundo, o nome não encolhe com o personagem que divide a casa, e o
+     * segundo nome sobe uma linha para os dois não se encostarem (B8 do parecer 2) */
+    var nome = no.querySelector('.jt-m-nome');
+    if (nome) {
+      var s = a.escala || 1, fs = jogoTrilha.letraDoMundo || 17, sobe = s < 0.99 ? (a.idx || 0) % 3 * fs * 1.4 : 0;
+      // o nome inteiro fica dentro do mapa (as casas da coluna da esquerda estão a 52 unidades da borda)
+      var r = nome.querySelector('rect'), meia = r ? Number(r.getAttribute('width')) / 2 : 0, dx = 0;
+      if (meia) dx = Math.max(meia + 4 - a.x, Math.min(0, MUNDO_DA_TRILHA.w - meia - 4 - a.x));
+      nome.setAttribute('transform', 'translate(' + n1(dx / s) + ' ' + n1(((-ALTO_DO_PERSONAGEM - 74) * s - sobe) / s) + ') scale(' + n1(1 / s * 100) / 100 + ')');
+    }
   }
   /* A casa de destino acende, e as casas do caminho ganham o número (1, 2, 3...). */
   function acenderDestino() {
@@ -37586,6 +37962,13 @@
     var s = '';
     for (var n = 1; n <= e.dado.valor && e.dado.de + n <= e.meta; n++) {
       var p = centroDaCasa(e.dado.de + n, g);
+      if (g.mundo) {
+        // no mundo, o número no ombro da clareira, na letra do mapa (nunca abaixo de 12,5 px na tela)
+        var fsn = jogoTrilha.letraDoMundo || 17, rn = n1(13 * fsn / 17);
+        s += '<g class="jt-num-passo"><circle class="jt-t-num-fundo" cx="' + (p.x + 30) + '" cy="' + (p.y - 26) + '" r="' + rn + '"/><text class="jt-t-num-passo" x="' + (p.x + 30) + '" y="' + n1(p.y - 26 + fsn * 0.36) +
+          '" text-anchor="middle" font-size="' + fsn + '">' + n + '</text></g>';
+        continue;
+      }
       s += '<g class="jt-num-passo"><circle class="jt-t-num-fundo" cx="' + (p.x + 38) + '" cy="' + (p.y - 38) + '" r="17"/><text class="jt-t-num-passo" x="' + (p.x + 38) + '" y="' + (p.y - 31) +
         '" text-anchor="middle" font-size="20">' + n + '</text></g>';
     }
@@ -37616,7 +37999,9 @@
     if (!depois.dado) { tocarSom('ainda'); desenharLadoDaTrilha(); return; }
     var valor = depois.dado.valor;
     jogoTrilha.ultimoDado = valor;
-    if (menosMovimento()) { trocarFaceDoDado(valor, false, true); acenderDestino(); desenharLadoDaTrilha(); return; }
+    var focoNoDado = !!(document.activeElement && document.activeElement.id === 'jt-dado');
+    var focarAcao = function () { if (focoNoDado) { var acao = $('#jt-abrir-carta') || $('#jt-andar'); if (acao) acao.focus(); } };
+    if (menosMovimento()) { trocarFaceDoDado(valor, false, true); acenderDestino(); desenharLadoDaTrilha(); focarAcao(); return; }
     var anim = { timers: [], jogadorId: null, girando: true, fim: null };
     jogoTrilha.anim = anim;
     var giro = $('#jt-dado-giro');
@@ -37644,7 +38029,11 @@
       }
       trocarFaceDoDado(valor, false, true);
       acenderDestino();
+      // no mundo o cartão "Tirou" nasce agora com o dado: o quique do pouso vai nele
+      jogoTrilha.pousouAgora = noMundo();
       desenharLadoDaTrilha();
+      // quem rolou pelo teclado segue no teclado: o foco vai para a ação do dado parado
+      focarAcao();
     };
     anim.timers.push(setTimeout(anim.fim, GIRO_DO_DADO_MS));
     desenharLadoDaTrilha();
@@ -37746,7 +38135,12 @@
             var quadros = [];
             // a escala vai junto no voo (pousar numa casa dividida não pula de tamanho no fim)
             var e0 = de.escala || 1, e1 = depois.escala || 1;
-            for (var s = 0; s <= 10; s++) { var p = pontoNaCurva(q, s / 10); p.escala = e0 + (e1 - e0) * s / 10; quadros.push({ transform: transformDoPeao(p) }); }
+            /* no mundo a ponte é reta, de casa a casa: o personagem atravessa por cima dela em passinhos (o pulinho baixo de cada passo) */
+            if (g.mundo) for (var sm = 0; sm <= 16; sm++) {
+              var f = sm / 16, pm = { x: de.x + (depois.x - de.x) * f, y: de.y + (depois.y - de.y) * f, escala: e0 + (e1 - e0) * f };
+              quadros.push({ transform: transformDoPeao(pm, Math.abs(Math.sin(Math.PI * f * 4)) * 7) });
+            }
+            else for (var s = 0; s <= 10; s++) { var p = pontoNaCurva(q, s / 10); p.escala = e0 + (e1 - e0) * s / 10; quadros.push({ transform: transformDoPeao(p) }); }
             anim.movendo.push(no.animate(quadros, { duration: VOO_DA_PONTE_MS, easing: 'ease-in-out' }));
             if (pouso) pouso.arrumar();
             colocarPeao(no, depois);
@@ -37875,19 +38269,37 @@
     } else if (e.dado && !e.aberta && !(anim && anim.girando)) {
       // o dado parou: o número, a casa de destino e o que fazer
       var temCarta = ['assunto', 'desafio', 'atalho', 'chegada', 'duelo'].indexOf(e.dado.tipo) >= 0;
-      var mini = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      mini.setAttribute('class', 'jt-dado-mini');
-      mini.setAttribute('viewBox', '-70 -70 140 140');
-      mini.setAttribute('aria-hidden', 'true');
-      mini.innerHTML = dadoFrontal(e.dado.valor, 94, false);
+      var mini;
+      if (noMundo()) mini = dadoDoPainel(e.dado.valor, false);
+      else {
+        mini = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        mini.setAttribute('class', 'jt-dado-mini');
+        mini.setAttribute('viewBox', '-70 -70 140 140');
+        mini.setAttribute('aria-hidden', 'true');
+        mini.innerHTML = dadoFrontal(e.dado.valor, 94, false);
+      }
+      var acaoDoDado = el('button', { type: 'button', class: 'jt-principal', id: temCarta ? 'jt-abrir-carta' : 'jt-andar', 'data-casa': e.dado.tipo, aoClick: temCarta ? abrirCartaDaCasa : andarSemCarta },
+        [iconeDoJogo(e.dado.tipo === 'duelo' ? 'duelo' : temCarta ? 'cartas' : e.dado.tipo === 'descanso' ? 'lua' : e.dado.tipo === 'sorte' ? 'presente' : 'bandeira'),
+          e.dado.tipo === 'duelo' ? 'Abrir o duelo' : temCarta ? 'Abrir a carta' : ACOES_DAS_CASAS[e.dado.tipo]]);
+      /* no mundo, a ação fica fora do cartão, no mesmo lugar do Rolar o dado: em pé, o painel não pula de um estado para o outro (lentes da F1) */
       lado.appendChild(el('div', { class: 'jt-cartao jt-tirou', id: 'jt-tirou', role: 'status' }, [
         el('div', { class: 'jt-tirou-topo' }, [mini, el('div', { class: 'jt-vez-texto' }, [
           el('div', { class: 'jt-tirou-num', id: 'jt-tirou-num', texto: 'Tirou ' + e.dado.valor + '!' }),
           el('div', { class: 'jt-tirou-casa', texto: 'Vai para ' + nomeDaCasaDoDado(e) + '.' })])]),
-        el('button', { type: 'button', class: 'jt-principal', id: temCarta ? 'jt-abrir-carta' : 'jt-andar', 'data-casa': e.dado.tipo, aoClick: temCarta ? abrirCartaDaCasa : andarSemCarta },
-          [iconeDoJogo(e.dado.tipo === 'duelo' ? 'duelo' : temCarta ? 'cartas' : e.dado.tipo === 'descanso' ? 'lua' : e.dado.tipo === 'sorte' ? 'presente' : 'bandeira'),
-            e.dado.tipo === 'duelo' ? 'Abrir o duelo' : temCarta ? 'Abrir a carta' : ACOES_DAS_CASAS[e.dado.tipo]])
+        noMundo() ? null : acaoDoDado
       ]));
+      if (noMundo()) lado.appendChild(acaoDoDado);
+    } else if (noMundo()) {
+      /* No mundo o dado é do painel, grande, no mesmo canto do cartão da vez e
+       * do "Tirou": a criança aprende onde rolar, e a pintura fica limpa. */
+      var podeRolarM = !e.aberta && !anim && !ret && !e.fim && !e.dado;
+      lado.appendChild(el('div', { class: 'jt-cartao jt-vez jt-vez-mundo', id: 'jt-vez' }, [
+        dadoDoPainel(0, podeRolarM),
+        el('div', { class: 'jt-vez-texto' }, [el('small', { texto: 'Agora é a vez de' }), el('div', { class: 'jt-vez-nome', id: 'jt-vez-nome', texto: vez.nome })]),
+        peaoPequeno(vez, 'jt-peao-grande')
+      ]));
+      lado.appendChild(el('button', { type: 'button', class: 'jt-principal jt-rolar', id: 'jt-rolar', disabled: !podeRolarM, aoClick: rolarDado },
+        [iconeDoJogo('dado'), anim && anim.girando ? 'Rolando...' : 'Rolar o dado']));
     } else {
       lado.appendChild(el('div', { class: 'jt-cartao jt-vez', id: 'jt-vez' }, [
         peaoPequeno(vez, 'jt-peao-grande'),
@@ -37919,16 +38331,29 @@
         peaoPequeno(j),
         el('div', { class: 'jt-jog-texto' }, [
           el('div', { class: 'jt-jog-nome', texto: j.nome }),
-          el('div', { class: 'jt-jog-onde', texto: pos >= e.meta ? 'Completou ' + plural(e.voltas, 'volta', 'voltas') : 'Volta ' + volta + ' de ' + e.voltas + ', casa ' + casa }),
+          // no mundo, o lugar da viagem (o nome curto da região, o mesmo dos selos) no lugar do número da casa
+          el('div', { class: 'jt-jog-onde', texto: pos >= e.meta ? 'Completou ' + plural(e.voltas, 'volta', 'voltas') : 'Volta ' + volta + ' de ' + e.voltas + ', ' +
+            (noMundo() ? regiaoDaCasa(casa).em.replace(' Encantado', '') : 'casa ' + casa) }),
           barras
         ])
       ]));
     });
-    placar.appendChild(el('span', { class: 'jt-monte-conta', id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }));
+    if (noMundo()) {
+      placar.appendChild(selosDoMundo(e, vez.id));
+      placar.appendChild(el('p', { class: 'jt-meta-mundo', id: 'jt-meta' }, [el('span', { class: 'jt-t-meta-tit', texto: 'Meta: ' + plural(e.voltas, 'volta', 'voltas') }),
+        '. ', el('span', { id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }), '.']));
+    } else placar.appendChild(el('span', { class: 'jt-monte-conta', id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }));
     lado.appendChild(placar);
-    lado.appendChild(el('div', { class: 'jt-fala' }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: fraseDoCircuito() })]));
+    var frase = fraseDoCircuito();
+    /* no mundo, a Pipa só fala o que é novidade: na vez de rolar e com o dado parado ela repetiria o cartão e a regra (lentes da F1, M11 do parecer 2);
+     * o balão fica no DOM, visualmente escondido, porque é a linha de status do leitor de tela (DECISIONS.md, ISSUE-09) */
+    var calada = noMundo() && !ret && !e.aberta && (/^Sua vez, /.test(frase) || (e.dado && /^Tirou /.test(frase)));
+    lado.appendChild(el('div', { class: 'jt-fala' + (calada ? ' jt-fala-calada' : '') }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: frase })]));
     var ultima = $('#jt-ultima-volta');
     if (ultima) ultima.hidden = !Jogos.naUltimaVolta(e);
+    // a luz do mundo acompanha a volta do aluno mais adiantado (não só ao abrir a partida)
+    var molL = noMundo() && !anim ? $('#jt-moldura') : null;
+    if (molL) molL.setAttribute('data-luz', luzDaVolta(e));
     posicionarPeoesNoCircuito(anim && !anim.girando ? [anim.jogadorId].concat(anim.outros || []) : null);
   }
   /* O que a carta vale no circuito: o dado (a dica tira 1), o dado + 2 no
@@ -37967,6 +38392,7 @@
     $('#modal-jogo-trilha').setAttribute('data-visual', visualDaTrilha());
     var circuito = e.modo === 'circuito';
     raiz.classList.toggle('jt-com-circuito', circuito);
+    raiz.classList.toggle('jt-com-mundo', noMundo());
     raiz.appendChild(el('div', { class: 'jt-barra' }, [
       el('button', { type: 'button', class: 'jt-redondo', id: 'jt-sair', 'aria-label': 'Sair', aoClick: pausarTrilha }, [iconeDoJogo('sair')]),
       el('h2', { class: 'jt-titulo', texto: 'Trilha de Cartas' }),
@@ -37982,12 +38408,15 @@
     ]));
     raiz.appendChild(el('div', { class: 'jt-camada', id: 'jt-camada' }));
     desenharLadoDaTrilha();
+    if (noMundo()) ajustarMundo();
     posicionarPeoes();
     if (circuito) acenderDestino();
     desenharCamadaDaTrilha();
   }
   function peaoPequeno(j, classe, expr) {
     var p = jogoTrilha.partida;
+    // no mundo, quem ainda não tem boneco é o bicho do papel dele, o mesmo do mapa
+    if (noMundo() && Jogos.figuraDoJogador(avatarDoJogador(p, j.id), 'ludico').tipo !== 'boneco') return bichoPequeno(j, classe, expr);
     return figuraDeJogador(avatarDoJogador(p, j.id), visualDaTrilha(), j.nome, nomeInteiroDoJogador(p, j), corDoJogador(j.id), classe, expr);
   }
   /* O primeiro toque no peão (J3/J6): quem ainda não tem boneco monta o dele.
@@ -38116,6 +38545,9 @@
       ((ret && ret.resultado === 'errado') || (!ret && e.aberta)) ? 'carta:' + (ret ? ret.cartaId : e.aberta.cartaId) : null;
     var jaEstava = chave !== null && chave === jogoTrilha.camada;
     jogoTrilha.camada = chave;
+    // o mundo para quando a criança pensa (carta, duelo, pausa) e com a aba oculta
+    var raizT = $('#jogo-trilha');
+    if (raizT) raizT.classList.toggle('jt-amb-parado', chave !== null || !!document.hidden);
     if (!chave) return;
     var miolo = chave === 'pausa' ? pausaDaTrilha() : duelo ? dueloDaTrilha() : cartaDaTrilha();
     if (jaEstava) miolo.classList.add('jt-ja-aberta');
@@ -38639,6 +39071,7 @@
     if (!jogoTrilha) return;
     var p = jogoTrilha.partida;
     guardarPartida(p);
+    pararObservadorDoMundo();
     jogoTrilha = null;
     tirarConfete();
     fecharModal('modal-jogo-trilha', function () { abrirFimDoJogo(p); });

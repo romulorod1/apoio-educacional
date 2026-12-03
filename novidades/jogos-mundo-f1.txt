@@ -1,0 +1,5 @@
+Na Trilha, o visual colorido virou um mapa pintado de aventura: Floresta, Rio, Vale Encantado e Montanha, com o caminho no próprio desenho.
+Cada jogador é um bichinho com o nome escrito em cima; quem monta o boneco no ateliê aparece com o boneco.
+Toque numa casa ou num lugar do mapa (a cachoeira, a caverna, a cabana) e a Pipa conta o que é.
+# Os visuais do meio e sóbrio continuam com o tabuleiro de antes.
+# A pintura entra no cache do aplicativo: abre sem internet.

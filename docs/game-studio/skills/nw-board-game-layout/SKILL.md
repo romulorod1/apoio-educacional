@@ -31,3 +31,18 @@ A revisão de 02/12/2026 da Trilha: `games/trilha-de-cartas/02-DIAGNOSTICO.md` (
 
 ## Referências
 `knowledge/VISUAL_HIERARCHY.md`; fichas REF-01, REF-02 e REF-04 em `references/INDEX.md`; as skills externas `level-design` e `gamedev-level-layout-designer` (lidas, não instaladas: `knowledge/EXTERNAL_SKILLS.md`).
+
+## Percurso dentro de um mundo pintado (proposta de 03/12/2026; vale quando o dono aprovar)
+
+Quando o cenário é uma pintura, o percurso deixa de ser uma estrada desenhada por cima. O que continua e o que muda:
+
+- **Continua:** greybox antes da arte (agora o greybox É o esboço que guia a pintura); o personagem mora na casa; `data-casa` igual ao índice lógico; painel fora do tabuleiro; sentido marcado em todo vão.
+- **Muda:** o caminho é pintado junto com o mundo, a partir do esboço. A curva lógica (por onde o personagem anda) passa pelos mesmos centros do esboço. Nunca desenhe uma faixa de caminho por cima da imagem.
+- **Uma tabela de centros** serve ao esboço, às casas e à curva. Trocar a pintura sem regerá-la do esboço desalinha tudo.
+- **Retrato e paisagem são duas composições** com a mesma topologia (centros esticados), cada uma com a sua pintura. Recortar corta casas.
+- **Tamanho da casa:** a ficha tem de dar 48 px ou mais no menor tablet (1024 x 640) e cerca de 64 px a 1280 x 800. Sem a faixa de estrada, sobra espaço: a rodada do mapa em vetor tinha encolhido a casa para 57 px, e esta voltou a 63 px.
+- **Casa é família:** mesma forma, aro e sombra em todas as regiões; o tema muda em volta. O cenário não pode ter nada com a forma da casa.
+- **Atalho com razão desenhada:** a ponte cruza água ou desfiladeiro pintados, cortando a curva que o caminho normal contorna.
+- **Tocar na casa** pode dizer o que ela é (explorar sem mudar regra).
+
+Prova que falta escrever quando isto entrar no app: comparar o centro de cada clareira pintada com o centro da tabela, e refazer a prova de posição do personagem para a curva.
