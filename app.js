@@ -37050,7 +37050,7 @@
    * da aula passa a dizer Continuar. */
   function trilhaFechou() {
     if (jogoTrilha && jogoTrilha.anim) { jogoTrilha.anim.timers.forEach(clearTimeout); jogoTrilha.anim = null; }
-    if (jogoTrilha) { guardarPartida(jogoTrilha.partida); ['avisoTimer', 'marcoTimer', 'confeteTimer', 'conviteTimer'].forEach(function (k) { clearTimeout(jogoTrilha[k]); }); }
+    if (jogoTrilha) { guardarPartida(jogoTrilha.partida); limparRelogiosDoMundo(); }
     pararObservadorDoMundo();
     jogoTrilha = null;
     tirarConfete();
@@ -37282,7 +37282,10 @@
   }
   var SONS_DO_JOGO = {
     dado: function (ctx) { [0, .09, .19, .3, .42, .55].forEach(function (t, i) { nota(ctx, 260 + (i * 97) % 240, t, .05, 'square', .035); }); },
-    passo: function (ctx, n) { nota(ctx, 523 * Math.pow(1.06, (n || 0) % 8) * (0.985 + Math.random() * 0.03), 0, .06, 'sine', .045); },
+    passo: function (ctx, n) {
+      if (!noMundo()) { nota(ctx, 560, 0, .07, 'sine', .05); return; }   // o de antes, fora do mundo
+      nota(ctx, 523 * Math.pow(1.06, (n || 0) % 8) * (0.985 + Math.random() * 0.03), 0, .06, 'sine', .045);
+    },
     toque: function (ctx) { nota(ctx, 1046, 0, .05, 'sine', .025); },
     segredo: function (ctx) { nota(ctx, 1318, 0, .18, 'sine', .03); nota(ctx, 1760, .08, .22, 'sine', .022); },
     regiao: function (ctx) { nota(ctx, 587, 0, .14, 'triangle', .06); nota(ctx, 784, .12, .22, 'triangle', .06); },
@@ -37293,7 +37296,10 @@
     quase: function (ctx) { nota(ctx, 523, 0, .12, 'triangle', .06); nota(ctx, 587, .1, .18, 'triangle', .06); },
     acerto: function (ctx) { nota(ctx, 660, 0, .12, 'triangle', .08); nota(ctx, 880, .11, .18, 'triangle', .08); },
     // o erro (e o cochilo): um tom só, neutro e baixo; dois tons descendo é o "errou" universal (crítica 9.3)
-    ainda: function (ctx) { nota(ctx, 440, 0, .28, 'sine', .035); },
+    ainda: function (ctx) {
+      if (!noMundo()) { nota(ctx, 392, 0, .22, 'sine', .045); nota(ctx, 349, .18, .3, 'sine', .04); return; }   // o de antes, fora do mundo
+      nota(ctx, 440, 0, .28, 'sine', .035);
+    },
     sorte: function (ctx) { [523, 659, 784, 1047].forEach(function (f, i) { nota(ctx, f, i * .07, .12, 'triangle', .06); }); },
     chegada: function (ctx) { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { nota(ctx, f, i * .13, i === 5 ? .45 : .16, 'triangle', .07); }); }
   };
@@ -37516,7 +37522,7 @@
       '" height="25" rx="7"/><text y="6" text-anchor="middle" font-size="17">' + textoSvg(texto) + '</text></g>';
   }
   /* As placas das regiões (lentes da F1: a criança de 7 anos não ligava "no Rio" a um lugar do mapa): na entrada de cada região, fora das casas. */
-  var PLACAS_DAS_REGIOES = [['Rio', 846, 748], ['Vale Encantado', 600, 418], ['Montanha', 900, 182]];
+  var PLACAS_DAS_REGIOES = [['Rio', 846, 748], ['Vale Encantado', 652, 386], ['Montanha', 900, 182]];
   /* as casas do mundo: elipse (o miolo da clareira pintada), e o personagem fica na borda de cima */
   var CASA_RX = 35, CASA_RY = 31, ALTO_DO_PERSONAGEM = 32;
   function noMundo() { return ehCircuito() && visualDaTrilha() === 'ludico'; }
@@ -37651,7 +37657,7 @@
         ' transform="translate(' + p[0] + ' ' + p[1] + ')"><g class="jt-m-ficha">' + casaDoMundo(c.tipo, c.assunto) + '</g>' +
         (i === 0 ? placaDoMundo('Largada', 0, 47, fs) + '<g class="jt-m-fitas"></g>' : '') + '</g>';
     }
-    s += '</g><g class="jt-m-placas">' + PLACAS_DAS_REGIOES.map(function (pl) { return placaDoMundo(pl[0], pl[1], pl[2], fs); }).join('') + '</g><g id="jt-contagem"></g>';
+    s += '</g><g class="jt-m-placas">' + PLACAS_DAS_REGIOES.map(function (pl) { return placaDoMundo(pl[0], pl[1], pl[2], fs); }).join('') + '</g>';
     var casas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     casas.setAttribute('class', 'jt-tabuleiro jt-circuito jt-mundo-casas');
     casas.setAttribute('viewBox', '0 0 ' + M.w + ' ' + M.h);
@@ -37666,11 +37672,11 @@
     peoes.setAttribute('viewBox', '0 0 ' + M.w + ' ' + M.h);
     peoes.setAttribute('preserveAspectRatio', 'none');
     peoes.setAttribute('aria-hidden', 'true');
-    peoes.innerHTML = p;
+    peoes.innerHTML = '<g id="jt-contagem"></g>' + p;
     var img = el('img', { class: 'jt-mundo-pintura', alt: '', src: M.arte, draggable: 'false', decoding: 'async' });
     var moldura = el('div', { class: 'jt-moldura', id: 'jt-moldura', 'data-luz': luzDaVolta(e) }, [img, el('div', { class: 'jt-amb', id: 'jt-amb', 'aria-hidden': 'true' }),
       el('div', { class: 'jt-luz', 'aria-hidden': 'true' }), casas, peoes, el('div', { class: 'jt-festa-mundo', id: 'jt-festa-mundo', 'aria-hidden': 'true' }),
-      el('div', { class: 'jt-aviso-mundo', id: 'jt-aviso-mundo', 'aria-hidden': 'true' })]);
+      el('div', { class: 'jt-aviso-mundo', id: 'jt-aviso-mundo', 'aria-hidden': 'true' }), el('div', { class: 'jt-anuncio', id: 'jt-anuncio', 'aria-live': 'polite', 'aria-atomic': 'true' })]);
     moldura.querySelector('.jt-amb').innerHTML = ambienteDoMundo();
     var mundo = el('div', { class: 'jt-mundo', id: 'jt-mundo' }, [moldura]);
     /* a moldura acompanha o tamanho da mesa (a janela abrindo, o tablet girando); um observador só por vez */
@@ -37796,16 +37802,16 @@
     var vistos = {};
     MUNDO_DA_TRILHA.regioes.forEach(function (r) { if (r.de <= casa) vistos[r.id] = true; });
     return el('div', { class: 'jt-selos', id: 'jt-selos', role: 'img', 'aria-label': jogadorDaTrilha(jogId).nome + ' está ' + regiaoDaCasa(casa).em },
-      [['floresta', 'Floresta'], ['rio', 'Rio'], ['vale', 'Vale'], ['montanha', 'Montanha']].map(function (r) {
+      [el('span', { class: 'jt-selos-quem', texto: jogadorDaTrilha(jogId).nome })].concat([['floresta', 'Floresta'], ['rio', 'Rio'], ['vale', 'Vale'], ['montanha', 'Montanha']].map(function (r) {
         return el('span', { class: 'jt-selo' + (vistos[r[0]] ? ' visto' : '') + (r[0] === aqui ? ' aqui' : ''), 'data-r': r[0], texto: r[1] });
-      }));
+      })));
   }
   // ---------- o game feel do mundo (12-GAME-POLISH.md, seções 3 a 6 e 9.3) ----------
   /* Os tempos (tokens de movimento): a caminhada conta casa por casa, mais
    * devagar quando são poucas casas (a criança de 6 anos conta junto) e nunca
    * mais de 1,9 s com 8 casas; a ponte, a tampa do baú, o aviso e a festa. */
   var MOV_PASSO_POUCAS = 380, MOV_PASSO = 300, MOV_PASSO_MINIMO = 220, MOV_CAMINHADA_MAXIMA = 1800, MOV_PONTE = 1000, MOV_BAU_ESPERA = 150, MOV_BAU = 650,
-    MOV_AVISO = 1300, MOV_FESTA_FIM = 1600, MOV_FESTA_FIM_REDUZIDO = 600, MOV_CONVITE_DO_DADO = 8000;
+    MOV_AVISO = 1300, MOV_FESTA_FIM = 1600, MOV_FESTA_FIM_REDUZIDO = 1400, MOV_CONVITE_DO_DADO = 8000;
   function passoDoMundo(n) { return n <= 3 ? MOV_PASSO_POUCAS : n <= 6 ? MOV_PASSO : Math.max(MOV_PASSO_MINIMO, Math.round(MOV_CAMINHADA_MAXIMA / n)); }
   /* o corpo no pulo, girando e amassando em volta dos pés (o pedestal, 22 unidades acima do ponto da casa) */
   function corpoNoPulo(sobe, sx, sy, gira) { return 'translate(0px, ' + n1(-sobe - 22) + 'px) rotate(' + n1(gira || 0) + 'deg) scale(' + sx + ', ' + sy + ') translate(0px, 22px)'; }
@@ -37886,18 +37892,18 @@
   }
   /* O aviso no alto do mundo e o gesto do marco da região. Não seguram a vez: o dado já aceita o toque. */
   function avisoNoMundo(texto, marco) {
-    var av = $('#jt-aviso-mundo'), mol = $('#jt-moldura');
-    clearTimeout(jogoTrilha.avisoTimer);
-    clearTimeout(jogoTrilha.marcoTimer);
+    var av = $('#jt-aviso-mundo'), mol = $('#jt-moldura'), anuncio = $('#jt-anuncio');
+    if (anuncio && texto) anuncio.textContent = texto;
     if (av && texto) {
+      clearTimeout(jogoTrilha.avisoTimer);
       av.textContent = texto;
       av.classList.add('visivel');
       jogoTrilha.avisoTimer = setTimeout(function () { var a = $('#jt-aviso-mundo'); if (a) a.classList.remove('visivel'); }, MOV_AVISO);
     }
     if (mol && marco && !menosMovimento()) {
+      clearTimeout(jogoTrilha.marcoTimer);
       mol.removeAttribute('data-marco');
-      void mol.offsetWidth;
-      mol.setAttribute('data-marco', marco);
+      requestAnimationFrame(function () { mol.setAttribute('data-marco', marco); });
       jogoTrilha.marcoTimer = setTimeout(function () { var m = $('#jt-moldura'); if (m) m.removeAttribute('data-marco'); }, 1300);
     }
   }
@@ -37928,7 +37934,10 @@
     var reduzir = menosMovimento(), anim = { timers: [], movendo: [], jogadorId: null, outros: [], fim: null, festa: true };
     jogoTrilha.anim = anim;
     jogoTrilha.festaDoFim = true;
+    var fimE = jogoTrilha.partida.estado.fim, quem = fimE && fimE.vencedor ? jogadorDaTrilha(fimE.vencedor).nome : '';
+    desenharLadoDaTrilha();
     exprimirNoMundo();
+    avisoNoMundo(quem ? quem + ' completou a viagem!' : 'Viagem completa!', 'floresta');
     confeteNoMundo(28, 1400);
     tocarSom('chegada');
     if (!reduzir) document.querySelectorAll('#jogo-trilha .jt-mundo-peoes .jt-m-pulo').forEach(function (p) {
@@ -37953,6 +37962,8 @@
       feliz: festejar ? [lance.jogadorId] : [] };
     jogoTrilha.anim = anim;
     jogoTrilha.ultimoLance = lance;
+    var raizA = $('#jogo-trilha');
+    if (raizA) raizA.classList.add('jt-andando');
     if (lance.jogadorId && jogoTrilha.dormindo) delete jogoTrilha.dormindo[lance.jogadorId];
     desenharCamadaDaTrilha();
     desenharLadoDaTrilha();
@@ -37987,7 +37998,7 @@
       sNum += '<g class="jt-num-passo jt-num-andando" data-i="' + ip + '"><circle class="jt-t-num-fundo" cx="' + (c.x + 30) + '" cy="' + (c.y - 26) + '" r="' + rn + '"/><text class="jt-t-num-passo" x="' + (c.x + 30) +
         '" y="' + n1(c.y - 26 + fsn * 0.36) + '" text-anchor="middle" font-size="' + fsn + '">' + nPasso + '</text></g>';
     });
-    if (contagem && !reduzir) contagem.innerHTML = sNum;
+    if (contagem) contagem.innerHTML = sNum;
     if (festejar) tocarSom('acerto');
     var noPouso = function (passo, ip) {
       var num = contagem && contagem.querySelector('[data-i="' + ip + '"]');
@@ -38000,8 +38011,8 @@
         if (mol) mol.setAttribute('data-luz', luzDaVolta(e));
         fitasDaLargada();
         var cas0 = $('#jogo-trilha .jt-casa[data-casa="0"]');
-        if (cas0 && !reduzir) { cas0.classList.remove('jt-tremula'); void cas0.getBoundingClientRect(); cas0.classList.add('jt-tremula'); }
-        avisoNoMundo('Volta completa!', 'floresta');
+        if (cas0 && !reduzir) { cas0.classList.remove('jt-tremula'); requestAnimationFrame(function () { cas0.classList.add('jt-tremula'); }); }
+        avisoNoMundo(jogadorDaTrilha(lance.jogadorId).nome + ' completou a volta!', 'floresta');
         confeteNoMundo(16, 1000);
         tocarSom('volta');
         return;
@@ -38009,7 +38020,7 @@
       // a região nova: o aviso só na primeira chegada do aluno; o gesto do marco sempre
       var reg = regiaoDaCasa(casa), antesDele = regiaoDaCasa(Jogos.casaDaPosicao(e, passo.casa - 1));
       if (ehAluno && reg.id !== antesDele.id && !passo.voa) {
-        avisoNoMundo(vistas[reg.id] ? '' : 'Chegou ' + reg.a + '!', reg.id);
+        avisoNoMundo(vistas[reg.id] ? '' : jogadorDaTrilha(lance.jogadorId).nome + ' chegou ' + reg.a + '!', reg.id);
         if (!vistas[reg.id]) tocarSom('regiao');
         vistas[reg.id] = true;
       }
@@ -38043,6 +38054,8 @@
             anim.timers.push(setTimeout(function () {
               var bau = $('#jogo-trilha .jt-casa[data-casa="' + Jogos.casaDaPosicao(e, bauEm) + '"]');
               if (bau) bau.classList.add('jt-bau-aberto');
+              var an = $('#jt-anuncio');
+              if (an) an.textContent = 'O baú abriu!';
               tocarSom('bau');
             }, t + MOV_BAU_ESPERA));
             t += MOV_BAU_ESPERA + MOV_BAU;
@@ -38081,6 +38094,8 @@
       anim.timers.forEach(clearTimeout);
       anim.movendo.forEach(function (a) { try { a.cancel(); } catch (x) { /* já acabou */ } });
       jogoTrilha.anim = null;
+      var raizF = $('#jogo-trilha');
+      if (raizF) raizF.classList.remove('jt-andando');
       document.querySelectorAll('#jogo-trilha .jt-mundo-peoes .jt-peao').forEach(function (n) { n.removeAttribute('data-olha'); });
       document.querySelectorAll('#jogo-trilha .jt-ponte-acesa').forEach(function (n) { n.classList.remove('jt-ponte-acesa'); });
       var cont = $('#jt-contagem');
@@ -38099,7 +38114,7 @@
       var fim = jogoTrilha.partida.estado.fim;
       if (fim) { if (fim.motivo === 'chegada') festaDoFimNoMundo(); else irParaOFim(); }
     };
-    var ate = reduzir ? 0 : t + 120;
+    var ate = reduzir ? 600 : t + 120;
     anim.timers.push(setTimeout(anim.fim, ate));
   }
   function textoSvg(t) { return String(t).replace(/[<>&"]/g, ''); }
@@ -38235,7 +38250,7 @@
       if (daVez && no.parentNode && no.parentNode.lastChild !== no) no.parentNode.appendChild(no);
     });
   }
-  function transformDoPeao(a, sobe) { return 'translate(' + n1(a.x) + 'px, ' + n1(a.y - (sobe || 0)) + 'px)' + (a.escala && a.escala !== 1 ? ' scale(' + a.escala + ')' : ''); }
+  function transformDoPeao(a, sobe) { return 'translate(' + n1(a.x) + 'px, ' + n1(a.y - (sobe || 0)) + 'px) scale(' + (a.escala || 1) + ')'; }
   function colocarPeao(no, a) {
     no.style.transform = transformDoPeao(a);
     /* no mundo, o nome não encolhe com o personagem que divide a casa, e o
@@ -38313,9 +38328,9 @@
     jogoTrilha.ultimoDado = valor;
     var focoNoDado = !!(document.activeElement && document.activeElement.id === 'jt-dado');
     var focarAcao = function () { if (focoNoDado) { var acao = $('#jt-abrir-carta') || $('#jt-andar'); if (acao) acao.focus(); } };
+    if (jogoTrilha.dormindo) delete jogoTrilha.dormindo[e.jogadores[e.vez].id];
     if (menosMovimento()) { trocarFaceDoDado(valor, false, true); acenderDestino(); desenharLadoDaTrilha(); focarAcao(); return; }
     var anim = { timers: [], jogadorId: null, girando: true, fim: null };
-    if (jogoTrilha.dormindo) delete jogoTrilha.dormindo[e.jogadores[e.vez].id];
     jogoTrilha.anim = anim;
     var giro = $('#jt-dado-giro');
     if (giro) { giro.classList.remove('jt-dado-pousou'); giro.classList.add('jt-girando'); }
@@ -38553,6 +38568,15 @@
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, anim = jogoTrilha.anim;
     var vez = e.jogadores[e.vez];
     var festa = anim && !anim.girando && ret && ret.resultado === 'certo';
+    if (noMundo() && jogoTrilha.festaDoFim && e.fim) {
+      var jv = jogadorDaTrilha(e.fim.vencedor || vez.id);
+      lado.appendChild(el('div', { class: 'jt-cartao jt-festa', id: 'jt-festa', role: 'status' }, [
+        peaoPequeno(jv, 'jt-peao-grande', 'feliz'),
+        el('div', { class: 'jt-festa-tit', texto: jv.nome + ' completou a viagem!' }),
+        el('span', { class: 'jt-mais' }, [iconeDoJogo('bandeira'), plural(e.voltas, 'volta', 'voltas') + ' no mundo'])
+      ]));
+      return;
+    }
     if (anim && !anim.girando && ret && ret.duelo) {
       // J5: o resultado do duelo, com quem anda 1
       lado.appendChild(el('div', { class: 'jt-cartao jt-festa jt-duelo-fim', id: 'jt-duelo-fim', role: 'status' }, [
@@ -38599,7 +38623,7 @@
       lado.appendChild(el('div', { class: 'jt-cartao jt-tirou', id: 'jt-tirou', role: 'status' }, [
         el('div', { class: 'jt-tirou-topo' }, [mini, el('div', { class: 'jt-vez-texto' }, [
           el('div', { class: 'jt-tirou-num', id: 'jt-tirou-num', texto: 'Tirou ' + e.dado.valor + '!' }),
-          el('div', { class: 'jt-tirou-casa', texto: 'Vai para ' + nomeDaCasaDoDado(e) + '.' })])]),
+          el('div', { class: 'jt-tirou-casa', texto: (noMundo() ? jogadorDaTrilha(e.dado.jogadorId).nome + ' vai para ' : 'Vai para ') + nomeDaCasaDoDado(e) + '.' })])]),
         noMundo() ? null : acaoDoDado
       ]));
       if (noMundo()) lado.appendChild(acaoDoDado);
@@ -38653,7 +38677,7 @@
       ]));
     });
     if (noMundo()) {
-      placar.appendChild(selosDoMundo(e, vez.id));
+      placar.appendChild(selosDoMundo(e, anim && !anim.girando && anim.jogadorId ? anim.jogadorId : vez.id));
       placar.appendChild(el('p', { class: 'jt-meta-mundo', id: 'jt-meta' }, [el('span', { class: 'jt-t-meta-tit', texto: 'Meta: ' + plural(e.voltas, 'volta', 'voltas') }),
         '. ', el('span', { id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }), '.']));
     } else placar.appendChild(el('span', { class: 'jt-monte-conta', id: 'jt-monte-conta', texto: plural(e.monte.length + e.voltam.length, 'carta no monte', 'cartas no monte') }));
@@ -38661,7 +38685,8 @@
     var frase = fraseDoCircuito();
     /* no mundo, a Pipa só fala o que é novidade: na vez de rolar e com o dado parado ela repetiria o cartão e a regra (lentes da F1, M11 do parecer 2);
      * o balão fica no DOM, visualmente escondido, porque é a linha de status do leitor de tela (DECISIONS.md, ISSUE-09) */
-    var calada = noMundo() && !ret && !e.aberta && (/^Sua vez, /.test(frase) || (e.dado && /^Tirou /.test(frase)));
+    var calada = noMundo() && ((!ret && !e.aberta && (/^Sua vez, /.test(frase) || (e.dado && /^Tirou /.test(frase)))) ||
+      (ret && !ret.duelo && !ret.ajudou && (ret.resultado === 'certo' || ret.resultado === 'errado')));
     lado.appendChild(el('div', { class: 'jt-fala' + (calada ? ' jt-fala-calada' : '') }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: frase })]));
     var ultima = $('#jt-ultima-volta');
     if (ultima) ultima.hidden = !Jogos.naUltimaVolta(e);
@@ -38674,7 +38699,7 @@
       // a troca de vez: quem vai jogar acena (crítica 9.3, o momento mais repetido com dois alunos)
       if (!anim && !e.fim && jogoTrilha.vezVista !== undefined && jogoTrilha.vezVista !== e.vez && !menosMovimento()) {
         var noVez = $('#jt-peao-' + e.vez);
-        if (noVez) { noVez.classList.remove('jt-acena'); void noVez.getBoundingClientRect(); noVez.classList.add('jt-acena'); setTimeout(function () { noVez.classList.remove('jt-acena'); }, 500); }
+        if (noVez) { noVez.classList.remove('jt-acena'); requestAnimationFrame(function () { noVez.classList.add('jt-acena'); }); setTimeout(function () { noVez.classList.remove('jt-acena'); }, 550); }
       }
       jogoTrilha.vezVista = e.vez;
       // o dado parado há 8 s na vez de rolar balança uma vez (um convite, não um laço)
@@ -38737,7 +38762,7 @@
     ]));
     raiz.appendChild(el('div', { class: 'jt-camada', id: 'jt-camada' }));
     desenharLadoDaTrilha();
-    if (noMundo()) { ajustarMundo(); fitasDaLargada(); }
+    if (noMundo()) { ajustarMundo(); fitasDaLargada(); regioesVistasNoMundo(); }
     posicionarPeoes();
     if (circuito) acenderDestino();
     desenharCamadaDaTrilha();
@@ -39306,7 +39331,7 @@
       jogoTrilha.ultimoLance = depois.lance;
       if (resultado === 'errado') { tocarSom('ainda'); acenderDestino(); desenharLadoDaTrilha(); desenharCamadaDaTrilha(); return; }
       acenderDestino();
-      if (resultado === 'em_parte') tocarSom('quase');
+      if (resultado === 'em_parte' && noMundo()) tocarSom('quase');
       animarLance(depois.lance, resultado === 'certo');
       return;
     }
@@ -39369,6 +39394,8 @@
   function pausarTrilha() {
     if (!jogoTrilha) return;
     if (jogoTrilha.anim) jogoTrilha.anim.fim();
+    // o lance da chegada arma a festa do fim (mundo): pausar no meio dela vai direto ao resultado
+    if (jogoTrilha && jogoTrilha.anim && jogoTrilha.anim.festa) jogoTrilha.anim.fim();
     if (!jogoTrilha) return;
     jogoTrilha.pausa = true;
     desenharCamadaDaTrilha();
@@ -39397,10 +39424,16 @@
         } })
     ]);
   }
+  function limparRelogiosDoMundo() {
+    if (!jogoTrilha) return;
+    ['avisoTimer', 'marcoTimer', 'confeteTimer', 'conviteTimer'].forEach(function (k) { clearTimeout(jogoTrilha[k]); });
+    clearTimeout(tocarNoSegredo.t);
+  }
   function irParaOFim() {
     if (!jogoTrilha) return;
     var p = jogoTrilha.partida;
     guardarPartida(p);
+    limparRelogiosDoMundo();
     pararObservadorDoMundo();
     jogoTrilha = null;
     tirarConfete();

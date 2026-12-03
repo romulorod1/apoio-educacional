@@ -70,6 +70,23 @@ async function preparar(pag, w, h, dpr) {
   await trilhaPronta(pag);
   await mexer(pag, "p.estado.semente = 'valida-mundo';");
 }
+async function novaPartidaNaMesmaPagina(pag) {
+  if (await pag.$('#jogo-fim-figurinha-pular')) { await pag.click('#jogo-fim-figurinha-pular').catch(() => null); await pausa(300); }
+  await clicar(pag, '#jogo-fim-descartar');
+  await esperarQue(pag, () => !document.getElementById('modal-jogo-fim').classList.contains('aberto'), 8000);
+  await pausa(400);
+  if (!(await aberto(pag, 'modal-aula'))) {
+    await H.irParaAba(pag, 'agenda');
+    await pag.click('[data-aula-id="' + AULA + '"]');
+    await esperarQue(pag, () => document.getElementById('modal-aula').classList.contains('aberto'));
+  }
+  await clicar(pag, '#aula-jogar-botao');
+  await esperarQue(pag, () => document.getElementById('modal-jogo-comecar').classList.contains('aberto'));
+  const prof = await pag.$('#corpo-modal-jogo-comecar [data-quem="professora"]');
+  if (prof && (await pag.evaluate(e => e.getAttribute('aria-pressed'), prof)) !== 'true') await prof.click();
+  await clicar(pag, '#jogo-comecar');
+  await trilhaPronta(pag);
+}
 /* mexe na partida guardada (pausa, Continuar depois, troca, Continuar) */
 async function mexer(pag, fn) {
   if (await pag.$('#jt-carta')) await pag.evaluate(() => history.back()); else await clicar(pag, '#jt-pausar');
@@ -114,6 +131,8 @@ async function folha(webm, png, inicio, caixa) {
   const pag = await amb.pagina();
   const erros = [];
   pag.on('pageerror', e => erros.push(String(e)));
+  // as confirmações do app (descartar o resultado) seriam uma janela nativa que trava a página: aceitas
+  pag.on('dialog', d => d.accept().catch(() => null));
   try {
     if (modo === 'prints') {
       await preparar(pag, 1280, 800);
@@ -188,9 +207,14 @@ async function folha(webm, png, inicio, caixa) {
       const serie = [], t0 = Date.now();
       let jogadas = 0, partidas = 1, proxima = 0;
       await clicar(pag, '#jt-som');
+      let recargas = 0;
+      // cada jogada tem 45 s; se travar, o lugar é registrado (com print) e a página é reaberta (conta como recarga)
+      const comTeto = (nome, fn) => Promise.race([fn(), new Promise((_, nao) => setTimeout(() => nao(new Error('TRAVOU em ' + nome)), 45000))]);
       while (Date.now() - t0 < minutos * 60000) {
+        try { await comTeto('jogada ' + jogadas, async () => {
         // uma jogada: rolar, abrir a carta ou andar, responder (85% certo), continuar
-        if (await aberto(pag, 'modal-jogo-fim')) { partidas++; await preparar(pag, 1280, 800, 1.5); continue; }
+        // a partida acabou: descarta o resultado e começa outra SEM recarregar a página (a sessão longa mede a mesma página o tempo todo)
+        if (await aberto(pag, 'modal-jogo-fim')) { partidas++; await novaPartidaNaMesmaPagina(pag); return; }
         if (await pag.$('#jt-rolar:not([disabled])')) await pag.click('#jt-rolar');
         await pausa(1200);
         if (await pag.$('#jt-andar')) { await pag.click('#jt-andar'); await pausa(2500); }
@@ -203,12 +227,18 @@ async function folha(webm, png, inicio, caixa) {
             await pausa(2500);
           }
         }
+        }); } catch (x) {
+          console.log(String(x.message || x));
+          await pag.screenshot({ path: path.join(pasta, 'travou-' + jogadas + '.png') }).catch(() => null);
+          recargas++;
+          await preparar(pag, 1280, 800, 1.5);
+        }
         jogadas++;
         if (Date.now() - t0 >= proxima) {
-          await cdp.send('HeapProfiler.collectGarbage').catch(() => null);
+          await Promise.race([cdp.send('HeapProfiler.collectGarbage').catch(() => null), pausa(10000)]);
           const met = await pag.metrics(), dom = await cdp.send('Memory.getDOMCounters').catch(() => ({}));
           const som = await pag.evaluate(() => window.__notas);
-          serie.push({ min: +((Date.now() - t0) / 60000).toFixed(1), jogadas, partidas, heap_MB: +(met.JSHeapUsedSize / 1048576).toFixed(2), nos: dom.nodes || met.Nodes,
+          serie.push({ min: +((Date.now() - t0) / 60000).toFixed(1), jogadas, partidas, recargas, heap_MB: +(met.JSHeapUsedSize / 1048576).toFixed(2), nos: dom.nodes || met.Nodes,
             ouvintes: dom.jsEventListeners || met.JSEventListeners, documentos: dom.documents, notas_tocadas: som });
           console.log(JSON.stringify(serie[serie.length - 1]));
           fs.writeFileSync(path.join(pasta, 'sessao-longa.json'), JSON.stringify(serie, null, 1));
