@@ -37999,9 +37999,10 @@
     if (!depois.dado) { tocarSom('ainda'); desenharLadoDaTrilha(); return; }
     var valor = depois.dado.valor;
     jogoTrilha.ultimoDado = valor;
-    if (menosMovimento()) { trocarFaceDoDado(valor, false, true); acenderDestino(); desenharLadoDaTrilha(); return; }
-    var anim = { timers: [], jogadorId: null, girando: true, fim: null };
     var focoNoDado = !!(document.activeElement && document.activeElement.id === 'jt-dado');
+    var focarAcao = function () { if (focoNoDado) { var acao = $('#jt-abrir-carta') || $('#jt-andar'); if (acao) acao.focus(); } };
+    if (menosMovimento()) { trocarFaceDoDado(valor, false, true); acenderDestino(); desenharLadoDaTrilha(); focarAcao(); return; }
+    var anim = { timers: [], jogadorId: null, girando: true, fim: null };
     jogoTrilha.anim = anim;
     var giro = $('#jt-dado-giro');
     if (giro) { giro.classList.remove('jt-dado-pousou'); giro.classList.add('jt-girando'); }
@@ -38032,7 +38033,7 @@
       jogoTrilha.pousouAgora = noMundo();
       desenharLadoDaTrilha();
       // quem rolou pelo teclado segue no teclado: o foco vai para a ação do dado parado
-      if (focoNoDado) { var acao = $('#jt-abrir-carta') || $('#jt-andar'); if (acao) acao.focus(); }
+      focarAcao();
     };
     anim.timers.push(setTimeout(anim.fim, GIRO_DO_DADO_MS));
     desenharLadoDaTrilha();

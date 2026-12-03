@@ -5905,7 +5905,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-fala-calada .jt-balao { position: absolute; left: 0; top: 0; width: 100%; clip-path: inset(50%); pointer-events: none; }
 #modal-jogo-trilha .jt-dado-interroga { font-family: var(--jogo-fonte-titulo); font-weight: var(--jogo-peso-forte); fill: var(--jogo-apoio); }
 /* o botão principal do mundo: coral mais escuro, branco a 4,5:1 (o coral claro dava cerca de 2,4:1) */
-#modal-jogo-trilha .jt-com-mundo .jt-principal { background: var(--jogo-coral-mundo); box-shadow: 0 5px 0 var(--jogo-coral-mundo-sombra); }
+#modal-jogo-trilha .jt-com-mundo .jt-lado .jt-principal { background: var(--jogo-coral-mundo); box-shadow: 0 5px 0 var(--jogo-coral-mundo-sombra); }
 #modal-jogo-trilha .jt-com-mundo .jt-legenda { display: grid; grid-template-columns: repeat(4, auto); justify-content: center; }
 #modal-jogo-trilha .jt-meta-mundo { margin: 2px 0 0; font-size: var(--jogo-l-apoio); color: var(--jogo-apoio); text-align: center; }
 #modal-jogo-trilha .jt-mini-mundo { width: 26px; height: 25px; }
