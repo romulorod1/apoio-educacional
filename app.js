@@ -37073,7 +37073,8 @@
        * apareceu depois de um pulo não segura nada: fecha, e o toque segue para onde foi (o Rolar, por exemplo). */
       var sp = jogoTrilha && jogoTrilha.surpresa;
       // a barra do alto (Sair, Som, Pausar) vale com a carta aberta: ela fecha, o lance termina e o toque segue para o botão
-      var naBarra = sp && ev && ev.target && ev.target.closest && ev.target.closest('.jt-barra');
+      var naBarra = sp && ev && ev.target && ev.target.closest && ev.target.closest('.jt-barra button:not(#jt-som)');
+      if (sp && ev && ev.target && ev.target.closest && ev.target.closest('#jt-som')) return;   // o som liga e desliga sem mexer na carta
       if (sp && sp.bloqueia && naBarra) { var animB = sp.anim; fecharCartaSurpresa(); if (animB && jogoTrilha.anim === animB) animB.fim(); return; }
       if (sp && sp.bloqueia) { if (avancarCartaSurpresa()) jogoTrilha.engolir = Date.now(); return; }
       if (sp) {
@@ -38811,8 +38812,9 @@
     /* a aba oculta (o tablet apagou): a carta para onde está e volta do mesmo ponto, para a criança ver o prêmio (lente de front-end, M3) */
     sp.dormir = function () { sp.timers.forEach(clearTimeout); sp.timers = []; };
     sp.acordar = function () {
-      if (sp.fase === 'convite' || sp.fase === 'entra') sp.timers.push(setTimeout(sp.virar, prof ? MOV_SURPRESA_CONVITE_PROF : MOV_SURPRESA_CONVITE));
-      else if (sp.fase === 'vira') mostrar();
+      if (op.virada && sp.fase === 'entra') mostrar();
+      else if (sp.fase === 'convite' || sp.fase === 'entra') sp.timers.push(setTimeout(sp.virar, prof ? MOV_SURPRESA_CONVITE_PROF : MOV_SURPRESA_CONVITE));
+      else if (sp.fase === 'vira') { anunciar(); mostrar(); }
       else if (sp.fase === 'mostra') sp.timers.push(setTimeout(function () { sairDaCartaSurpresa(); }, MOV_SURPRESA_MOSTRA));
       else if (sp.fase === 'sai') sp.timers.push(setTimeout(function () { var depois = sp.op.depois; fecharCartaSurpresa(); if (depois) depois(); }, 0));
     };
@@ -38906,9 +38908,11 @@
     var e = jogoTrilha.partida.estado, ret = jogoTrilha.retorno, lance = jogoTrilha.ultimoLance, vez = e.jogadores[e.vez];
     if (ret && ret.duelo) return fraseDoDuelo(ret.duelo);
     if (ret && ret.resultado === 'certo' && ret.ajudou) return comPipa() ? 'Quem ajuda também anda!' : fraseDaAjuda(ret.ajudou, ret.jogadorId, ajudaCortada());
-    if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(ret.andou, 'casa', 'casas') + '.';
+    // enquanto a carta-surpresa não fechou, o andou do lance é sem o prêmio dela (a carta conta o prêmio; revisão adversarial de 149bf02)
+    var andou = ret && jogoTrilha.anim && jogoTrilha.anim.posNoPainel && lance ? Math.max(0, ret.andou - passosDaSurpresa(lance)) : ret ? ret.andou : 0;
+    if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(andou, 'casa', 'casas') + '.';
     // o em parte anda o dado menos 1: com o dado 1, fica na casa
-    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + (ret.andou ? ' anda ' + plural(ret.andou, 'casa', 'casas') : ' fica na casa') + '.';
+    if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + (andou ? ' anda ' + plural(andou, 'casa', 'casas') : ' fica na casa') + '.';
     if (ret && ret.resultado === 'errado') return 'Essa carta volta daqui a 3 rodadas.';
     var partes = [];
     if (lance && lance.cochilo) {
@@ -39851,6 +39855,7 @@
     clearTimeout(tocarNoSegredo.t);
   }
   function irParaOFim() {
+    fecharCartaSurpresa();
     if (!jogoTrilha) return;
     var p = jogoTrilha.partida;
     guardarPartida(p);
