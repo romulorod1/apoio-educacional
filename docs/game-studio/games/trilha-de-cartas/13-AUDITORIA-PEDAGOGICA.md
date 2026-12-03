@@ -10,9 +10,9 @@ Cada afirmação abaixo está marcada como **FATO MEDIDO** (com o comando ou o l
 |---|---|
 | De onde veio a carta "Frações, Quanto é 8 × 6?" | Do baralho sintético da bancada de validação (`_teste/_valida_mundo.js`, PR #267), que cria 24 multiplicações e reveza a etiqueta entre três assuntos. É dado de teste mal rotulado. |
 | Acontece com a professora? | Não por esse caminho: a etiqueta que a carta mostra é o `assunto` da própria carta, e nos 5 baralhos reais (252 cartas) nenhuma multiplicação solta tem etiqueta de outro assunto. Mas a leitura achou 1 carta real fora do assunto com certeza (`hist3-18`) e 3 prováveis. |
-| O jogo troca o assunto sozinho? | Em um caso: quando o assunto da casa acaba no monte, a casa dá carta de outro assunto e a tela continua dizendo "Aqui sai uma carta de X". Raro na 1ª partida de um baralho, frequente a partir da 3ª seguida. |
+| O jogo troca o assunto sozinho? | Em um caso: quando o assunto da casa acaba no monte NO MEIO da partida, a casa dá carta de outro assunto e a tela continua dizendo "Aqui sai uma carta de X". Não acontece na 1ª partida de um baralho; aparece a partir da 3ª seguida. Este PR tira a casa do assunto que já começa a partida sem carta, o que reduz o caso; o texto da tela fica para a frente da tela. |
 | Gabarito errado nos baralhos reais | 0 em 252. |
-| Defeito de distribuição | O tabuleiro só dava casa aos 4 primeiros assuntos. Em 3 dos 5 baralhos reais havia assunto sem casa. Corrigido neste PR. |
+| Defeito de distribuição | O tabuleiro só dava casa aos 4 primeiros assuntos. Em 3 dos 5 baralhos reais havia assunto sem casa. Corrigido neste PR: tem casa todo assunto que tem carta na partida. |
 
 ## 2. O caso "Frações com 8 × 6"
 
@@ -42,7 +42,7 @@ Com `i = 13`: `a = 8`, `b = 6` e `13 % 3 = 1`, a etiqueta "Frações". É a cart
 
 **FATO MEDIDO.** Não existe banco de questões no repositório, nem gerador de pergunta por assunto. As cartas chegam em baralhos no formato 1 (JSON), escritos fora do app (por agente a partir da lista da escola, ou "ia" sem lista de base), conferidos por `jogos/confere_baralho.py` e publicados na conta dela por `jogos/publicar_baralhos.py`. Cada carta nasce `para_conferir` e só entra no monte depois que a professora aprova.
 
-**FATO MEDIDO.** O assunto do baralho é texto livre ("Horas e duração"). Não é um id do índice de assuntos do NW (`banco/topicos`). O índice tem ids e ano por assunto, mas não tem código da BNCC por assunto (58 códigos aparecem só nas notas do grafo de matemática), e História e Geografia começam no 4º ano.
+**FATO MEDIDO.** O assunto do baralho é texto livre ("Horas e duração"). Não é um id do índice de assuntos do NW (`banco/topicos`). O índice tem ids e ano por assunto, mas não tem código da BNCC por assunto (há códigos da BNCC só nas notas do grafo de matemática, 42 diferentes), e História e Geografia começam no 4º ano.
 
 **A professora escolhe:** o baralho, as cartas aprovadas, a opção de cartas já usadas, o tamanho e a regra. Nada desta auditoria tira essas escolhas. Não há escolha de assunto por partida hoje: todos os assuntos do baralho entram.
 
@@ -62,7 +62,7 @@ Por tipo: 131 de alternativas, 52 de verdadeiro ou falso, 34 de pares, 28 de nú
 
 **Como foi lido.**
 1. Cópia dos baralhos sem `para`, `motivo` e `fontes` (onde há nome de aluno), fora do repositório.
-2. Três revisores independentes (agentes que não viram este raciocínio nem o código), com a rubrica de 9 itens da seção 9: Matemática; Ciências e Geografia; História e Português. Cada um declarou ter lido todas as cartas e refeito as contas.
+2. Três revisores independentes (agentes que não viram este raciocínio nem o código), com uma rubrica de 9 itens (as 7 perguntas da seção 9, com o nível, as alternativas e a repetição em itens separados): Matemática; Ciências e Geografia; História e Português. Cada um declarou ter lido todas as cartas e refeito as contas.
 3. Leitura própria do baralho de Matemática inteiro, e de cada carta com achado de severidade média dos outros baralhos, no texto da carta.
 4. Conferidor pedagógico (`jogos/confere_pedagogia.js`) nos 5 baralhos.
 5. Partidas simuladas no motor de verdade (`_teste/_simula_casa_carta.js`): 300 partidas por baralho, e 100 séries de 4 partidas seguidas do mesmo aluno, com semente.
@@ -119,7 +119,7 @@ Por tipo: 131 de alternativas, 52 de verdadeiro ou falso, 34 de pares, 28 de nú
 **FATO MEDIDO** (simulação, `--partidas 300 --sequencia 4`, um aluno, tamanho médio, 70% de acerto):
 - enquanto há carta do assunto da casa, a casa nunca deu carta de outro assunto (0 em 2.983 casas de assunto por baralho);
 - na 1ª partida de um baralho: 0% das casas de assunto com carta de outro assunto, nos 5 baralhos;
-- com a opção padrão ("novas e as que errou"), o monte encolhe de partida em partida, e na 4ª partida seguida a troca aparece em 5,5% (Matemática), 7,2% (Ciências), 13,7% (Português), 35,8% (Geografia) e 54,3% (História) das casas de assunto. Em História, 99 de 100 séries tiveram ao menos uma.
+- com a opção padrão ("novas e as que errou"), o monte encolhe de partida em partida. Na 4ª partida seguida, ANTES deste PR, a troca aparecia em 26,2% (Matemática), 17,9% (Ciências), 32,2% (Português), 35,8% (Geografia) e 54,3% (História) das casas de assunto; em História, 99 de 100 séries tinham ao menos uma. DEPOIS deste PR (o assunto que já começa a partida sem carta não ganha casa, e as casas revezam entre todos os outros): 4,3%, 6,1%, 10,3%, 23,6% e 23,6%. O que sobra é o assunto que acaba no meio da partida.
 
 **INFERÊNCIA.** É o caminho real para "casa de Frações, carta de Multiplicação". Não é erro de dado, e a partida não pode parar por falta de carta. O que falta é a tela dizer a verdade nesse momento ("acabaram as cartas de X; esta é de Y"), ou a janela de começar avisar que o assunto está no fim. Fica para a frente da tela (seção 11).
 
@@ -133,7 +133,9 @@ Por tipo: 131 de alternativas, 52 de verdadeiro ou falso, 34 de pares, 28 de nú
 | Ciências (5) | Calendário e fases da Lua | 17,3% | 6,3% |
 | Português (5) | Texto de reclamação | 14,6% | 4,0% |
 
-**FATO MEDIDO, depois da correção** (as casas revezam entre todos os assuntos): Matemática 13,1%, 12,5% e 13,0% para os três; Ciências 17,3%; Português 16,0%. E a troca de assunto na 4ª partida seguida caiu de 26,2% para 5,5% (Matemática), de 17,9% para 7,2% (Ciências) e de 32,2% para 13,7% (Português).
+**FATO MEDIDO, depois da correção** (as casas revezam entre todos os assuntos com carta na partida): Matemática 13,1%, 12,5% e 13,0% para os três; Ciências 17,3%; Português 16,0%.
+
+**FATO MEDIDO (achado da revisão adversarial, corrigido antes do merge).** A primeira versão da correção dava casa a todo assunto da LISTA do baralho, com ou sem carta na partida. Com 7 assuntos na lista e carta só de 4 deles (a professora aprovou só esses, ou o aluno já acertou os outros), 39% das casas de assunto davam carta de outro assunto desde a primeira jogada; antes do PR era 0%. E com dois alunos (casa de duelo) e 8 assuntos, um assunto ficava sem casa. Hoje: a casa só existe para assunto com carta na partida, e com mais de 4 assuntos a conta das casas ignora as de duelo. As duas coisas têm prova e veneno.
 
 **FATO MEDIDO.** As casas dividem por igual entre os assuntos, e não pela quantidade de cartas: em História, "Profissões" tem 54,2% das cartas e 33,0% das viradas. **INFERÊNCIA:** é desejável (nenhum assunto some), mas o assunto com poucas cartas acaba primeiro.
 
@@ -158,23 +160,25 @@ Por tipo: 131 de alternativas, 52 de verdadeiro ou falso, 34 de pares, 28 de nú
 ### 8.1 O que entrou
 
 - `jogos/confere_pedagogia.js`: o conferidor pedagógico, por cima do conferidor do formato. Linha de comando: `node jogos/confere_pedagogia.js <baralho.json | pasta> [--amostra N --semente S --folha saida.md]`. Sai 1 com erro.
-- `_teste/testa_integridade_pedagogica.js`, no `_teste/confere_tudo.sh` (roda no portão rápido), com 11 venenos.
+- `_teste/testa_integridade_pedagogica.js`, no `_teste/confere_tudo.sh` (roda no portão rápido), com 17 venenos.
 - `_teste/_simula_casa_carta.js`: as partidas simuladas da seção 6.
 - `S.baralhoCoerente()` em `_teste/_jogos_sinteticos.js`: o baralho sintético em que a pergunta é do assunto da etiqueta, para bancada e print.
 
 | regra | nível | o que pega |
 |---|---|---|
-| `gabarito` | erro | o enunciado é só uma conta ("Quanto é 8 x 6?", "6 x 7 = 42", o par "7 x 8" com "54") e a resposta marcada não bate |
+| `gabarito` | erro | o enunciado é só uma conta ("Quanto é 8 x 6?", ou "8 x 6" com o comando de calcular; "6 x 7 = 42"; o par "7 x 8" com "54") e a resposta marcada, que é um número só, não bate |
 | `duas_certas` | erro | outra alternativa também dá a conta ("48" e "48 unidades"); dois versos de pares com o mesmo valor |
-| `explicacao` | erro | a explicação do verdadeiro ou falso começa com o contrário do gabarito; a explicação termina no valor de uma alternativa errada |
+| `explicacao` | erro | a explicação do verdadeiro ou falso começa com o contrário do gabarito |
 | `alternativa_repetida` | erro | iguais sem contar maiúscula, acento e ponto final |
 | `mesma_pergunta` | erro | a mesma pergunta, só com outros números, em dois assuntos (o caso da bancada) |
 | `carta_repetida`, `assunto_vazio` | erro | a mesma carta duas vezes; assunto sem carta |
 | `outro_assunto` | suspeita | pelas palavras, a carta parece de outro assunto do baralho |
-| `certa_entregue`, `alternativa_coringa`, `explicacao_sem_resposta` | suspeita | a certa bem mais longa; "nenhuma das anteriores"; a explicação de número que não cita a resposta |
-| `poucas_cartas`, `sem_desafio`, `mais_assuntos_que_cores` | suspeita | o que faz o assunto acabar cedo, o desafio sem carta, dois assuntos na mesma cor |
+| `certa_entregue`, `alternativa_coringa`, `explicacao_sem_resposta`, `explicacao_outra_alternativa` | suspeita | a certa bem mais longa; "nenhuma das anteriores"; a explicação de número que não cita a resposta; a explicação que termina no valor de uma alternativa errada |
+| `poucas_cartas`, `sem_desafio`, `mais_assuntos_que_cores`, `mais_assuntos_que_casas` | suspeita | o que faz o assunto acabar cedo, o desafio sem carta, dois assuntos na mesma cor, mais de 14 assuntos (algum fica sem casa) |
 
 O outro lado também é provado: "9 ÷ 6" e "9 + 6" não são a mesma alternativa, "60 minutos" e "60 segundos" não valem o mesmo, a mesma pergunta no mesmo assunto passa, e a conta dentro de um problema com texto não é lida como conta pura. As duas primeiras foram falsos positivos reais, vistos ao rodar nos baralhos dela (`mat4-04`, `mat4-44`, `mat4-47`, `mat4-52`).
+
+A revisão adversarial montou 51 cartas realistas e achou erro falso em baralho certo; cada caso virou propriedade do outro lado: o baralho das quatro operações ("9 + 2", "9 - 2", "9 × 2" não são a mesma pergunta), o ponto de milhar ("1.250 + 250" com "1.500"), o comando que não pede a conta ("17 ÷ 5" com "Qual é o resto da divisão?"), a certa que não é um número só ("3 e sobram 2", "1 1/2"), a hora "9:30", a data "12/10" e a explicação que mostra o caminho. O conferidor não acusa o que não sabe ler.
 
 ### 8.2 O que os validadores NÃO pegam (medido nos baralhos reais)
 
@@ -205,8 +209,8 @@ Nesta auditoria os passos 2 a 4 rodaram como censo, com três agentes; os achado
 
 ## 10. O que foi corrigido neste PR
 
-1. **Distribuição (`jogos.js`, `novoCircuito`).** As casas de assunto revezam entre todos os assuntos do baralho. A cor da casa continua sendo o assunto módulo 4.
-2. **Legenda (`app.js`, `legendaDoCircuito`).** A cor que serve a dois assuntos diz os dois ("Horas e duração / Multiplicação e divisão em problemas"). Lida do circuito da partida, para a partida guardada antes do PR continuar certa. Conferida em 1280 × 800, 1024 × 640 e 800 × 1280 com 7 assuntos de nome comprido: cabe, sem rolagem.
+1. **Distribuição (`jogos.js`, `novoCircuito`).** As casas de assunto revezam entre todos os assuntos que têm carta na partida (sem o mapa das cartas, entre todos). Até 4 assuntos, o tabuleiro é o de antes, casa por casa. A cor da casa continua sendo o assunto módulo 4.
+2. **Legenda (`jogos.js`, `assuntosDaCor`; `app.js`, `legendaDoCircuito`).** A cor que serve a dois assuntos diz os dois ("Horas e duração · Multiplicação e divisão em problemas"), e o assunto sem casa não aparece. Lida do circuito da partida, para a partida guardada antes do PR continuar certa. A regra é uma função pura, com prova e veneno. Na tela, foi vista com 7 assuntos de nome comprido em 1280 × 800, 1024 × 640 e 800 × 1280 (com o separador " / ", do mesmo tamanho): cabe, sem rolagem. Com 9 assuntos ou mais são três nomes por cor, e isso não foi visto na tela.
 3. **Dado de teste.** A bancada do mundo (`_teste/_valida_mundo.js`) usa o `S.baralhoDoMundo()`, com a pergunta do assunto da etiqueta; e o `S.baralhoCoerente()` (5 assuntos, todos os tipos) fica para bancada e print novos.
 
 Nenhuma carta real foi alterada: os baralhos dela estão na conta dela e no Drive, e mexer numa carta aprovada a devolve a "para conferir".
@@ -234,7 +238,9 @@ Para virar regra permanente (em `nw-educational-game-design` e `nw-game-playtest
 2. **Dois conferidores antes de publicar baralho:** o do formato e o pedagógico, sem erro; e a revisão semântica da seção 9, por quem não escreveu as cartas.
 3. **O conferidor do formato não diz que o conteúdo está certo.** "Passou no conferidor" quer dizer forma.
 4. **A casa promete um assunto; a tela não pode prometer o que o monte não tem.** Todo texto que nomeia o assunto da casa precisa do caso "acabou".
-5. **Todo assunto do baralho tem casa.** Mudar o tabuleiro não pode deixar assunto de fora (a prova da seção 5 do teste reprova).
+5. **Todo assunto com carta na partida tem casa, e só ele.** Mudar o tabuleiro não pode deixar de fora um assunto que tem carta, nem dar casa a um que não tem (a seção 5 da prova reprova os dois lados, com e sem duelo).
 6. **Carta que só vale pelo livro da escola leva `confirmar`.** O campo já existe no formato.
 7. **Explicação responde à afirmação da carta**, e não a outra versão dela; regra dita ao pé da letra tem de ser verdadeira ao pé da letra.
 8. **Medir no dado real antes de confiar na regra.** As duas regras automáticas mais vistosas (gabarito por conta e etiqueta por palavras) quase não alcançam os baralhos de verdade; isso só apareceu ao rodar neles.
+9. **A regra que acusa precisa do lado que não acusa.** O conferidor pedagógico saiu da primeira versão recusando um baralho certo das quatro operações. Cada regra de erro entra com o baralho correto mais parecido que ela NÃO pode recusar.
+10. **A correção de uma promessa da tela olha o que a partida tem, e não o que o baralho lista.** O monte de uma partida é menor que o baralho (só as aprovadas, só as novas e as erradas).

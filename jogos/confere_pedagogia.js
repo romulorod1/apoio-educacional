@@ -7,12 +7,14 @@
  *   ERROS (o baralho não deve ser publicado assim):
  *     conferidor           o conferidor do formato já recusa;
  *     gabarito             a conta que o enunciado pede não dá a resposta marcada
- *                          (alternativas, número, verdadeiro ou falso e pares);
+ *                          (alternativas, número, verdadeiro ou falso e pares).
+ *                          Só quando o enunciado É a conta ("Quanto é 8 x 6?", ou
+ *                          "8 x 6" com o comando de calcular) e a resposta
+ *                          marcada é um número só; o resto não é acusado;
  *     duas_certas          outra alternativa também dá o resultado da conta; dois
  *                          versos (ou duas frentes) de pares com o mesmo valor;
  *     explicacao           a explicação de um verdadeiro ou falso começa dizendo o
- *                          contrário do gabarito; ou cita o valor de uma
- *                          alternativa errada e não o da certa;
+ *                          contrário do gabarito;
  *     alternativa_repetida duas alternativas iguais sem contar acento, pontuação
  *                          e maiúscula (o conferidor só vê o texto exato);
  *     mesma_pergunta       a mesma pergunta (só os números mudam) em dois
@@ -28,6 +30,8 @@
  *                          diferente; nos 5 baralhos reais (252 cartas) não
  *                          achou nenhuma das 4 cartas fora do assunto que a
  *                          leitura achou. Quem decide etiqueta é a revisão;
+ *     explicacao_outra_alternativa  a explicação termina no valor de uma
+ *                          alternativa errada e não cita o da certa;
  *     certa_entregue       a alternativa certa é bem mais longa que as outras;
  *     alternativa_coringa  "todas as anteriores", "nenhuma das anteriores";
  *     explicacao_sem_resposta  a explicação de uma carta de número não cita a resposta;
@@ -36,7 +40,8 @@
  *     sem_desafio          baralho sem carta de aprofundamento (a casa de desafio
  *                          dá carta comum);
  *     mais_assuntos_que_cores  mais de 4 assuntos: dois assuntos dividem a mesma
- *                          cor de casa no tabuleiro.
+ *                          cor de casa no tabuleiro;
+ *     mais_assuntos_que_casas  mais de 14 assuntos: algum fica sem casa.
  *
  * O que é SEMÂNTICO de verdade (a pergunta trata do assunto? serve para o ano?
  * a alternativa errada é um erro de criança?) não se decide aqui: `amostra`
@@ -64,6 +69,8 @@ const Jogos = require(path.join(__dirname, '..', 'jogos.js'));
 
 const POUCAS_CARTAS = 6;
 const CORES_DE_CASA = 4;
+const CASAS_DE_ASSUNTO = 14;   // as 16 casas de assunto de uma volta, menos as 2 de duelo
+const TETO_DE_TEXTO = 400;     // texto maior que isto não é lido como conta (e a regex não fica lenta)
 
 // ------------------------------------------------------------------ texto
 
@@ -72,8 +79,13 @@ function semAcento(s) { return String(s === undefined || s === null ? '' : s).no
 function plano(s) { return semAcento(s).toLowerCase().replace(/[^a-z0-9/,.%]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 /* Como o `plano`, mas os sinais de conta ficam: "9 ÷ 6" e "9 + 6" são diferentes. */
 function planoComSinais(s) { return semAcento(s).toLowerCase().replace(/[^a-z0-9/,.%+\-*×÷=<>]+/g, ' ').replace(/[.,;]+$/, '').replace(/\s+/g, ' ').trim(); }
-/* A pergunta com os números tapados: "quanto e # x #". */
-function molde(s) { return plano(s).replace(/\d+(?:[.,/]\d+)*/g, '#'); }
+/* A pergunta com os números tapados e os sinais de conta mantidos: "quanto e
+ * # × #" não é "quanto e # + #", e a fração fica "#/#" (somar frações não é
+ * somar inteiros). O "x" entre números é vezes. */
+function molde(s) {
+  return planoComSinais(String(s === undefined || s === null ? '' : s).slice(0, TETO_DE_TEXTO).replace(/(\d)\s*[xX]\s*(?=\d)/g, '$1 × '))
+    .replace(/\d+(?:[.,]\d+)*/g, '#').replace(/\s*([+\-*×÷=<>])\s*/g, ' $1 ').replace(/\s+/g, ' ').trim();
+}
 const VAZIAS = ('a o as os um uma uns umas de do da dos das em no na nos nas por para pra com sem e ou que se ao aos mais menos muito ' +
   'como qual quais quem quando onde quanto quantos quantas cada seu sua seus suas ele ela eles elas isso esse essa este esta esses essas ' +
   'nao sim ja so tem ter foi sao ser era eram esta estao pode podem vai tambem entao porque pois mas tudo todo toda todos todas ' +
@@ -102,27 +114,40 @@ function textoDaCarta(c) {
  * "(120 - 45) : 5". Devolve o valor ("48", "3/4") ou null se o texto não é
  * SÓ uma conta. O "x" e o "×" são vezes; "÷" e ":" são dividir. */
 function valorDaConta(texto) {
-  if (typeof texto !== 'string') return null;
-  const s = texto.replace(/[×xX·]/g, '*').replace(/[÷:]/g, '/').replace(/[−]/g, '-').replace(/,/g, '.').trim();
+  if (typeof texto !== 'string' || texto.length > TETO_DE_TEXTO) return null;
+  /* Os dois-pontos só são dividir entre espaços ("45 : 5"): "9:30" é hora. */
+  const s = semMilhar(texto).replace(/[×xX·]/g, '*').replace(/÷/g, '/').replace(/\s:\s/g, ' / ').replace(/[−]/g, '-').replace(/,/g, '.').trim();
   if (!/^[\d\s+\-*/().]+$/.test(s) || !/\d\s*[+\-*/]\s*[\d(]/.test(s)) return null;
   try { return Jogos.calcula(s); } catch (e) { return null; }
 }
 /* O enunciado que é só uma conta, com ou sem a pergunta em volta: "Quanto é
  * 8 x 6?", "Calcule: 36 ÷ 4", "1/2 + 1/4", "7 x 8 =". */
-var MOLDURA = /^(?:quanto (?:é|e|dá|da|vale)|calcule|resolva|qual (?:é|e) o (?:resultado|valor) de|o resultado de)?[\s:]*(.+?)[\s?=.]*$/i;
-function contaDoEnunciado(texto) {
-  if (typeof texto !== 'string' || !texto.trim()) return null;
-  const m = MOLDURA.exec(texto.trim());
-  return m ? valorDaConta(m[1]) : null;
+var MOLDURA = /^(quanto (?:é|e|dá|da|vale)|calcule|resolva|qual (?:é|e) o (?:resultado|valor) de|o resultado de)[\s:]+/i;
+var COMANDO_DE_CONTA = /^(calcule|resolva|responda|escolha|efetue|simplifique|quanto (?:é|e|dá|da)|faça a conta|faca a conta)\b/i;
+/* `comando` é o título da carta. A conta SEM a pergunta em volta ("17 ÷ 5",
+ * "3/4") só é lida como "quanto dá?" quando o comando manda calcular (ou
+ * quando não há comando): com "Qual é o resto da divisão?", "Como se lê esta
+ * fração?" ou "Qual é o dobro?", a resposta certa não é o valor da conta. */
+function contaDoEnunciado(texto, comando) {
+  if (typeof texto !== 'string' || !texto.trim() || texto.length > TETO_DE_TEXTO) return null;
+  let s = texto.trim();
+  const m = MOLDURA.exec(s);
+  if (m) s = s.slice(m[0].length);
+  else if (typeof comando === 'string' && comando.trim() && !COMANDO_DE_CONTA.test(comando.trim())) return null;
+  return valorDaConta(s.replace(/[\s?=.]+$/, ''));
 }
+/* O ponto de milhar some ("1.250" é 1250; a vírgula é que é decimal). */
+function semMilhar(t) { return String(t).replace(/(^|[^\d.,])([1-9]\d{0,2})((?:\.\d{3})+)(?![\d])/g, (_, a, b, c) => a + b + c.replace(/\./g, '')); }
+/* O número em texto, com o milhar. "1 1/2" (misto) não é 11/2: o `valor` do motor tira os espaços. */
+function valorBr(t) { return typeof t === 'string' ? (/\d\s+\d/.test(t) ? null : Jogos.valor(semMilhar(t))) : Jogos.valor(t); }
 /* A afirmação que é uma igualdade ou comparação de contas: "6 x 7 = 42",
  * "3/4 é maior que 2/3", "2/4 é igual a 1/2". Devolve true, false ou null. */
 function verdadeDaAfirmacao(texto) {
-  if (typeof texto !== 'string') return null;
+  if (typeof texto !== 'string' || texto.length > TETO_DE_TEXTO) return null;
   const s = texto.trim().replace(/[.!]+$/, '');
   const m = /^(.+?)\s*(=|é igual a|e igual a|dá|é maior (?:do )?que|é menor (?:do )?que|>|<)\s*(.+)$/i.exec(s);
   if (!m) return null;
-  const lado = t => { const v = Jogos.valor(t.trim()); return v !== null ? v : valorDaConta(t); };
+  const lado = t => { const v = valorBr(t.trim()); return v !== null ? v : valorDaConta(t); };
   const a = lado(m[1]), b = lado(m[3]);
   if (a === null || b === null) return null;
   const num = f => { const p = f.split('/'); return Number(p[0]) / (p[1] ? Number(p[1]) : 1); };
@@ -132,13 +157,17 @@ function verdadeDaAfirmacao(texto) {
   return a === b;
 }
 /* O valor de uma alternativa ou de uma resposta, tirando a unidade do fim
- * ("48 balas", "30 minutos", "R$ 6"). null se não começa por número. */
+ * ("48 balas", "30 minutos", "R$ 6"). null se não é UM número só: "3 e sobram
+ * 2", "1 1/2", "15h20" e "Quarenta e oito" não têm valor aqui, e a regra que
+ * compara valores não acusa o que não sabe ler. */
 function valorSolto(t) {
   if (typeof t === 'number') return Jogos.valor(t);
-  if (typeof t !== 'string') return null;
-  const direto = Jogos.valor(t);
+  if (typeof t !== 'string' || t.length > TETO_DE_TEXTO) return null;
+  const s = semMilhar(t.trim());
+  if (/\d\s+\d/.test(s)) return null;
+  const direto = Jogos.valor(s);
   if (direto !== null) return direto;
-  const m = /^(?:R\$\s*)?(-?\d+(?:[.,]\d+)?(?:\/\d+)?)(?:\s*[^\d\s/].*)?$/.exec(t.trim());
+  const m = /^(?:R\$\s*)?(-?\d+(?:,\d+)?(?:\/\d+)?)(?:\s*[^\d\s/,.][^\d]*)?$/.exec(s);
   return m ? Jogos.valor(m[1]) : null;
 }
 
@@ -246,18 +275,29 @@ function pareceDeOutro(p) { return !!p.melhor && p.melhor.pontos >= 2 && p.melho
 
 // ------------------------------------------------------------------ o conferidor pedagógico
 
-/* Confere um baralho. opcoes: { banco (o de lerBanco; sem ele, não há a
- * suspeita de ano) }. Devolve { id, erros, suspeitas, cartas }, cada achado
+/* Confere um baralho. Devolve { id, erros, suspeitas, cartas }, cada achado
  * { regra, carta (o id, ou null se é do baralho), texto }. Nunca lança por
- * causa do conteúdo: o que o conferidor do formato recusa vira erro e para aí. */
-function conferir(dado, opcoes) {
-  const o = opcoes || {};
+ * causa do conteúdo: o que o conferidor do formato recusa vira erro e para aí,
+ * e o que mesmo assim derrubar uma regra vira o erro "conferidor". */
+function conferir(dado) {
+  try { return conferirSemRede(dado); } catch (e) {
+    return { id: dado && dado.baralho && typeof dado.baralho.id === 'string' ? dado.baralho.id : '', suspeitas: [],
+      erros: [{ regra: 'conferidor', carta: null, texto: 'o conferidor pedagógico não conseguiu ler o baralho (' + String(e && e.message) + ')' }],
+      cartas: dado && Array.isArray(dado.cartas) ? dado.cartas.length : 0 };
+  }
+}
+function conferirSemRede(dado) {
   const erros = [], suspeitas = [];
   const erro = (regra, carta, texto) => erros.push({ regra, carta, texto });
   const suspeita = (regra, carta, texto) => suspeitas.push({ regra, carta, texto });
   let base;
   try { base = Jogos.conferirBaralho(dado); } catch (e) { base = { erros: ['o conferidor não conseguiu ler o baralho'] }; }
   const id = dado && dado.baralho && typeof dado.baralho.id === 'string' ? dado.baralho.id : '';
+  /* O conferidor do formato aceita `assuntos` em texto (ele só pergunta se o
+   * assunto da carta "está contido"); aqui a lista é percorrida. */
+  if (!base.erros.length && !(dado.baralho && Array.isArray(dado.baralho.assuntos) && dado.baralho.assuntos.every(a => typeof a === 'string'))) {
+    base.erros.push('assuntos do baralho tem de ser uma lista de textos');
+  }
   if (base.erros.length) {
     base.erros.forEach(t => erro('conferidor', null, t));
     return { id, erros, suspeitas, cartas: (dado && Array.isArray(dado.cartas) ? dado.cartas.length : 0) };
@@ -265,14 +305,14 @@ function conferir(dado, opcoes) {
   const b = dado.baralho, cartas = dado.cartas, assuntos = b.assuntos;
 
   cartas.forEach(c => {
-    const conta = contaDoEnunciado(c.enunciado) || (!c.enunciado ? contaDoEnunciado(c.comando) : null);
+    const conta = c.enunciado ? contaDoEnunciado(c.enunciado, c.comando) : contaDoEnunciado(c.comando);
     if (c.tipo === 'alternativas') {
       const alts = c.alternativas, vals = alts.map(valorSolto);
       if (conta !== null) {
-        if (vals[c.certa] !== conta) erro('gabarito', c.id, 'a conta do enunciado dá ' + conta + ', e a alternativa marcada como certa é "' + alts[c.certa] + '"');
+        if (vals[c.certa] !== null && vals[c.certa] !== conta) erro('gabarito', c.id, 'a conta do enunciado dá ' + conta + ', e a alternativa marcada como certa é "' + alts[c.certa] + '"');
         alts.forEach((a, i) => { if (i !== c.certa && vals[i] === conta && vals[c.certa] === conta) erro('duas_certas', c.id, 'a alternativa "' + a + '" também dá ' + conta); });
       }
-      const planos = alts.map(planoComSinais), vistos = {};
+      const planos = alts.map(planoComSinais), vistos = Object.create(null);
       planos.forEach((p, i) => {
         if (vistos[p] !== undefined) erro('alternativa_repetida', c.id, '"' + alts[vistos[p]] + '" e "' + alts[i] + '" são a mesma alternativa');
         else vistos[p] = i;
@@ -286,13 +326,15 @@ function conferir(dado, opcoes) {
       if (vals[c.certa] !== null && vals.every(v => v !== null) && exp.length && exp.indexOf(vals[c.certa]) < 0) {
         const ultimo = exp[exp.length - 1];
         const errada = alts.filter((a, i) => i !== c.certa && vals[i] === ultimo)[0];
-        if (errada !== undefined) erro('explicacao', c.id, 'a explicação termina em ' + ultimo + ', que é a alternativa "' + errada + '", e não cita a certa ("' + alts[c.certa] + '")');
+        /* Suspeita, e não erro: a explicação que mostra o caminho ("O dobro
+         * é duas vezes: 2 × 15.") termina num número do enunciado sem estar errada. */
+        if (errada !== undefined) suspeita('explicacao_outra_alternativa', c.id, 'a explicação termina em ' + ultimo + ', que é a alternativa "' + errada + '", e não cita a certa ("' + alts[c.certa] + '")');
       }
     } else if (c.tipo === 'numero') {
-      const r = Jogos.valor(c.resposta);
-      if (conta !== null && r !== conta) erro('gabarito', c.id, 'a conta do enunciado dá ' + conta + ', e a resposta diz ' + c.resposta);
+      const r = valorBr(c.resposta);
+      if (conta !== null && r !== null && r !== conta) erro('gabarito', c.id, 'a conta do enunciado dá ' + conta + ', e a resposta diz ' + c.resposta);
       if (r !== null && typeof c.explicacao === 'string' && numerosDoTexto(c.explicacao).indexOf(r) < 0 &&
-          !(Array.isArray(c.aceita) && c.aceita.some(a => numerosDoTexto(c.explicacao).indexOf(Jogos.valor(a)) >= 0))) {
+          !(Array.isArray(c.aceita) && c.aceita.some(a => numerosDoTexto(c.explicacao).indexOf(valorBr(a)) >= 0))) {
         suspeita('explicacao_sem_resposta', c.id, 'a explicação não cita a resposta (' + c.resposta + ')');
       }
     } else if (c.tipo === 'vf') {
@@ -303,13 +345,17 @@ function conferir(dado, opcoes) {
     } else if (c.tipo === 'pares') {
       /* Só o lado que é número puro ou conta pura: "60 minutos" e "60
        * segundos" têm o mesmo número e não valem o mesmo. */
-      const puro = t => { const v = valorDaConta(String(t)); return v !== null ? v : Jogos.valor(String(t)); };
+      const puro = t => { const v = valorDaConta(String(t)); return v !== null ? v : valorBr(String(t)); };
       c.pares.forEach(p => {
-        const v = valorDaConta(String(p[0])), w = Jogos.valor(String(p[1]));
+        const frente = String(p[0]), verso = String(p[1]);
+        const v = valorDaConta(frente), w = valorBr(verso);
+        /* "12/10" ligado a "10" é uma data com o mês, e não uma fração errada:
+         * a frente que é só a/b só é conferida contra verso com vírgula ou barra. */
+        if (/^\s*\d+\s*\/\s*\d+\s*$/.test(frente) && !/[,/]/.test(verso)) return;
         if (v !== null && w !== null && v !== w) erro('gabarito', c.id, 'o par "' + p[0] + '" com "' + p[1] + '": a conta dá ' + v);
       });
       [1, 0].forEach(k => {
-        const vistos = {};
+        const vistos = Object.create(null);
         const contas = c.pares.map(p => puro(p[k]));
         contas.forEach((v, i) => {
           if (v === null) return;
@@ -321,23 +367,27 @@ function conferir(dado, opcoes) {
   });
 
   // a mesma pergunta em dois assuntos, e a carta repetida
-  const porMolde = {};
+  const porMolde = Object.create(null);
   cartas.forEach(c => {
-    const texto = [c.comando, c.enunciado].filter(x => typeof x === 'string' && x).join(' | ');
-    if (!c.enunciado || molde(c.enunciado).replace(/#/g, '').trim().split(' ').filter(Boolean).length < 2) return;
-    (porMolde[molde(texto)] = porMolde[molde(texto)] || []).push(c);
+    if (typeof c.enunciado !== 'string' || !c.enunciado) return;
+    /* Só a pergunta com cara de pergunta: duas palavras, ou um sinal de conta
+     * ("9 × 4" sozinho já diz o que pede). */
+    const m = molde(c.enunciado);
+    if (m.replace(/[#/]/g, ' ').trim().split(' ').filter(x => /[a-z]/.test(x)).length < 2 && !/[+\-*×÷]/.test(m)) return;
+    const k = molde(typeof c.comando === 'string' ? c.comando : '') + ' | ' + m;
+    (porMolde[k] = porMolde[k] || []).push(c);
   });
   Object.keys(porMolde).forEach(k => {
-    const grupo = porMolde[k], dosAssuntos = {};
+    const grupo = porMolde[k], dosAssuntos = Object.create(null);
     grupo.forEach(c => { dosAssuntos[c.assunto] = (dosAssuntos[c.assunto] || []).concat(c.id); });
     const nomes = Object.keys(dosAssuntos);
     if (nomes.length > 1) erro('mesma_pergunta', grupo[0].id, 'a mesma pergunta ("' + String(grupo[0].enunciado).slice(0, 50) + '", só os números mudam) está em ' + nomes.length +
       ' assuntos: ' + nomes.map(n => n + ' (' + dosAssuntos[n].join(', ') + ')').join('; '));
   });
-  const porTexto = {};
+  const porTexto = Object.create(null);
   cartas.forEach(c => {
-    if (!c.enunciado) return;
-    const k = plano([c.comando, c.enunciado].join(' | ')) + ' => ' + plano(JSON.stringify([c.alternativas ? c.alternativas[c.certa] : null, c.resposta === undefined ? null : c.resposta, c.pares || null]));
+    if (typeof c.enunciado !== 'string' || !c.enunciado) return;
+    const k = planoComSinais([c.comando, c.enunciado].join(' | ')) + ' => ' + plano(JSON.stringify([c.alternativas ? c.alternativas[c.certa] : null, c.resposta === undefined ? null : c.resposta, c.pares || null]));
     if (porTexto[k]) erro('carta_repetida', c.id, 'é a mesma carta que ' + porTexto[k] + ' (a mesma pergunta e a mesma resposta)');
     else porTexto[k] = c.id;
   });
@@ -355,13 +405,14 @@ function conferir(dado, opcoes) {
   });
   if (!cartas.some(c => c.nivel === 'aprofundamento')) suspeita('sem_desafio', null, 'nenhuma carta de aprofundamento: a casa de desafio dá carta comum');
   if (assuntos.length > CORES_DE_CASA) suspeita('mais_assuntos_que_cores', null, assuntos.length + ' assuntos para ' + CORES_DE_CASA + ' cores de casa: há assuntos que dividem a cor');
+  if (assuntos.length > CASAS_DE_ASSUNTO) suspeita('mais_assuntos_que_casas', null, assuntos.length + ' assuntos para ' + CASAS_DE_ASSUNTO + ' casas de assunto (com duelo): algum assunto fica sem casa');
   return { id, erros, suspeitas, cartas: cartas.length };
 }
 function rotuloDoAno(n) { return n > 9 ? (n - 9) + 'º ano do médio' : n + 'º ano'; }
 /* Os números de um texto, como valores ("3/4", "48"), na ordem. */
 function numerosDoTexto(t) {
   if (typeof t !== 'string') return [];
-  return (t.match(/\d+(?:[.,]\d+)?(?:\/\d+)?/g) || []).map(x => Jogos.valor(x.replace(/[.,]$/, ''))).filter(v => v !== null);
+  return (semMilhar(t).match(/\d+(?:,\d+)?(?:\/\d+)?/g) || []).map(x => Jogos.valor(x)).filter(v => v !== null);
 }
 
 // ------------------------------------------------------------------ a amostra da revisão semântica
@@ -384,13 +435,14 @@ function gerador(semente) {
  * para nenhum assunto ficar de fora enquanto houver vaga, e dentro do assunto
  * por sorteio. A mesma semente e os mesmos baralhos dão a mesma amostra, em
  * qualquer ordem de arquivo. Devolve [{ baralho, carta (o id), porque }]. */
-function amostra(baralhos, n, semente, opcoes) {
+function amostra(baralhos, n, semente) {
   const sorteio = gerador(semente);
-  const ordenados = baralhos.slice().sort((a, b) => String(a.baralho.id).localeCompare(String(b.baralho.id)));
+  /* Só o baralho que o conferidor do formato aceita (o resto nem tem forma de carta). */
+  const ordenados = baralhos.filter(d => { try { return !Jogos.conferirBaralho(d).erros.length && Array.isArray(d.baralho.assuntos); } catch (e) { return false; } }).slice().sort((a, b) => String(a.baralho.id).localeCompare(String(b.baralho.id)));
   const escolhidas = [], dentro = {};
   const por = (bid, cid, porque) => { const k = bid + '/' + cid; if (!dentro[k]) { dentro[k] = true; escolhidas.push({ baralho: bid, carta: cid, porque }); } };
   ordenados.forEach(d => {
-    const r = conferir(d, opcoes);
+    const r = conferir(d);
     r.erros.concat(r.suspeitas).forEach(a => { if (a.carta !== null && a.carta !== undefined) por(d.baralho.id, a.carta, a.regra); });
   });
   const filas = [];
@@ -463,7 +515,7 @@ function lerBaralhos(caminhos) {
 module.exports = {
   conferir, amostra, folhaDeRevisao, lerBanco, lerBaralhos, topicosParecidos, pontosPorAssunto, pareceDeOutro,
   contaDoEnunciado, valorDaConta, verdadeDaAfirmacao, valorSolto, molde, plano, palavras, gerador,
-  POUCAS_CARTAS, CORES_DE_CASA
+  semMilhar, POUCAS_CARTAS, CORES_DE_CASA, CASAS_DE_ASSUNTO
 };
 
 if (require.main === module) {
@@ -476,16 +528,17 @@ if (require.main === module) {
   try { baralhos = lerBaralhos(caminhos); banco = lerBanco(); } catch (e) { console.error('não consegui ler: ' + e.message); process.exit(2); }
   let comErro = 0;
   baralhos.forEach(d => {
-    const r = conferir(d, { banco });
+    const r = conferir(d);
     console.log('== ' + (r.id || '(sem id)') + ': ' + r.cartas + ' cartas, ' + r.erros.length + (r.erros.length === 1 ? ' erro, ' : ' erros, ') + r.suspeitas.length + (r.suspeitas.length === 1 ? ' suspeita' : ' suspeitas'));
     r.erros.forEach(a => console.log('   ERRO     ' + a.regra + (a.carta ? ' ' + a.carta : '') + ': ' + a.texto));
     r.suspeitas.forEach(a => console.log('   suspeita ' + a.regra + (a.carta ? ' ' + a.carta : '') + ': ' + a.texto));
     if (r.erros.length) comErro++;
   });
   const n = Number(opc('--amostra', 0));
+  if (args.indexOf('--amostra') >= 0 && !(Number.isInteger(n) && n > 0)) { console.error('--amostra pede um número inteiro maior que zero'); process.exit(2); }
   if (n > 0) {
     const bons = baralhos.filter(d => !Jogos.conferirBaralho(d).erros.length);
-    const itens = amostra(bons, n, opc('--semente', 'revisao'), { banco });
+    const itens = amostra(bons, n, opc('--semente', 'revisao'));
     console.log('amostra (' + itens.length + ' cartas, semente "' + opc('--semente', 'revisao') + '"): ' + itens.map(i => i.baralho + '/' + i.carta).join(', '));
     const saida = opc('--folha', null);
     if (saida) { fs.writeFileSync(saida, folhaDeRevisao(bons, itens, { banco }), 'utf8'); console.log('folha de revisão em ' + saida); }

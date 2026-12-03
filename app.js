@@ -38207,20 +38207,13 @@
   /* A legenda dos tipos de casa, embaixo do tabuleiro, com o nome dos assuntos. */
   function legendaDoCircuito(e) {
     var lg = el('div', { class: 'jt-legenda', id: 'jt-legenda' });
-    /* Cada cor com os assuntos que TÊM casa daquela cor neste tabuleiro: com
-     * mais de 4 assuntos, dois dividem a cor (a casa é o assunto módulo 4), e
-     * a legenda diz os dois. Lido do circuito da partida, e não da lista do
-     * baralho, para a partida guardada antes continuar com a legenda dela. */
-    var nCores = Math.min(e.assuntos.length, 4);
-    for (var k = 0; k < nCores; k++) {
-      var daCor = [];
-      e.circuito.forEach(function (c) {
-        if (c.tipo === 'assunto' && typeof c.assunto === 'number' && c.assunto % 4 === k && daCor.indexOf(c.assunto) < 0) daCor.push(c.assunto);
-      });
-      daCor.sort(function (a, b) { return a - b; });
-      var nomesDaCor = daCor.map(function (i) { return e.assuntos[i]; }).filter(Boolean);
-      lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), nomesDaCor.length ? nomesDaCor.join(' / ') : e.assuntos[k]]));
-    }
+    /* Cada cor com os assuntos que TÊM casa daquela cor neste tabuleiro
+     * (Jogos.assuntosDaCor, lido do circuito da partida): com mais de 4
+     * assuntos, dois dividem a cor, e a legenda diz os dois. A cor sem casa
+     * (o assunto sem carta nesta partida) não entra. */
+    Jogos.assuntosDaCor(e).forEach(function (nomesDaCor, k) {
+      if (nomesDaCor.length) lg.appendChild(el('span', { class: 'jt-leg' }, [miniCasa('assunto', k), nomesDaCor.join(' · ')]));
+    });
     var tipos = [['desafio', 'desafio: vale o dado + 2'],['atalho', 'atalho: ponte'], ['sorte', 'sorte'], ['descanso', 'descanso']];
     // J5: a casa de duelo, só quando a partida tem (dois alunos)
     if (e.circuito.some(function (c) { return c.tipo === 'duelo'; })) tipos.push(['duelo', 'duelo: os dois respondem']);

@@ -85,7 +85,7 @@ function baralhoGrande(n) {
  * na tela: quem olha a evidência lê a etiqueta e a pergunta juntas, e uma
  * carta de "Frações" perguntando "Quanto é 8 x 6?" vira dúvida sobre o jogo.
  * Cinco assuntos (um a mais que as cores de casa) com seis cartas cada, todos
- * os tipos, as duas figuras. Quem prova: testa_integridade_pedagogica.js. */
+ * os tipos e a figura do relógio. Quem prova: testa_integridade_pedagogica.js. */
 function baralhoCoerente() {
   const c = (id, assunto, tipo, comando, enunciado, extra) => carta(id, assunto, tipo, Object.assign({ comando, enunciado }, extra));
   const F = 'Frações', H = 'Horas e minutos', M = 'Multiplicação', D = 'Divisão', P = 'Perímetro';

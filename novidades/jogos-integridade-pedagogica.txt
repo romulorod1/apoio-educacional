@@ -1,4 +1,5 @@
-Na Trilha, o baralho com mais de 4 assuntos passa a ter casa para todos eles: antes, as cartas do 5º assunto em diante quase não saíam.
+Na Trilha, o baralho com mais de 4 assuntos passa a ter casa para todos os assuntos que têm carta na partida: antes, as cartas do 5º assunto em diante quase não saíam.
+# O assunto sem carta na partida (nenhuma aprovada, ou todas já acertadas) deixa de ter casa, e a casa não promete carta que não existe.
 # A legenda do tabuleiro diz os dois assuntos quando eles dividem a mesma cor de casa.
 # Conferidor pedagógico dos baralhos (jogos/confere_pedagogia.js), a prova dele no portão e a auditoria das 252 cartas em docs/game-studio/games/trilha-de-cartas/13-AUDITORIA-PEDAGOGICA.md.
 # A bancada do mundo da Trilha e o baralho sintético coerente: a pergunta é do assunto da etiqueta.

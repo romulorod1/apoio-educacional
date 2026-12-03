@@ -449,11 +449,14 @@ done
 # 6?"): o conferidor pedagogico (jogos/confere_pedagogia.js) recusa o baralho da
 # bancada que gerou a evidencia e aceita o coerente; um defeito por vez (gabarito
 # errado, duas certas, alternativa repetida, pergunta fora do assunto, etiqueta
-# trocada) e o que nao pode ser recusado; no motor, todo assunto tem casa e a
-# casa da carta do assunto dela; a amostra da revisao semantica com semente.
+# trocada) e o que nao pode ser recusado (as quatro operacoes, o ponto de
+# milhar, o comando que nao pede a conta); no motor, todo assunto COM CARTA tem
+# casa (com e sem duelo), o assunto sem carta nao tem, e a casa da carta do
+# assunto dela; a legenda por cor; a amostra da revisao semantica com semente.
 roda "jogos (integridade pedagogica)"             node _teste/testa_integridade_pedagogica.js
 for v in gabarito-cego duas-certas-cego mesma-pergunta-cega alternativa-so-exata etiqueta-cega recusa-unidade recusa-sinais \
-         amostra-sem-semente amostra-esquece-suspeita so-quatro-assuntos casa-ignora-assunto; do
+         molde-sem-sinal milhar-decimal conta-ignora-comando amostra-sem-semente amostra-esquece-suspeita \
+         so-quatro-assuntos casa-sem-carta duelo-come-vaga legenda-so-quatro casa-ignora-assunto; do
   roda "jogos (integridade) --envenenado-$v" node _teste/testa_integridade_pedagogica.js --envenenado-$v
 done
 # O assistente so de leitura com IA (fase 3): cada ferramenta sobre um banco

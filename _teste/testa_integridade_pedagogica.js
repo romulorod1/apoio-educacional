@@ -36,10 +36,16 @@
  *   --envenenado-etiqueta-cega         nunca desconfia da etiqueta;
  *   --envenenado-recusa-unidade        (o outro lado) "60 minutos" e "60 segundos" viram o mesmo valor;
  *   --envenenado-recusa-sinais         (o outro lado) "9 ÷ 6" e "9 + 6" viram a mesma alternativa;
+ *   --envenenado-molde-sem-sinal       (o outro lado) "8 + 6" e "8 × 6" viram a mesma pergunta;
+ *   --envenenado-milhar-decimal        (o outro lado) "1.250" é lido como 1,25;
+ *   --envenenado-conta-ignora-comando  (o outro lado) "17 ÷ 5" com o comando "Qual é o resto?" é cobrado como 17/5;
  *   --envenenado-amostra-sem-semente   a amostra ignora a semente;
  *   --envenenado-amostra-esquece-suspeita a carta com suspeita não entra na amostra.
  * No motor:
  *   --envenenado-so-quatro-assuntos    só os 4 primeiros assuntos têm casa;
+ *   --envenenado-casa-sem-carta        o assunto sem carta na partida ganha casa;
+ *   --envenenado-duelo-come-vaga       com duelo e mais de 4 assuntos, a casa segue a vaga e um assunto fica sem casa;
+ *   --envenenado-legenda-so-quatro     a legenda só diz os 4 primeiros assuntos;
  *   --envenenado-casa-ignora-assunto   a casa de assunto dá a primeira carta do monte.
  */
 'use strict';
@@ -52,18 +58,25 @@ const S = require('./_jogos_sinteticos.js');
 
 const ARQ_P = path.join(RAIZ, 'jogos', 'confere_pedagogia.js'), ARQ_J = path.join(RAIZ, 'jogos.js');
 const VENENOS = {
-  '--envenenado-gabarito-cego': [ARQ_P, "if (vals[c.certa] !== conta) erro('gabarito'", "if (false) erro('gabarito'"],
+  '--envenenado-gabarito-cego': [ARQ_P, "if (vals[c.certa] !== null && vals[c.certa] !== conta) erro('gabarito'", "if (false) erro('gabarito'"],
   '--envenenado-duas-certas-cego': [ARQ_P, 'if (i !== c.certa && vals[i] === conta && vals[c.certa] === conta)', 'if (false)'],
   '--envenenado-mesma-pergunta-cega': [ARQ_P, "if (nomes.length > 1) erro('mesma_pergunta'", "if (false) erro('mesma_pergunta'"],
-  '--envenenado-alternativa-so-exata': [ARQ_P, 'const planos = alts.map(planoComSinais), vistos = {};', 'const planos = alts.map(String), vistos = {};'],
+  '--envenenado-alternativa-so-exata': [ARQ_P, 'const planos = alts.map(planoComSinais), vistos = Object.create(null);', 'const planos = alts.map(String), vistos = Object.create(null);'],
   '--envenenado-etiqueta-cega': [ARQ_P, 'function pareceDeOutro(p) { return ', 'function pareceDeOutro(p) { return false && '],
-  '--envenenado-recusa-unidade': [ARQ_P, 'const puro = t => { const v = valorDaConta(String(t)); return v !== null ? v : Jogos.valor(String(t)); };',
+  '--envenenado-recusa-unidade': [ARQ_P, 'const puro = t => { const v = valorDaConta(String(t)); return v !== null ? v : valorBr(String(t)); };',
     'const puro = t => { const v = valorDaConta(String(t)); return v !== null ? v : valorSolto(String(t)); };'],
-  '--envenenado-recusa-sinais': [ARQ_P, 'const planos = alts.map(planoComSinais), vistos = {};', 'const planos = alts.map(plano), vistos = {};'],
+  '--envenenado-recusa-sinais': [ARQ_P, 'const planos = alts.map(planoComSinais), vistos = Object.create(null);', 'const planos = alts.map(plano), vistos = Object.create(null);'],
+  '--envenenado-molde-sem-sinal': [ARQ_P, "  return planoComSinais(String(s === undefined || s === null ? '' : s).slice(0, TETO_DE_TEXTO)", "  return plano(String(s === undefined || s === null ? '' : s).slice(0, TETO_DE_TEXTO)"],
+  '--envenenado-milhar-decimal': [ARQ_P, 'function semMilhar(t) { return String(t).replace(', 'function semMilhar(t) { return String(t); String(t).replace('],
+  '--envenenado-conta-ignora-comando': [ARQ_P, "  else if (typeof comando === 'string' && comando.trim() && !COMANDO_DE_CONTA.test(comando.trim())) return null;", ''],
   '--envenenado-amostra-sem-semente': [ARQ_P, 'const sorteio = gerador(semente);', "const sorteio = gerador('fixa');"],
   '--envenenado-amostra-esquece-suspeita': [ARQ_P, 'r.erros.concat(r.suspeitas).forEach(a => { if (a.carta !== null', '[].forEach(a => { if (a.carta !== null'],
-  '--envenenado-so-quatro-assuntos': [ARQ_J, "if (c.tipo === 'assunto') c.assunto = assuntos.length ? c.vaga % assuntos.length : null;",
-    "if (c.tipo === 'assunto') c.assunto = assuntos.length ? c.vaga % Math.min(assuntos.length, 4) : null;"],
+  '--envenenado-so-quatro-assuntos': [ARQ_J, 'var daVez = comCarta.length ? comCarta : assuntos.map(function (_, i) { return i; });',
+    'var daVez = assuntos.slice(0, 4).map(function (_, i) { return i; });'],
+  '--envenenado-casa-sem-carta': [ARQ_J, 'var daVez = comCarta.length ? comCarta : assuntos.map(function (_, i) { return i; });',
+    'var daVez = assuntos.map(function (_, i) { return i; });'],
+  '--envenenado-duelo-come-vaga': [ARQ_J, 'daVez[(daVez.length > CORES_DE_ASSUNTO ? ordem : c.vaga) % daVez.length]', 'daVez[c.vaga % daVez.length]'],
+  '--envenenado-legenda-so-quatro': [ARQ_J, "if (vistos['a' + i] && nome) cores[i % CORES_DE_ASSUNTO].push(nome);", 'if (i < CORES_DE_ASSUNTO && nome) cores[i].push(nome);'],
   '--envenenado-casa-ignora-assunto': [ARQ_J, 'escolhida = achar(function (x) { return info(x).a === casa.assunto; });', 'escolhida = undefined;']
 };
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -161,16 +174,19 @@ prop('nele, a mu-13 continua de Frações e agora soma frações; e toda multipl
 prop('a bancada (_valida_mundo.js) monta o baralho por S.baralhoDoMundo(), e não tem mais a etiqueta revezando',
   (() => {
     const arq = path.join(__dirname, '_valida_mundo.js');
-    if (!fs.existsSync(arq)) return true;   // a bancada não é prova do portão; sem ela, nada a conferir
-    const linhas = fs.readFileSync(arq, 'utf8').split('\n').map(l => l.replace(/\r$/, '')).filter(l => !/^\s*(\/\*|\*|\/\/)/.test(l));
-    return linhas.indexOf('function baralho() { return S.baralhoDoMundo(); }') >= 0 && !linhas.some(l => /\]\[i % 3\]/.test(l));
+    if (!fs.existsSync(arq)) return false;
+    // sem os comentários (de linha e de bloco): o que sobra é o código
+    const codigo = fs.readFileSync(arq, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/\r$/, '').replace(/^\s*\/\/.*$/, ''));
+    const uma = alvo => codigo.filter(l => l === alvo).length === 1;
+    return uma('function baralho() { return S.baralhoDoMundo(); }') && uma('const BAR = baralho();') &&
+      codigo.filter(l => /\bBAR\s*=[^=]/.test(l)).length === 1 && !codigo.some(l => /\]\[i % 3\]|S\.carta\(/.test(l));
   })());
 
 // ==================================================================== 2. o baralho bom
 console.log('2. o baralho coerente passa');
 const rBom = P.conferir(bom(), { banco: P.lerBanco() });
 prop('o conferidor do formato aceita o baralho coerente', J.conferirBaralho(bom()).erros.length === 0);
-prop('sem erro nenhum (' + regras(rBom).join(', ') + ')', rBom.erros.length === 0, ['--envenenado-recusa-unidade']);
+prop('sem erro nenhum (' + regras(rBom).join(', ') + ')', rBom.erros.length === 0, ['--envenenado-recusa-unidade', '--envenenado-molde-sem-sinal']);
 prop('sem suspeita em carta nenhuma (' + regras(rBom, 'suspeitas').join(', ') + ')', rBom.suspeitas.filter(a => a.carta).length === 0);
 prop('a única suspeita é do baralho: mais assuntos (5) que cores de casa (4)', regras(rBom, 'suspeitas').join() === 'mais_assuntos_que_cores');
 
@@ -197,7 +213,15 @@ const trocada = (() => { const d = bom(); carta(d, 'fc-1').assunto = 'Perímetro
 prop('etiqueta trocada entre uma carta de Frações e uma de Perímetro: a de Perímetro vira suspeita', tem(trocada, 'outro_assunto', 'pc-2', 'suspeitas'), '--envenenado-etiqueta-cega');
 prop('carta repetida (a mesma pergunta e a mesma resposta com outro id)', tem(mexido(d => { d.cartas.push(Object.assign(copia(carta(d, 'mc-2')), { id: 'mc-2b' })); }), 'carta_repetida', 'mc-2b'));
 prop('assunto do baralho sem nenhuma carta', tem(mexido(d => { d.baralho.assuntos.push('Área'); }), 'assunto_vazio'));
-prop('explicação que termina no valor de uma alternativa errada', tem(mexido(d => { carta(d, 'dc-1').explicacao = 'A divisão 56 ÷ 7 dá 9.'; }), 'explicacao', 'dc-1'));
+prop('explicação que termina no valor de uma alternativa errada vira suspeita (e não erro: a que mostra o caminho termina num número do enunciado)',
+  (() => { const r = mexido(d => { carta(d, 'dc-1').explicacao = 'A divisão 56 ÷ 7 dá 9.'; }); return tem(r, 'explicacao_outra_alternativa', 'dc-1', 'suspeitas') && !tem(r, 'explicacao', 'dc-1'); })());
+prop('explicação de número que não cita a resposta vira suspeita; a que cita, não',
+  tem(mexido(d => { carta(d, 'mc-2').explicacao = 'É só olhar a tabuada.'; }), 'explicacao_sem_resposta', 'mc-2', 'suspeitas') && !tem(rBom, 'explicacao_sem_resposta', undefined, 'suspeitas'));
+prop('a conta solta fora do assunto: "9 x 4" com o comando Calcule em Frações, igual à "7 x 9" de Multiplicação',
+  tem(mexido(d => {
+    Object.assign(carta(d, 'mc-2'), { enunciado: '7 x 9' });
+    d.cartas.push(S.carta('fc-7', 'Frações', 'numero', { comando: 'Calcule', enunciado: '9 x 4', resposta: 36, conta: '9*4', explicacao: 'Dá 36.' }));
+  }), 'mesma_pergunta'), '--envenenado-mesma-pergunta-cega');
 prop('o que o conferidor do formato recusa vira erro "conferidor" (e para aí)', regras(mexido(d => { delete carta(d, 'mc-1').explicacao; })).join() === 'conferidor');
 prop('suspeitas: certa bem mais longa, alternativa coringa, assunto com poucas cartas e baralho sem desafio',
   (() => {
@@ -211,12 +235,64 @@ prop('suspeitas: certa bem mais longa, alternativa coringa, assunto com poucas c
 
 // ==================================================================== 4. o outro lado
 console.log('4. o que não pode ser recusado');
+/* O veneno que suja o próprio baralho coerente: toda propriedade que parte
+ * dele limpo cai junto, e cair é ver o veneno. */
+const SUJAM_O_BOM = ['--envenenado-molde-sem-sinal'];
+const propDoBom = (nome, ok, veneno) => prop(nome, ok, SUJAM_O_BOM.concat(veneno || []));
 const semErro = f => { const d = bom(); f(d); const r = P.conferir(d); return r.erros.length === 0 ? true : (console.log('        ' + regras(r).join(', ')), false); };
-prop('alternativas que só mudam o sinal da conta ("9 ÷ 6", "9 + 6", "9 × 6", "9 - 6")',
+propDoBom('alternativas que só mudam o sinal da conta ("9 ÷ 6", "9 + 6", "9 × 6", "9 - 6")',
   semErro(d => { d.cartas = d.cartas.filter(c => c.id !== 'hc-4'); d.cartas.push(S.carta('dc-7', 'Divisão', 'alternativas', { comando: 'Qual conta desfaz?', enunciado: 'Um número dividido por 6 deu 9. Qual conta descobre esse número?',
     alternativas: ['9 ÷ 6', '9 + 6', '9 × 6', '9 - 6'], certa: 2, explicacao: 'A multiplicação desfaz a divisão: 9 × 6 = 54.' })); }), '--envenenado-recusa-sinais');
-prop('pares com o mesmo número e unidade diferente (60 minutos e 60 segundos; 1 hora, 1 minuto e 1 dia)', semErro(() => {}), '--envenenado-recusa-unidade');
-prop('a mesma pergunta, com outros números, no MESMO assunto', semErro(d => { d.cartas = d.cartas.filter(c => c.id !== 'hc-4'); d.cartas.push(S.carta('mc-7', 'Multiplicação', 'alternativas', { comando: 'Calcule', enunciado: 'Quanto é 9 x 4?',
+prop('pares com o mesmo número e unidade diferente (60 minutos e 60 segundos; 1 hora, 1 minuto e 1 dia)',
+  (() => { const d = bom(); d.cartas = d.cartas.filter(c => c.assunto === 'Horas e minutos'); d.baralho.assuntos = ['Horas e minutos']; return !tem(P.conferir(d), 'duas_certas'); })(), '--envenenado-recusa-unidade');
+/* O baralho das quatro operações: a mesma moldura, sinais diferentes. */
+const quatro = (() => {
+  const ops = [['Adição', '+', (a, b) => a + b], ['Subtração', '-', (a, b) => a - b], ['Multiplicação', '×', (a, b) => a * b], ['Divisão', '÷', (a, b) => a]];
+  const cartas = [];
+  ops.forEach((o, k) => { for (let j = 0; j < 6; j++) {
+    const b = 2 + j, a = o[1] === '÷' ? b * (3 + j) : 9 + j, r = o[1] === '÷' ? 3 + j : o[2](a, b);
+    cartas.push(S.carta('q' + k + '-' + j, o[0], 'alternativas', { comando: 'Calcule', enunciado: 'Quanto é ' + a + ' ' + o[1] + ' ' + b + '?', alternativas: [String(r), String(r + 1), String(r + 3)], certa: 0,
+      nivel: j === 0 ? 'aprofundamento' : 'regular', explicacao: 'A conta ' + a + ' ' + o[1] + ' ' + b + ' dá ' + r + '.' }));
+  } });
+  return { formato: 1, baralho: { id: 'quatro-operacoes', titulo: 'As quatro operações', materia: 'Matemática', ano: '3º ano EF', nivel: 'regular', assuntos: ops.map(o => o[0]) }, cartas };
+})();
+prop('o baralho das quatro operações ("Quanto é 9 + 2?", "9 - 2", "9 × 2", "6 ÷ 2") passa sem erro e sem suspeita (' + regras(P.conferir(quatro)).join(', ').slice(0, 80) + ')',
+  J.conferirBaralho(quatro).erros.length === 0 && P.conferir(quatro).erros.length === 0 && P.conferir(quatro).suspeitas.length === 0, '--envenenado-molde-sem-sinal');
+prop('somar frações e somar inteiros não são a mesma pergunta ("1/2 + 1/4" em Frações e "3 + 4" em Adição)',
+  P.molde('1/2 + 1/4') !== P.molde('3 + 4') && P.molde('Quanto é 8 x 6?') === P.molde('Quanto é 12 × 25?') && P.molde('Quanto é 8 x 6?') !== P.molde('Quanto é 8 + 6?'), '--envenenado-molde-sem-sinal');
+const novaCarta = (extra, f) => semErro(d => { d.cartas = d.cartas.filter(c => c.id !== 'hc-4'); d.cartas.push(S.carta('nv-1', 'Multiplicação', 'alternativas', Object.assign({ comando: 'Calcule', certa: 0, explicacao: 'Com a conta feita.' }, extra))); if (f) f(d); });
+propDoBom('ponto de milhar: "Quanto é 1.250 + 250?" com a certa "1.500"; e as afirmações "1.500 + 500 = 2.000" e "1.200 é maior que 999."',
+  novaCarta({ enunciado: 'Quanto é 1.250 + 250?', alternativas: ['1.500', '1.400', '1.550'] }) &&
+  [P.verdadeDaAfirmacao('1.500 + 500 = 2.000'), P.verdadeDaAfirmacao('1.200 é maior que 999.'), P.contaDoEnunciado('Quanto é 1.250 + 250?'), P.valorSolto('2.700 litros'), P.valorSolto('0,5')].join() === 'true,true,1500,2700,1/2',
+  '--envenenado-milhar-decimal');
+propDoBom('o comando manda: "17 ÷ 5" com "Qual é o resto da divisão?" e a certa 2; "3/4" com "Como se lê esta fração?"; "1/4" com "Qual é o dobro?"',
+  novaCarta({ comando: 'Qual é o resto da divisão?', enunciado: '17 ÷ 5', alternativas: ['2', '3', '5'] }) &&
+  novaCarta({ comando: 'Como se lê esta fração?', enunciado: '3/4', alternativas: ['três quartos', 'quatro terços', 'três quatros'] }) &&
+  novaCarta({ comando: 'Qual é o dobro?', enunciado: '1/4', alternativas: ['1/2', '1/8', '2/8'] }), '--envenenado-conta-ignora-comando');
+propDoBom('a certa que não é um número só não é acusada: "3 e sobram 2", "1 1/2", "Quarenta e oito"; e a hora "9:30 + 0:45" não é conta',
+  novaCarta({ assunto: 'Divisão', enunciado: 'Quanto é 17 ÷ 5?', alternativas: ['3 e sobram 2', '2 e sobram 3', '3 e sobra 1'] }) &&
+  novaCarta({ assunto: 'Frações', enunciado: '3/4 + 3/4', alternativas: ['1 1/2', '6/8', '3/8'] }) &&
+  novaCarta({ enunciado: 'Quanto é 6 x 8?', alternativas: ['Quarenta e oito', 'Quarenta e seis', 'Cinquenta e seis'] }) &&
+  novaCarta({ enunciado: '9:30 + 0:45', alternativas: ['10:15', '9:75', '10:05'] }) &&
+  [P.valorSolto('3 e sobram 2'), P.valorSolto('1 1/2'), P.valorSolto('15h20'), P.valorSolto('48 balas'), P.valorSolto('R$ 6'), P.valorDaConta('9:30 + 0:45'), P.valorDaConta('45 : 5')].join() === ',,,48,6,,9');
+propDoBom('pares que não são conta: a hora "1:30" com "90 minutos" e a data "12/10" com "10"',
+  semErro(d => { carta(d, 'hc-4').pares = [['1:30', '90 minutos'], ['12/10', '10'], ['2:00', '120 minutos']]; }));
+propDoBom('a explicação que mostra o caminho ("O dobro é duas vezes: 2 × 15.") não é erro',
+  novaCarta({ comando: 'Escolha', enunciado: 'Qual é o dobro de 15?', alternativas: ['30', '15', '45'], explicacao: 'O dobro é duas vezes: 2 × 15.' }));
+prop('4 assuntos não levantam "mais assuntos que cores"; 15 levantam "mais assuntos que casas"',
+  !tem(P.conferir(quatro), 'mais_assuntos_que_cores', undefined, 'suspeitas') &&
+  tem(P.conferir((() => { const d = bom(); for (let i = 0; i < 10; i++) { d.baralho.assuntos.push('Extra ' + i); d.cartas.push(S.carta('ex-' + i, 'Extra ' + i, 'vf', { comando: 'Verdadeiro ou falso?', enunciado: 'A afirmação extra de letra ' + 'abcdefghij'[i] + ' vale.', resposta: true })); } return d; })()), 'mais_assuntos_que_casas', undefined, 'suspeitas'));
+/* Nunca lança: o que o conferidor do formato ACEITA e derrubava uma regra. */
+const semLancar = d => { try { const r = P.conferir(d); return Array.isArray(r.erros) && Array.isArray(r.suspeitas); } catch (e) { return false; } };
+prop('nunca lança: `assuntos` em texto (o conferidor do formato aceita) vira o erro "conferidor"',
+  (() => { const d = bom(); d.baralho.assuntos = 'Frações Horas e minutos Multiplicação Divisão Perímetro'; return J.conferirBaralho(d).erros.length === 0 && semLancar(d) && regras(P.conferir(d)).join() === 'conferidor'; })());
+prop('nunca lança: assunto chamado "constructor", "toString" ou "__proto__"; alternativa "constructor"; baralho que não é objeto',
+  ['constructor', 'toString', '__proto__'].every(nome => { const d = bom(); d.baralho.assuntos[0] = nome; d.cartas.forEach(c => { if (c.assunto === 'Frações') c.assunto = nome; }); return semLancar(d) && !tem(P.conferir(d), 'conferidor'); }) &&
+  (() => { const d = bom(); carta(d, 'pc-1').alternativas = ['20 cm', 'constructor', '10 cm']; return semLancar(d) && !tem(P.conferir(d), 'alternativa_repetida'); })() &&
+  [undefined, null, 7, 'x', [], { baralho: 1, cartas: 2 }].every(semLancar) && (() => { try { P.amostra([undefined, { baralho: {} }, bom()], 3, 's'); return true; } catch (e) { return false; } })());
+prop('texto enorme no enunciado não trava (40 mil espaços em menos de 1 segundo)',
+  (() => { const d = bom(); carta(d, 'mc-1').enunciado = 'Quanto é 8' + ' '.repeat(40000) + 'x 6?'; const t0 = Date.now(); P.conferir(d); return Date.now() - t0 < 1000; })());
+propDoBom('a mesma pergunta, com outros números, no MESMO assunto', semErro(d => { d.cartas = d.cartas.filter(c => c.id !== 'hc-4'); d.cartas.push(S.carta('mc-7', 'Multiplicação', 'alternativas', { comando: 'Calcule', enunciado: 'Quanto é 9 x 4?',
   alternativas: ['36', '35', '13'], certa: 0, explicacao: 'A multiplicação 9 × 4 dá 36.' })); }));
 prop('a conta dentro de um problema com texto não é lida como conta pura', [P.contaDoEnunciado('Uma caixa tem 12 lápis. Quantos lápis há em 25 caixas?'),
   P.contaDoEnunciado('O filme começou às 14h30 e durou 1 hora.'), P.contaDoEnunciado('3/4 é maior que 2/3.')].join() === ',,');
@@ -251,6 +327,49 @@ function baralhoDeAssuntos(k, n) {
   prop(k + ' assuntos: a casa de assunto nunca dá carta de outro assunto enquanto há carta do dela (' + s.casaOutroComCartaNoMonte + ' em ' + s.casasDeAssunto + ' casas)',
     s.casasDeAssunto > 100 && s.casaOutroComCartaNoMonte === 0, '--envenenado-casa-ignora-assunto');
 });
+/* A aprovação parcial: o baralho tem 7 assuntos na lista, e a partida só tem
+ * carta de 4 deles (ela aprovou só esses, ou o aluno já acertou os outros). */
+const parcial = baralhoDeAssuntos(7, 10);
+parcial.cartas = parcial.cartas.filter(c => ['Assunto 1', 'Assunto 3', 'Assunto 4', 'Assunto 6'].indexOf(c.assunto) >= 0);
+const sParcial = Sim.medir(parcial, { partidas: 60, semente: 'parcial', motor: J });
+prop('7 assuntos na lista e carta só de 4: nenhuma casa pede assunto sem carta (' + sParcial.casaOutroAssunto + ' cartas de outro assunto em ' + sParcial.casasDeAssunto + ' casas; sem casa: ' + sParcial.semCasa.join(', ') + ')',
+  sParcial.casasDeAssunto > 100 && sParcial.casaOutroAssunto === 0 && sParcial.semCasa.join() === 'Assunto 2,Assunto 5,Assunto 7', ['--envenenado-casa-sem-carta', '--envenenado-so-quatro-assuntos', '--envenenado-casa-ignora-assunto']);
+prop('sem carta nenhuma informada, todos os assuntos têm casa (a partida montada sem o mapa das cartas)',
+  new Set(J.novaPartida({ circuito: true, jogadores: [{ id: 'a', nome: 'A' }], monte: [], assuntos: ['A', 'B', 'C', 'D', 'E'], semente: 'x' }).circuito.filter(c => c.tipo === 'assunto').map(c => c.assunto)).size === 5, '--envenenado-so-quatro-assuntos');
+/* Com dois alunos, as casas de duelo ocupam vagas de assunto. */
+const doisAlunos = [{ id: 'aluno', nome: 'Teste' }, { id: 'convidado', nome: 'Convidado' }];
+const casasPor = (k, duelo, tamanho) => {
+  const nomes = []; for (let a = 0; a < k; a++) nomes.push('Assunto ' + (a + 1));
+  const e = J.novaPartida({ circuito: true, tamanho: tamanho || 'media', jogadores: duelo ? doisAlunos : doisAlunos.slice(0, 1), monte: [], cartas: {}, assuntos: nomes, semente: 'x', duelo: true });
+  const n = {}; e.circuito.forEach(c => { if (c.tipo === 'assunto') n[c.assunto] = (n[c.assunto] || 0) + 1; });
+  return { e, n, duelos: e.circuito.filter(c => c.tipo === 'duelo').length };
+};
+const comDuelo = [5, 6, 7, 8, 11, 12, 13, 14].map(k => { const r = casasPor(k, true); const v = Object.values(r.n); return r.duelos > 0 && v.length === k && Math.max.apply(null, v) - Math.min.apply(null, v) <= 1; });
+prop('com duelo (2 alunos), de 5 a 14 assuntos: todos têm casa, e nenhum tem mais que uma casa a mais que outro (' + comDuelo.join() + ')', comDuelo.every(Boolean), ['--envenenado-duelo-come-vaga', '--envenenado-so-quatro-assuntos']);
+prop('nos três tamanhos, com e sem duelo, de 1 a 14 assuntos: todo assunto tem casa',
+  ['curta', 'media', 'longa'].every(t => [false, true].every(d => { for (let k = 1; k <= 14; k++) if (Object.keys(casasPor(k, d, t).n).length !== k) return false; return true; })),
+  ['--envenenado-duelo-come-vaga', '--envenenado-so-quatro-assuntos']);
+prop('até 4 assuntos, a casa que não virou duelo pede o mesmo assunto com e sem duelo (a cor do tabuleiro não muda)',
+  [1, 2, 3, 4].every(k => { const a = casasPor(k, false).e.circuito, b = casasPor(k, true).e.circuito; return b.every((c, i) => c.tipo !== 'assunto' || c.assunto === a[i].assunto); }));
+/* A legenda (app.js) escreve o que Jogos.assuntosDaCor devolve. */
+const e7 = casasPor(7, false).e;
+prop('a legenda com 7 assuntos: cada cor diz os assuntos que dividem a casa dela',
+  JSON.stringify(J.assuntosDaCor(e7)) === JSON.stringify([['Assunto 1', 'Assunto 5'], ['Assunto 2', 'Assunto 6'], ['Assunto 3', 'Assunto 7'], ['Assunto 4']]), ['--envenenado-legenda-so-quatro', '--envenenado-so-quatro-assuntos']);
+prop('a legenda da partida guardada antes (7 assuntos na lista, casas só dos 4 primeiros) diz os 4 dela; o assunto sem casa não aparece; sem assunto, nada',
+  (() => {
+    const antiga = JSON.parse(JSON.stringify(e7)); antiga.circuito.forEach(c => { if (c.tipo === 'assunto') c.assunto = c.assunto % 4; });
+    const semCartaDo2 = J.novaPartida({ circuito: true, jogadores: doisAlunos.slice(0, 1), monte: ['x', 'y'], cartas: { x: { assunto: 'A', nivel: 'regular', tipo: 'vf' }, y: { assunto: 'C', nivel: 'regular', tipo: 'vf' } }, assuntos: ['A', 'B', 'C'], semente: 'x' });
+    return JSON.stringify(J.assuntosDaCor(antiga)) === JSON.stringify([['Assunto 1'], ['Assunto 2'], ['Assunto 3'], ['Assunto 4']]) &&
+      JSON.stringify(J.assuntosDaCor(semCartaDo2)) === JSON.stringify([['A'], [], ['C'], []]) &&
+      JSON.stringify(J.assuntosDaCor({ assuntos: [], circuito: e7.circuito })) === JSON.stringify([[], [], [], []]) && JSON.stringify(J.assuntosDaCor(null)) === JSON.stringify([[], [], [], []]);
+  })(), ['--envenenado-casa-sem-carta', '--envenenado-legenda-so-quatro', '--envenenado-so-quatro-assuntos']);
+prop('a legenda do app usa Jogos.assuntosDaCor (uma chamada, em legendaDoCircuito)',
+  (() => {
+    const app = fs.readFileSync(path.join(RAIZ, 'app.js'), 'utf8').split('\n').map(l => l.replace(/\r$/, ''));
+    const i = app.findIndex(l => /^  function legendaDoCircuito\(e\) \{$/.test(l));
+    const corpo = i < 0 ? [] : app.slice(i, i + 14).filter(l => !/^\s*(\/\*|\*|\/\/)/.test(l));
+    return corpo.filter(l => l.indexOf('Jogos.assuntosDaCor(e).forEach(') >= 0).length === 1 && !corpo.some(l => /e\.assuntos\[/.test(l));
+  })());
 /* O que continua acontecendo, e a auditoria mede: quando o assunto da casa
  * ACABA no monte, a casa dá carta de outro assunto (a partida não para). */
 const curto = Sim.medir(baralhoDeAssuntos(4, 2), { partidas: 40, semente: 'curto', motor: J, acerto: 1 });

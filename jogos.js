@@ -972,6 +972,23 @@
    * "em parte" anda a menos. */
   var TETO_DA_JOGADA = 8, A_MAIS_NO_DESAFIO = 2, A_MENOS_EM_PARTE = 1;
   var TIPOS_DO_DUELO = ['alternativas', 'vf', 'numero'];
+  var CORES_DE_ASSUNTO = 4;   // as cores (e as formas) de casa de assunto que a tela tem
+  /* Os assuntos de cada cor de casa, lidos do circuito DA PARTIDA (a partida
+   * guardada antes continua com os dela): [[nomes da cor 0], ..., [da cor 3]].
+   * A cor é o assunto módulo 4; com mais de 4 assuntos, dois dividem a cor, e
+   * a legenda do tabuleiro mostra os dois. O assunto sem casa não aparece. */
+  function assuntosDaCor(e) {
+    var cores = [];
+    for (var k = 0; k < CORES_DE_ASSUNTO; k++) cores.push([]);
+    var nomes = e && Array.isArray(e.assuntos) ? e.assuntos : [];
+    var vistos = {};
+    ((e && e.circuito) || []).forEach(function (c) {
+      if (!c || c.tipo !== 'assunto' || typeof c.assunto !== 'number' || c.assunto < 0 || vistos['a' + c.assunto]) return;
+      vistos['a' + c.assunto] = true;
+    });
+    nomes.forEach(function (nome, i) { if (vistos['a' + i] && nome) cores[i % CORES_DE_ASSUNTO].push(nome); });
+    return cores;
+  }
 
   function novoCircuito(opcoes, jogadores) {
     var tam = VOLTAS_DO_TAMANHO[opcoes.tamanho] ? opcoes.tamanho : TAMANHO_PADRAO;
@@ -982,20 +999,36 @@
      * entre jogadores, cada uma com a sua opção. */
     var nAlunos = alunosDaPartida(jogadores, prof).length;
     var comDuelo = opcoes.duelo === true && nAlunos >= 2;
-    var circuito = casasDoCircuito(tam, { duelo: comDuelo }).map(function (c) {
-      /* TODO assunto do baralho tem casa (integridade pedagógica, 03/12/2026):
-       * as casas de assunto revezam entre todos eles. Antes só os 4 primeiros
-       * tinham casa, e as cartas do 5º em diante quase não saíam (num baralho
-       * de 7 assuntos, 3 deles, com 41% das cartas, ficavam com 14% das
-       * viradas). A cor da casa na tela é o assunto módulo 4: com mais de 4,
-       * dois assuntos dividem a cor, e a legenda diz os dois. */
-      if (c.tipo === 'assunto') c.assunto = assuntos.length ? c.vaga % assuntos.length : null;
-      return c;
-    });
     var cartas = {};
     Object.keys(opcoes.cartas || {}).forEach(function (id) {
       var c = opcoes.cartas[id] || {};
       cartas[id] = { a: assuntos.indexOf(String(c.assunto)), n: NIVEIS.indexOf(c.nivel) >= 0 ? c.nivel : 'regular', t: TIPOS.indexOf(c.tipo) >= 0 ? c.tipo : null };
+    });
+    /* Que assunto cada casa de assunto pede (integridade pedagógica,
+     * 03/12/2026). As casas revezam entre os assuntos que TÊM carta nesta
+     * partida: o assunto sem carta no monte (ela não aprovou nenhuma dele, ou
+     * o aluno já acertou todas) não ganha casa, porque a casa prometeria uma
+     * carta que não existe. Sem carta nenhuma informada, todos os assuntos.
+     * Antes só os 4 primeiros assuntos do baralho tinham casa, e as cartas do
+     * 5º em diante quase não saíam (num baralho de 7 assuntos, 3 deles, com
+     * 41% das cartas, ficavam com 14% das viradas).
+     * Até 4 assuntos, a casa segue a vaga, como sempre (a casa de duelo guarda
+     * a vaga, e as outras casas têm o mesmo assunto com e sem duelo). Com mais
+     * de 4, conta só as casas de assunto que sobraram: seguir a vaga deixaria
+     * um assunto sem casa quando o duelo ocupa as vagas dele.
+     * A cor da casa na tela é o assunto módulo 4 (assuntosDaCor). */
+    var comCarta = [];
+    assuntos.forEach(function (_, i) {
+      if (Object.keys(cartas).some(function (id) { return cartas[id].a === i; })) comCarta.push(i);
+    });
+    var daVez = comCarta.length ? comCarta : assuntos.map(function (_, i) { return i; });
+    var ordem = 0;
+    var circuito = casasDoCircuito(tam, { duelo: comDuelo }).map(function (c) {
+      if (c.tipo === 'assunto') {
+        c.assunto = daVez.length ? daVez[(daVez.length > CORES_DE_ASSUNTO ? ordem : c.vaga) % daVez.length] : null;
+        ordem++;
+      }
+      return c;
     });
     var pos = {};
     jogadores.forEach(function (j) { pos[j.id] = 0; });
@@ -1823,6 +1856,7 @@
     MINIMO_DO_TIPO: MINIMO_DO_TIPO, SURPRESAS_DO_CIRCUITO: SURPRESAS_DO_CIRCUITO, ANDA_DA_SURPRESA: ANDA_DA_SURPRESA,
     FOLGA_DA_PROFESSORA: FOLGA_DA_PROFESSORA, PERTO_DA_PROFESSORA: PERTO_DA_PROFESSORA,
     casasDoCircuito: casasDoCircuito, tipoNaPosicao: tipoNaPosicao, casaDaPosicao: casaDaPosicao, voltaDaPosicao: voltaDaPosicao,
+    CORES_DE_ASSUNTO: CORES_DE_ASSUNTO, assuntosDaCor: assuntosDaCor,
     facesPossiveis: facesPossiveis, temAjuda: temAjuda, alunoMaisAtrasado: alunoMaisAtrasado,
     // o ritmo (02/12/2026): o teto da jogada e a conta do acerto, a mesma no motor e na carta
     TETO_DA_JOGADA: TETO_DA_JOGADA, A_MAIS_NO_DESAFIO: A_MAIS_NO_DESAFIO, A_MENOS_EM_PARTE: A_MENOS_EM_PARTE,

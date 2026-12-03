@@ -160,7 +160,8 @@ module.exports = { simular, medir, medirSequencia, aprovarTudo, gerador };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const arq = args.find(a => !a.startsWith('--'));
+  const comValor = ['--partidas', '--acerto', '--tamanho', '--semente', '--sequencia'];
+  const arq = args.find((a, i) => !a.startsWith('--') && comValor.indexOf(args[i - 1]) < 0);
   const opc = (nome, padrao) => { const i = args.indexOf('--' + nome); return i >= 0 ? args[i + 1] : padrao; };
   if (!arq) { console.error('uso: node _teste/_simula_casa_carta.js <baralho.json> [--partidas N] [--acerto 0.7] [--tamanho media] [--professora] [--semente s]'); process.exit(2); }
   const lido = JSON.parse(fs.readFileSync(arq, 'utf8').replace(/^\uFEFF/, ''));
