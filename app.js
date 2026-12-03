@@ -37649,7 +37649,7 @@
       var c = e.circuito[i], p = M.centros[i];
       s += '<g class="jt-casa jt-casa-mundo" data-casa="' + i + '" data-tipo="' + c.tipo + '"' + (c.tipo === 'assunto' ? ' data-assunto="' + c.assunto + '"' : '') +
         ' transform="translate(' + p[0] + ' ' + p[1] + ')"><g class="jt-m-ficha">' + casaDoMundo(c.tipo, c.assunto) + '</g>' +
-        (i === 0 ? placaDoMundo('Largada', 0, 47, fs) + '<g class="jt-m-fitas" transform="translate(0 60)"></g>' : '') + '</g>';
+        (i === 0 ? placaDoMundo('Largada', 0, 47, fs) + '<g class="jt-m-fitas"></g>' : '') + '</g>';
     }
     s += '</g><g class="jt-m-placas">' + PLACAS_DAS_REGIOES.map(function (pl) { return placaDoMundo(pl[0], pl[1], pl[2], fs); }).join('') + '</g><g id="jt-contagem"></g>';
     var casas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -37918,7 +37918,7 @@
   function fitasDaLargada() {
     var e = jogoTrilha.partida.estado, v = 0, s = '';
     e.jogadores.forEach(function (j) { if (j.id !== e.professora) v = Math.max(v, Math.min(e.voltas, Math.floor(e.posicoes[j.id] / Jogos.CASAS_DO_CIRCUITO))); });
-    for (var k = 0; k < v; k++) s += '<path class="jt-m-fita jt-c' + (k % 5) + '" d="M' + (-30 + k * 13) + ' 10 l6 0 l0 16 l-3 -4 l-3 4 Z"/>';
+    for (var k = 0; k < v; k++) s += '<path class="jt-m-fita jt-c' + (k % 5) + '" d="M' + (56 + k * 13) + ' 34 l10 0 l0 26 l-5 -6 l-5 6 Z"/>';   // ao lado da placa, à direita
     var g = $('#jogo-trilha .jt-m-fitas');
     if (g) g.innerHTML = s;
     return v;
