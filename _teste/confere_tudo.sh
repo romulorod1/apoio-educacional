@@ -1137,6 +1137,18 @@ roda "jogos --envenenado-figura-entrega-resposta (tela)" node "_teste/testa_jogo
 roda "jogos --envenenado-peao-fora-da-casa (revisão do tabuleiro)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-peao-fora-da-casa
 roda "jogos --envenenado-peoes-espalhados (revisão do tabuleiro)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-peoes-espalhados
 roda "jogos --envenenado-seta-para-tras (revisão do tabuleiro)" node "_teste/testa_jogos_circuito_navegador.js" --envenenado-seta-para-tras
+# A carta-surpresa da Trilha (pedido do dono, 03/12/2026): a surpresa do bau, da largada e da estrela
+# numa carta no centro, com o verso de "?"; a crianca toca para virar, sem toque vira e fecha
+# sozinha, na vez da professora vira logo; o personagem anda a surpresa DEPOIS da carta; menos
+# movimento troca o giro por esmaecer; o pulo mostra a carta virada sem segurar a vez; os tres
+# visuais; o som. Venenos dos dois lados do tempo (vira na hora, espera para sempre). Porta 9196.
+roda "trilha (carta-surpresa)"                      node "_teste/testa_trilha_surpresa_navegador.js"
+roda "trilha --envenenado-carta-depois-de-andar"    node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-carta-depois-de-andar
+roda "trilha --envenenado-estrela-depois-de-andar"  node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-estrela-depois-de-andar
+roda "trilha --envenenado-ordem-com-menos-movimento" node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-ordem-com-menos-movimento
+roda "trilha --envenenado-carta-vira-na-hora"       node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-carta-vira-na-hora
+roda "trilha --envenenado-carta-espera-para-sempre" node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-carta-espera-para-sempre
+roda "trilha --envenenado-giro-com-menos-movimento" node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-giro-com-menos-movimento
 # Os jogos (J5), sem nuvem, com a Ana sintetica, o Convidado e um baralho de 18 cartas: o album
 # pela janela de comecar (uma conquistada e as silhuetas), a casa de duelo no tabuleiro, a ajuda
 # (a Ana erra, o Convidado acerta a mesma carta, os dois andam 1), o duelo com a resposta escondida

@@ -1,0 +1,6 @@
+Na Trilha, a surpresa do baú e da largada agora aparece numa carta grande com "?" por cima do mapa: a criança toca e ela vira mostrando o prêmio.
+Enquanto o bichinho anda, o painel continua mostrando quem está jogando; a vez passa quando ele chega.
+No fim da partida, a lista que dizia "Onde errou" agora se chama "Para revisar".
+# Se ninguém tocar, a carta vira sozinha e fecha em seguida; na vez da professora ela vira logo. Vale nos três visuais e na trilha de prêmios (estrela).
+# Com "Menos movimento" a carta não gira: o prêmio aparece por esmaecer. O leitor de tela anuncia o prêmio.
+# A placa "Montanha" saiu de onde os personagens param, e os botões da carta no colorido ficaram mais fáceis de ler.
