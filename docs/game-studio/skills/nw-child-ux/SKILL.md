@@ -26,3 +26,14 @@ Tempo limite; texto pequeno; pop-up que cobre a ação; ranking entre alunos; mo
 
 ## Referências
 `knowledge/CHILD_UX.md`, `knowledge/ACCESSIBILITY.md`, `knowledge/SOURCES.md` (NN/g, Game Accessibility Guidelines), REF-07 e REF-08 em `references/INDEX.md`.
+
+## Personagem no lugar da inicial (proposta de 03/12/2026; vale quando o dono aprovar)
+
+- **No lúdico**, o peão vira um personagem expressivo (bicho de cabeça redonda, silhueta própria por jogador). Ele responde a "onde estou" e a "o que aconteceu": pensa com a carta aberta, comemora no acerto, dorme no descanso.
+- **A identificação nunca depende do desenho.** Três canais sempre juntos: a cor do jogador, a forma do pedestal (redondo para um, losango para o outro) e o **nome escrito** embaixo do personagem. Em cinza e para daltônico, forma e nome bastam.
+- **No do meio e no sóbrio**, emblema de inicial com a mesma cor e forma (o 6º ao 8º rejeita visual "de bebê").
+- **O mesmo personagem no painel** (cartão da vez e placar), para ligar o mapa ao painel sem ler.
+- **A decidir pelo dono:** bicho fixo por papel, bicho escolhido pela criança, ou o boneco do ateliê que ela já monta. O boneco do ateliê é dela e seria o mais forte; o risco é ficar pequeno demais na casa.
+- **Texto do nome:** 15 unidades do desenho, cerca de 14 px a 1280 x 800. Fica abaixo do mínimo de 16 px de texto obrigatório; por isso o nome também está sempre no painel, a 19 px. Não tire um dos dois.
+- **Tocar numa casa** explica a casa pela voz da Pipa. É exploração, não regra; não abre janela e não cobre a ação.
+- **Mundo bonito não pode custar a pergunta:** com a carta aberta, o mundo para e escurece. Observar no playtest se a criança olha para o mapa durante a carta.

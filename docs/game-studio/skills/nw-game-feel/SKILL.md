@@ -19,3 +19,16 @@ Prova de navegador com o pulo do peão e o toque que pula; a mesma partida com m
 
 ## Referências
 `design-system/GAME_FEEL.md` (a tabela do que existe e o backlog), a skill externa `game-feel` (lida em parte), Game Accessibility Guidelines em `knowledge/SOURCES.md`.
+
+## Mundo vivo (proposta de 03/12/2026; vale quando o dono aprovar)
+
+A regra 7 ("nada pisca nem treme, sem partículas em laço") passa a ter uma exceção delimitada. Tabela completa em `design-system/GAME_FEEL.md`, seção "Mundo vivo".
+
+- **Laço só no ambiente**, em peças pequenas por cima do cenário pintado, lento, só `transform` e `opacity`. O cenário pintado nunca se mexe.
+- **Um ambiente por região** (folha e pássaro; água e cachoeira; vagalume e aura; neve e nuvem): ajuda a reconhecer o lugar sem placa.
+- **Para com a carta aberta**, pausa no botão do topo, some no movimento reduzido.
+- **Câmera:** inclinação leve para quem joga, na troca de vez. Nunca durante a carta.
+- **Personagem expressivo:** a expressão é retorno (pensando, feliz, dormindo) e vale também com movimento reduzido, porque não depende de movimento.
+- **Luz que muda com a volta** fica por baixo das casas.
+- **Medir a cada mudança:** `node ferramentas/gravar.js medir <larg> <alt> <endereço> <taxa da CPU>`; alvo: mediana de 16,7 ms e p95 abaixo de 20 ms com a CPU a 4x. O número do computador não é o do tablet: medir no aparelho antes de ligar por padrão.
+- **Gravar de verdade:** `node ferramentas/gravar.js gravar <saida.webm> ...` (quadros do compositor do Chrome). Print parado não prova animação.
