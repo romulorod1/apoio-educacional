@@ -1,5 +1,12 @@
 /* confere_mundo.js: prova de conceito do mundo declarativo (03/12/2026).
  *
+ * SUPERADA PELO P0 (PR #271, 03/12/2026): a tabela PLACAS_DAS_REGIOES virou o
+ * campo opcional `placa` das regiões em MUNDO_DA_TRILHA, e esta prova lê o
+ * app.js de hoje mas não acha mais esse nome (sai 2). A trava que vale está no
+ * portão: `_teste/testa_mundo_da_trilha.js`. Este arquivo fica como registro do
+ * diagnóstico; a parte A (mundo em JSON) é o P1 de arquitetura, item P3.2 do
+ * ROADMAP.md.
+ *
  * NÃO é prova do portão e NÃO muda o app. Mostra que o Mundo Encantado cabe
  * num arquivo de dados (mundo-encantado.json, mais personagens.json) e que uma
  * trava sem navegador, em menos de um segundo, confere três coisas:
