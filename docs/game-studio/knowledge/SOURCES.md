@@ -2,6 +2,8 @@
 
 Data de acesso de todas as fichas: 2026-12-02. LIDO = o que a página (ou a ferramenta de leitura) devolveu. INFERÊNCIA = nossa leitura para o tabuleiro. Onde a página não abriu, está escrito "não acessada" e nada foi inventado. Os trechos de páginas foram resumidos por uma ferramenta de leitura de páginas; os números e títulos citados vieram dela, e as citações curtas estão entre aspas.
 
+Outras tabelas de fontes (consolidado em 03/12/2026): R01 a R37, da pesquisa de rejogabilidade, em `../research/REPLAYABILITY.md`, seção 2; as fontes do mundo de aventura e do game polish, em `../games/trilha-de-cartas/11-MUNDO-DE-AVENTURA.md` (seção 2) e `../games/trilha-de-cartas/12-GAME-POLISH.md` (seção 9).
+
 Objetivo do tabuleiro: a criança olha e sabe onde está o peão, para onde vai, de quem é a vez, o que fazer agora, o que aconteceu e como está avançando.
 
 ## A. Usabilidade e jogos

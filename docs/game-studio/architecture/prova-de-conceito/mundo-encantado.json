@@ -1,0 +1,247 @@
+{
+  "formato": 1,
+  "id": "encantado",
+  "nome": "Mundo Encantado",
+  "percurso": {
+    "motor": "circuito",
+    "casas": 28
+  },
+  "composicoes": {
+    "paisagem": {
+      "arte": "./arte/trilha-mundo-paisagem.webp",
+      "w": 1000,
+      "h": 800,
+      "centros": [[95, 705], [230, 722], [365, 698], [500, 718], [635, 696], [775, 712], [900, 615], [790, 512], [655, 528], [520, 504], [385, 524], [255, 506], [175, 418], [255, 322], [368, 338], [480, 314], [595, 334], [710, 312], [815, 326], [925, 235], [810, 146], [645, 128], [480, 150], [315, 130], [150, 150], [62, 270], [52, 412], [60, 560]]
+    }
+  },
+  "casa": {
+    "rx": 35,
+    "ry": 31,
+    "altoDoPersonagem": 32
+  },
+  "regioes": [
+    {
+      "id": "floresta",
+      "nome": "Floresta",
+      "curto": "Floresta",
+      "em": "na Floresta",
+      "a": "à Floresta",
+      "de": 0,
+      "ate": 4
+    },
+    {
+      "id": "rio",
+      "nome": "Rio",
+      "curto": "Rio",
+      "em": "no Rio",
+      "a": "ao Rio",
+      "de": 5,
+      "ate": 11
+    },
+    {
+      "id": "vale",
+      "nome": "Vale Encantado",
+      "curto": "Vale",
+      "em": "no Vale Encantado",
+      "a": "ao Vale Encantado",
+      "de": 12,
+      "ate": 18
+    },
+    {
+      "id": "montanha",
+      "nome": "Montanha",
+      "curto": "Montanha",
+      "em": "na Montanha",
+      "a": "à Montanha",
+      "de": 19,
+      "ate": 24
+    },
+    {
+      "id": "floresta",
+      "nome": "Floresta",
+      "curto": "Floresta",
+      "em": "na Floresta",
+      "a": "à Floresta",
+      "de": 25,
+      "ate": 27
+    }
+  ],
+  "placas": [
+    { "texto": "Rio", "x": 846, "y": 748 },
+    { "texto": "Vale Encantado", "x": 652, "y": 386 },
+    { "texto": "Montanha", "x": 900, "y": 182 }
+  ],
+  "lugares": [
+    { "casa": 0, "tipo": "largada", "nome": "o Acampamento da Largada" },
+    { "casa": 3, "tipo": "sorte", "nome": "o Baú da Floresta" },
+    { "casa": 4, "tipo": "atalho", "nome": "a Ponte do Rio" },
+    { "casa": 6, "tipo": "desafio", "nome": "a Pedra da Cachoeira" },
+    { "casa": 9, "tipo": "descanso", "nome": "a Cabana do Pescador" },
+    { "casa": 10, "tipo": "duelo", "nome": "a Clareira do Duelo" },
+    { "casa": 12, "tipo": "sorte", "nome": "o Baú do Vale" },
+    { "casa": 15, "tipo": "desafio", "nome": "o Cristal do Desafio" },
+    { "casa": 17, "tipo": "sorte", "nome": "o Baú das Estrelas" },
+    { "casa": 18, "tipo": "atalho", "nome": "a Ponte de Corda" },
+    { "casa": 21, "tipo": "desafio", "nome": "o Pico do Desafio" },
+    { "casa": 23, "tipo": "descanso", "nome": "o Abrigo da Fogueira" },
+    { "casa": 24, "tipo": "duelo", "nome": "o Rochedo do Duelo" },
+    { "casa": 26, "tipo": "sorte", "nome": "o Baú da Descida" }
+  ],
+  "segredos": [
+    { "x": 543, "y": 244, "r": 34, "fala": "A caverna da Montanha. Dizem que o eco responde a tabuada." },
+    { "x": 366, "y": 400, "r": 36, "fala": "A cachoeira! É dela que nasce o Rio." },
+    { "x": 850, "y": 560, "r": 34, "fala": "A casa na árvore do pescador. Dá para ver o mundo inteiro lá de cima." },
+    { "x": 488, "y": 580, "r": 30, "fala": "A Cabana do Pescador. Sempre tem fumaça na chaminé." },
+    { "x": 118, "y": 650, "r": 36, "fala": "O Acampamento da Largada. A barraca espera a volta dos viajantes." },
+    { "x": 826, "y": 312, "r": 50, "fala": "A árvore mais velha do Vale Encantado. Ela acende quando anoitece." },
+    { "x": 560, "y": 624, "r": 34, "fala": "O lago das vitórias-régias. Os sapos moram aqui." }
+  ],
+  "ambiente": [
+    { "peca": "sombra-nuvem", "x": 0, "y": 300, "atraso": 0 },
+    { "peca": "sombra-nuvem", "x": 0, "y": 560, "atraso": -47000 },
+    { "peca": "nuvem", "x": 20, "y": 18, "atraso": 0 },
+    { "peca": "nuvem", "x": 20, "y": 52, "atraso": -36000 },
+    { "peca": "passaro", "x": 60, "y": 660, "atraso": 0 },
+    { "peca": "passaro", "x": 120, "y": 470, "atraso": -13000 },
+    { "peca": "folha", "x": 180, "y": 640, "atraso": 0 },
+    { "peca": "folha", "x": 560, "y": 640, "atraso": -3000 },
+    { "peca": "folha", "x": 30, "y": 330, "atraso": -6000 },
+    { "peca": "folha", "x": 880, "y": 660, "atraso": -4500 },
+    { "peca": "folha", "x": 320, "y": 745, "atraso": -7500 },
+    { "peca": "queda", "x": 352, "y": 356, "atraso": 0, "w": 34, "h": 112 },
+    { "peca": "nevoa", "x": 334, "y": 462, "atraso": 0, "w": 72, "h": 34 },
+    { "peca": "brilho", "x": 300, "y": 600, "atraso": 0 },
+    { "peca": "brilho", "x": 360, "y": 622, "atraso": -900 },
+    { "peca": "brilho", "x": 250, "y": 615, "atraso": -1800 },
+    { "peca": "brilho", "x": 470, "y": 610, "atraso": -2600 },
+    { "peca": "brilho", "x": 560, "y": 606, "atraso": -500 },
+    { "peca": "brilho", "x": 650, "y": 612, "atraso": -1500 },
+    { "peca": "brilho", "x": 740, "y": 606, "atraso": -2300 },
+    { "peca": "fumaca", "x": 488, "y": 552, "atraso": 0 },
+    { "peca": "fumaca", "x": 488, "y": 552, "atraso": -1700 },
+    { "peca": "fumaca", "x": 488, "y": 552, "atraso": -3400 },
+    { "peca": "aura", "x": 420, "y": 372, "atraso": 0, "w": 146, "h": 84 },
+    { "peca": "aura", "x": 840, "y": 330, "atraso": -2500, "w": 150, "h": 130, "classe": "jt-marco-vale" },
+    { "peca": "caverna", "x": 515, "y": 222, "atraso": 0, "w": 58, "h": 46 },
+    { "peca": "aura", "x": 250, "y": 372, "atraso": -4000, "w": 90, "h": 70 },
+    { "peca": "aura", "x": 640, "y": 386, "atraso": -1200, "w": 90, "h": 70 },
+    { "peca": "vaga", "x": 300, "y": 400, "atraso": 0 },
+    { "peca": "vaga", "x": 380, "y": 270, "atraso": -2000 },
+    { "peca": "vaga", "x": 470, "y": 380, "atraso": -5000 },
+    { "peca": "vaga", "x": 560, "y": 270, "atraso": -7000 },
+    { "peca": "vaga", "x": 640, "y": 400, "atraso": -3000 },
+    { "peca": "vaga", "x": 730, "y": 370, "atraso": -8500 },
+    { "peca": "vaga", "x": 860, "y": 400, "atraso": -1000 },
+    { "peca": "vaga", "x": 940, "y": 330, "atraso": -6000 },
+    { "peca": "vaga", "x": 210, "y": 370, "atraso": -4200 },
+    { "peca": "vaga", "x": 520, "y": 440, "atraso": -9300 },
+    { "peca": "cintila", "x": 330, "y": 384, "atraso": 0 },
+    { "peca": "cintila", "x": 610, "y": 380, "atraso": -1400 },
+    { "peca": "cintila", "x": 760, "y": 264, "atraso": -2800 },
+    { "peca": "cintila", "x": 905, "y": 372, "atraso": -700 },
+    { "peca": "floco", "x": 120, "y": 20, "atraso": 0 },
+    { "peca": "floco", "x": 260, "y": 40, "atraso": -2500 },
+    { "peca": "floco", "x": 400, "y": 10, "atraso": -5000 },
+    { "peca": "floco", "x": 540, "y": 50, "atraso": -1200 },
+    { "peca": "floco", "x": 690, "y": 15, "atraso": -6400 },
+    { "peca": "floco", "x": 820, "y": 45, "atraso": -3600 },
+    { "peca": "floco", "x": 950, "y": 20, "atraso": -4800 },
+    { "peca": "floco", "x": 330, "y": 90, "atraso": -7300 },
+    { "peca": "floco", "x": 620, "y": 80, "atraso": -900 }
+  ],
+  "marcos": {
+    "floresta": {
+      "gesto": "fitas da Largada e tremular da casa 0",
+      "ao": [
+        "volta",
+        "fim"
+      ]
+    },
+    "rio": {
+      "pecas": [
+        "nevoa",
+        "queda"
+      ],
+      "ao": [
+        "regiao"
+      ]
+    },
+    "vale": {
+      "classe": "jt-marco-vale",
+      "ao": [
+        "regiao"
+      ]
+    },
+    "montanha": {
+      "pecas": [
+        "caverna"
+      ],
+      "ao": [
+        "regiao"
+      ]
+    }
+  },
+  "eventos": {
+    "regiao": {
+      "aviso": "{nome} chegou {regiao.a}!",
+      "som": "regiao",
+      "soNaPrimeira": true
+    },
+    "volta": {
+      "aviso": "{nome} completou a volta!",
+      "marco": "floresta",
+      "confete": 16,
+      "som": "volta"
+    },
+    "bau": {
+      "anuncio": "O baú abriu!",
+      "som": "bau"
+    },
+    "ponte": {
+      "som": "ponte"
+    },
+    "fim": {
+      "aviso": "{nome} completou a viagem!",
+      "marco": "floresta",
+      "confete": 28,
+      "som": "chegada"
+    },
+    "segredo": {
+      "brilhos": 6,
+      "som": "segredo"
+    }
+  },
+  "luzDaVolta": [
+    "manha",
+    "tarde",
+    "noite"
+  ],
+  "paleta": {
+    "seletor": "#modal-jogo-trilha",
+    "tokens": [
+      "--jogo-amb-agua",
+      "--jogo-amb-aura",
+      "--jogo-amb-aura-2",
+      "--jogo-amb-branco",
+      "--jogo-amb-branco-2",
+      "--jogo-amb-folha",
+      "--jogo-amb-fumaca",
+      "--jogo-amb-passaro",
+      "--jogo-amb-sombra",
+      "--jogo-amb-vaga",
+      "--jogo-amb-vaga-2",
+      "--jogo-luz-tarde-1",
+      "--jogo-luz-tarde-2",
+      "--jogo-luz-tarde-3",
+      "--jogo-luz-noite-1",
+      "--jogo-luz-noite-2",
+      "--jogo-marco-luz",
+      "--jogo-marco-luz-2"
+    ]
+  },
+  "personagens": {
+    "aluno": "raposa",
+    "convidado": "raposa",
+    "professora": "coruja"
+  }
+}

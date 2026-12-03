@@ -1,4 +1,4 @@
-# Trilha de Cartas: revisão do tabuleiro (dezembro de 2026)
+# Trilha de Cartas (dezembro de 2026)
 
 O jogo de percurso do NW: circuito de 28 casas, dado, cartas de pergunta, voltas, três visuais por idade. Esta pasta registra a revisão feita depois da queixa da professora ("confuso, elementos demais, peças soltas, o circuito não se comunica").
 
@@ -13,7 +13,13 @@ O jogo de percurso do NW: circuito de 28 casas, dado, cartas de pergunta, voltas
 | revisão, matriz e gates | `07-REVISAO-FINAL.md` |
 | roteiro para a professora | `08-PLAYTEST-PROFESSORA.md` |
 | para continuar | `09-HANDOFF.md` |
-| trilha temática: pesquisa, catálogo e protótipo (PROPOSTA, aguardando o dono) | `10-TRILHA-TEMATICA.md` |
+| trilha temática: pesquisa, catálogo e protótipo (proposta de 02/12/2026, superada pelo mundo de aventura) | `10-TRILHA-TEMATICA.md` |
+| mundo de aventura: conceitos, pipeline de arte com IA, baseline A aprovado pelo dono | `11-MUNDO-DE-AVENTURA.md` |
+| game polish: momentos, tokens de movimento, som, desempenho (PRs #266 e #267) | `12-GAME-POLISH.md` |
+| auditoria de integridade pedagógica (PR #268) | `13-AUDITORIA-PEDAGOGICA.md` |
+| checklist no tablet e no celular (PR #269) | `14-CHECKLIST-ANDROID.md` |
+| o baseline de qualidade e o "depois" da carta-surpresa (PR #269) | `../../quality-benchmarks/trilha-de-cartas/BASELINE.md` |
+| o que vem (P0 a P3) e as decisões abertas | `../../ROADMAP.md` |
 
 ## As imagens
 
@@ -21,3 +27,4 @@ O jogo de percurso do NW: circuito de 28 casas, dado, cartas de pergunta, voltas
 - `evidence/after/`: os mesmos estados no ramo da revisão.
 - `evidence/comparisons/`: antes e depois lado a lado, e em cinza.
 - `evidence/concepts/`: os protótipos (greybox e direções A, B, C). São desenhos programáticos, NÃO o app.
+- `playtest/`: a imagem de conferência da ficha de 1 minuto e o script que gera o PDF (o PDF fica no Drive do dono; ver o 08, seção 6).

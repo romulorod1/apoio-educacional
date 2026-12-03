@@ -32,7 +32,7 @@ A revisão de 02/12/2026 da Trilha: `games/trilha-de-cartas/02-DIAGNOSTICO.md` (
 ## Referências
 `knowledge/VISUAL_HIERARCHY.md`; fichas REF-01, REF-02 e REF-04 em `references/INDEX.md`; as skills externas `level-design` e `gamedev-level-layout-designer` (lidas, não instaladas: `knowledge/EXTERNAL_SKILLS.md`).
 
-## Percurso dentro de um mundo pintado (proposta de 03/12/2026; vale quando o dono aprovar)
+## Percurso dentro de um mundo pintado (03/12/2026; aprovado pelo dono com o conceito A, documento 11, seção 10, item 1, e no app desde o PR #266)
 
 Quando o cenário é uma pintura, o percurso deixa de ser uma estrada desenhada por cima. O que continua e o que muda:
 
@@ -45,4 +45,4 @@ Quando o cenário é uma pintura, o percurso deixa de ser uma estrada desenhada 
 - **Atalho com razão desenhada:** a ponte cruza água ou desfiladeiro pintados, cortando a curva que o caminho normal contorna.
 - **Tocar na casa** pode dizer o que ela é (explorar sem mudar regra).
 
-Prova que falta escrever quando isto entrar no app: comparar o centro de cada clareira pintada com o centro da tabela, e refazer a prova de posição do personagem para a curva.
+Prova que falta escrever quando isto entrar no app: comparar o centro de cada clareira pintada com o centro da tabela, e refazer a prova de posição do personagem para a curva. Atualização de 03/12/2026: a prova de conceito `architecture/prova-de-conceito/confere_mundo.js` confere os 28 centros, o encaixe das casas e o tipo de cada lugar contra o motor, sem navegador; levá-la ao portão é o P0 de arquitetura (`ROADMAP.md`).
