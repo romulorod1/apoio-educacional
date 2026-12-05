@@ -12,7 +12,9 @@
  *   5. o toque que pula a caminhada mostra a carta já virada, sem segurar a vez;
  *   6. o do meio e o sóbrio têm a carta, com a pele deles; o descanso (sem surpresa) não tem carta;
  *   7. o som: desligado não toca; ligado, o virar toca;
- *   8. a surpresa da largada (mundo) e 9. a estrela da trilha de prêmios: a mesma ordem, carta e depois andar.
+ *   8. a surpresa da largada (mundo) e 9. a estrela da trilha de prêmios: a mesma ordem, carta e depois andar;
+ *  8b. a carta bônus com pergunta (feedback da professora, 04/12/2026), no retrato do tablet: a carta vira e mostra "Carta bônus!",
+ *      só depois abre a pergunta com o selo e "Vale mais 3 casas", e o acerto anda 3. Com PRINTS_BONUS=<pasta>, os dois prints.
  *
  * Veneno dos dois lados (a prova TEM de ver o defeito):
  *   --envenenado-carta-depois-de-andar   a carta só aparece depois de o personagem andar a surpresa (a causa fica invertida), no
@@ -21,7 +23,8 @@
  *   --envenenado-ordem-com-menos-movimento com menos movimento o personagem já aparece na casa final antes da carta;
  *   --envenenado-carta-vira-na-hora      a carta vira sozinha sem esperar o toque da criança (sem antecipação);
  *   --envenenado-carta-espera-para-sempre a carta da criança nunca vira sozinha (a aula para);
- *   --envenenado-giro-com-menos-movimento o giro 3D continua com menos movimento.
+ *   --envenenado-giro-com-menos-movimento o giro 3D continua com menos movimento;
+ *   --envenenado-bonus-abre-antes-da-carta a pergunta da carta bônus abre com a carta-surpresa ainda no "?".
  * Porta 9196.
  */
 'use strict';
@@ -45,7 +48,9 @@ const VENENOS = {
   '--envenenado-carta-vira-na-hora': [['MOV_SURPRESA_CONVITE = 2200,', 'MOV_SURPRESA_CONVITE = 0,']],
   '--envenenado-carta-espera-para-sempre': [["        sp.timers.push(setTimeout(sp.virar, prof ? MOV_SURPRESA_CONVITE_PROF : MOV_SURPRESA_CONVITE));\n      }, reduzir",
     "        if (prof) sp.timers.push(setTimeout(sp.virar, MOV_SURPRESA_CONVITE_PROF));\n      }, reduzir"]],
-  '--envenenado-giro-com-menos-movimento': [['var e = jogoTrilha.partida.estado, j = jogadorDaTrilha(op.jogadorId), reduzir = menosMovimento();', 'var e = jogoTrilha.partida.estado, j = jogadorDaTrilha(op.jogadorId), reduzir = false;']]
+  '--envenenado-giro-com-menos-movimento': [['var e = jogoTrilha.partida.estado, j = jogadorDaTrilha(op.jogadorId), reduzir = menosMovimento();', 'var e = jogoTrilha.partida.estado, j = jogadorDaTrilha(op.jogadorId), reduzir = false;']],
+  // a carta bônus (04/12/2026): a pergunta abre junto com o lance, por cima da carta-surpresa ainda no "?"
+  '--envenenado-bonus-abre-antes-da-carta': [["duelo ? 'duelo:' + e.aberta.cartaId : bonusEspera ? null :", "duelo ? 'duelo:' + e.aberta.cartaId : false ? null :"]]
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -146,15 +151,28 @@ const tocar = pag => pag.mouse.click(640, 400);
   const pag = await amb.pagina();
   pag.on('dialog', d => d.accept().catch(() => null));
   await preparar(pag);
-  // o motor, para o prêmio esperado: o mesmo sorteio que a tela vai mostrar
+  /* o motor, para o prêmio esperado: o mesmo sorteio que a tela vai mostrar. Desde a carta bônus (04/12/2026) os pesos mudaram:
+   * a prova procura a conta de sorteios que dá, no baú da casa 3, uma surpresa que anda (seções 1 a 7) e a que dá a carta bônus (10) */
+  const sorteioQueDa = quer => pag.evaluate((f, q) => {
+    for (let n = 0; n < 120; n++) {
+      const p = JSON.parse(localStorage.getItem('jogo-partida:aula-ana'));
+      (new Function('p', f.split('__N__').join(String(n))))(p);
+      const s = Jogos.jogar(p.estado, { tipo: 'andar' }).lance.surpresas || [];
+      if (q === 'anda' ? s.length === 1 && Jogos.ANDA_DA_SURPRESA[s[0]] > 0 : s[0] === 'vale3') return n;
+    }
+    return -1;
+  }, comDado('ana', 1, 2, ' e.sorteios = __N__;'), quer);
+  const N_ANDA = await sorteioQueDa('anda'), N_BONUS = await sorteioQueDa('bonus');
+  const SORTEIO = ' e.sorteios = ' + N_ANDA + ';';
   const esperado = await pag.evaluate(f => { const p = JSON.parse(localStorage.getItem('jogo-partida:aula-ana')); (new Function('p', f))(p); return Jogos.jogar(p.estado, { tipo: 'andar' }).lance; },
-    comDado('ana', 1, 2, ' e.sorteios = 0;'));
-  conf('o motor dá, no baú da casa 3, uma surpresa que anda (para ver o antes e o depois do passo)', esperado.surpresas.length === 1 && Jogos.ANDA_DA_SURPRESA[esperado.surpresas[0]] > 0, true);
+    comDado('ana', 1, 2, SORTEIO));
+  conf('o motor dá, no baú da casa 3, uma surpresa que anda (para ver o antes e o depois do passo; sorteio ' + N_ANDA + ') e, noutro sorteio, a carta bônus (' + N_BONUS + ')',
+    esperado.surpresas.length === 1 && Jogos.ANDA_DA_SURPRESA[esperado.surpresas[0]] > 0 && N_BONUS >= 0, true);
   const FRASE = { avanca1: 'Avança 1 casa!', avanca2: 'Avança 2 casas!', mais_uma: 'Rola o dado de novo!', escudo: 'Ganhou um escudo!' }[esperado.surpresas[0]];
 
   secao('1. O baú, na vez da Ana: a carta espera o toque, vira, mostra o prêmio e só então ela anda');
   await clicar(pag, '#jt-som');
-  await mexer(pag, comDado('ana', 1, 2, ' e.sorteios = 0;'));
+  await mexer(pag, comDado('ana', 1, 2, SORTEIO));
   const k = 0, antes = await lugar(pag, k);
   await clicar(pag, '#jt-andar');
   await esperar('a carta apareceu', () => carta(pag), Boolean, 5000);
@@ -185,7 +203,7 @@ const tocar = pag => pag.mouse.click(640, 400);
   conf('o balão (a linha de status) conta a surpresa', /Sorte! Surpresa: Ana /.test(await pag.evaluate(() => document.getElementById('jt-balao').textContent)), true);
 
   secao('2. Sem toque: vira sozinha e fecha sozinha (a aula não para)');
-  await mexer(pag, comDado('ana', 1, 2, ' e.sorteios = 0;'));
+  await mexer(pag, comDado('ana', 1, 2, SORTEIO));
   await clicar(pag, '#jt-andar');
   await esperar('a carta apareceu', () => carta(pag), Boolean, 5000);
   const t0 = Date.now();
@@ -209,7 +227,7 @@ const tocar = pag => pag.mouse.click(640, 400);
 
   secao('4. Menos movimento: sem giro, o prêmio aparece igual');
   await pag.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-  await mexer(pag, comDado('ana', 1, 2, ' e.sorteios = 0;'));
+  await mexer(pag, comDado('ana', 1, 2, SORTEIO));
   await clicar(pag, '#jt-andar');
   await esperar('a carta apareceu', () => carta(pag), Boolean, 5000);
   const r0 = await carta(pag), noBauR = await lugar(pag, 0);
@@ -228,7 +246,7 @@ const tocar = pag => pag.mouse.click(640, 400);
   await pag.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
 
   secao('5. O toque que pula a caminhada: a carta aparece já virada e não segura a vez');
-  await mexer(pag, comDado('ana', 1, 2, ' e.sorteios = 0;'));
+  await mexer(pag, comDado('ana', 1, 2, SORTEIO));
   await clicar(pag, '#jt-andar');
   await pausa(200);
   await pag.mouse.click(30, 400);
@@ -243,7 +261,7 @@ const tocar = pag => pag.mouse.click(640, 400);
   secao('6. O do meio e o sóbrio, com a pele deles; o descanso não tem carta');
   const peles = [];
   for (const v of ['meio', 'sobrio']) {
-    await mexer(pag, comDado('ana', 1, 2, " e.sorteios = 0; p.visual = '" + v + "';"));
+    await mexer(pag, comDado('ana', 1, 2, SORTEIO + " p.visual = '" + v + "';"));
     await clicar(pag, '#jt-andar');
     await esperar('a carta apareceu', () => carta(pag), Boolean, 5000);
     await pausa(450);   // a carta sai da casa da sorte em 320 ms: mede depois da entrada
@@ -265,7 +283,7 @@ const tocar = pag => pag.mouse.click(640, 400);
   secao('7. O som desligado não toca no virar');
   await clicar(pag, '#jt-som');
   conf('o som está desligado', await pag.$eval('#jt-som', b => b.getAttribute('aria-pressed')), 'false');
-  await mexer(pag, comDado('ana', 1, 2, ' e.sorteios = 0;'));
+  await mexer(pag, comDado('ana', 1, 2, SORTEIO));
   const n0 = await pag.evaluate(() => window.__notas);
   await clicar(pag, '#jt-andar');
   await esperar('a carta apareceu', () => carta(pag), Boolean, 5000);
@@ -299,6 +317,57 @@ const tocar = pag => pag.mouse.click(640, 400);
   await tocar(pag); await esperar('virou', () => carta(pag).then(c => !!(c && c.fase === 'mostra')), Boolean, 3000); await tocar(pag);
   await vezPronta(pag, 8000);
   prop('na largada o personagem anda a surpresa só depois da carta (' + JSON.stringify([naLargada, await lugar(pag, 0)]) + ')', anda(naLargada, await lugar(pag, 0)), '--envenenado-carta-depois-de-andar');
+
+  secao('8b. A carta bônus com pergunta (feedback da professora, 04/12/2026): a carta vira, mostra o prêmio, abre a pergunta, e o acerto anda 3');
+  /* "Pode ter, por exemplo, uma carta do tipo 'se acertar, avance mais três casas'." No baú da casa 3, o sorteio que dá a carta bônus;
+   * no retrato do tablet (800 x 1280), com os prints para a revisão quando PRINTS_BONUS diz a pasta. */
+  const PRINTS = process.env.PRINTS_BONUS || '';
+  await pag.emulate({ userAgent: UA, viewport: { width: 800, height: 1280, deviceScaleFactor: 1, isMobile: true, hasTouch: true, isLandscape: false } });
+  await mexer(pag, comDado('ana', 1, 2, ' e.sorteios = ' + N_BONUS + "; p.visual = 'ludico';"));
+  const tocarNaCarta = () => pag.evaluate(() => { const c = document.querySelector('#jt-surpresa .jt-sp-carta'); if (c) c.click(); });
+  const perguntaAberta = () => pag.evaluate(() => {
+    const c = document.getElementById('jt-carta');
+    if (!c) return null;
+    const r = c.getBoundingClientRect();
+    return { selo: (document.getElementById('jt-selo-bonus') || {}).textContent || '', premio: (document.getElementById('jt-premio') || {}).textContent || '',
+      cabe: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1, balao: (document.getElementById('jt-balao') || {}).textContent || '' };
+  });
+  const posAna = async () => (await partida(pag)).estado.posicoes.ana;
+  await clicar(pag, '#jt-andar');
+  await esperar('a carta bônus apareceu', () => carta(pag), Boolean, 5000);
+  await pausa(450);
+  const b0 = await carta(pag), pergNoVerso = await perguntaAberta();
+  const balaoNoVerso = await pag.evaluate(() => (document.getElementById('jt-balao') || {}).textContent || '');
+  conf('com o "?" à vista, o balão (a linha de status) não conta o prêmio antes da carta (' + balaoNoVerso + ')', /bônus/i.test(balaoNoVerso), false);
+  prop('com a carta-surpresa ainda no "?", a pergunta não abriu (a carta vem antes: ' + JSON.stringify(pergNoVerso) + ')', !pergNoVerso, '--envenenado-bonus-abre-antes-da-carta');
+  // o toque vira a carta (a que já virou sozinha, como no veneno carta-vira-na-hora, não leva toque: ele a fecharia)
+  if (b0 && !b0.virada) await tocarNaCarta();
+  await esperar('a carta bônus virou', () => carta(pag).then(c => !!(c && c.fase === 'mostra')), Boolean, 3000);
+  const b1 = await carta(pag);
+  const subB = await pag.evaluate(() => (document.querySelector('#jt-surpresa .jt-sp-sub') || {}).textContent || '');
+  conf('a carta virada mostra o prêmio da carta bônus (' + b1.frase + ' ' + subB + '), por cima do mapa', [b1.tipo, b1.frase, subB, b1.dentro],
+    ['vale3', 'Carta bônus!', 'Se acertar, avança mais 3 casas.', true]);
+  prop('com o prêmio à vista, a pergunta ainda não abriu', !(await perguntaAberta()), '--envenenado-bonus-abre-antes-da-carta');
+  if (PRINTS) await pag.screenshot({ path: path.join(PRINTS, 'carta-bonus-virada-800x1280.png') });
+  await tocarNaCarta();
+  await esperar('a carta-surpresa fechou', () => carta(pag), v => !v, 3000);
+  const abriu = await esperar('a pergunta bônus abriu', () => perguntaAberta(), Boolean, 5000);
+  const pb = await perguntaAberta(), antesDoAcerto = await posAna();
+  conf('depois da carta, abre a carta de pergunta com o selo e o que ela vale (' + JSON.stringify(pb) + ')',
+    [abriu.ok, pb && pb.selo, pb && pb.premio, pb && pb.cabe, antesDoAcerto], [true, 'Carta bônus', 'Vale mais 3 casas', true, 3]);
+  if (PRINTS) await pag.screenshot({ path: path.join(PRINTS, 'pergunta-bonus-800x1280.png') });
+  await pag.waitForSelector('.jt-alt[data-original="0"]', { visible: true, timeout: 5000 });
+  // o toque na resposta até ela valer (no veneno, a pergunta aberta cedo demais ignora o toque enquanto o lance anda)
+  const regsAntes = (await partida(pag)).estado.registros.length;
+  for (let i = 0; i < 20 && (await partida(pag)).estado.registros.length === regsAntes; i++) {
+    await pag.click('.jt-alt[data-original="0"]').catch(() => null);
+    await pausa(300);
+  }
+  const rb = await vezPronta(pag, 8000);
+  const e10 = (await partida(pag)).estado, reg10 = e10.registros[e10.registros.length - 1];
+  conf('o acerto da carta bônus anda mais 3 (da casa ' + antesDoAcerto + ' para a ' + e10.posicoes.ana + '), fica no registro como carta bônus, e a vez passa',
+    [rb.ok, e10.posicoes.ana - antesDoAcerto, reg10.casa, reg10.resultado, e10.aberta, e10.jogadores[e10.vez].id], [true, 3, 'bonus', 'certo', null, 'professora']);
+  await pag.emulate({ userAgent: UA, viewport: { width: 1280, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true, isLandscape: true } });
 
   secao('9. A estrela da trilha de prêmios (a regra de antes): a carta sai da estrela');
   await mexer(pag, "var ids = p.estado.monte.slice(0, 10); var pr = {}; ids.forEach(function (i) { pr[i] = 2; }); var e = Jogos.novaPartida({ jogadores: [{ id: 'ana', nome: 'Ana' }, { id: 'professora', nome: 'Nath' }], monte: ids, premios: pr, casas: 15, estrelas: true });" +

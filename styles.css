@@ -5503,6 +5503,8 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-trilha .jt-voltas .jt-trilho { flex: 1 1 0; }
 #modal-jogo-trilha .jt-tag-desafio { background: var(--jogo-desafio-forma); color: var(--jogo-sobre); display: inline-flex; align-items: center; gap: 6px; }
 #modal-jogo-trilha .jt-tag-atalho { background: var(--jogo-atalho); color: var(--jogo-atalho-forma); display: inline-flex; align-items: center; gap: 6px; }
+/* a carta bônus com pergunta (04/12/2026): o selo da carta, no tom de sol das coisas boas do jogo */
+#modal-jogo-trilha .jt-tag-bonus { background: var(--jogo-sol); color: var(--jogo-sol-texto); display: inline-flex; align-items: center; gap: 6px; }
 @media (orientation: portrait) {
   #modal-jogo-trilha .jt-com-circuito .jt-lado .jt-fala { grid-column: 1 / -1; }
 }
