@@ -973,15 +973,17 @@
    * vez: acertou, anda mais VALE_DO_BONUS (a dica tira 1); em parte, anda
    * VALE_DO_BONUS menos A_MENOS_EM_PARTE; errou, não anda, e a carta volta 3
    * rodadas depois. Ela não anda na hora (ANDA_DA_SURPRESA 0): o andar é o
-   * da resposta. Os pesos do sorteio: ela sai mais que as outras juntas (4 de
-   * 8), e a ajuda (a professora perto atrás) puxa para ela (5 de 9), e não
+   * da resposta. Os pesos do sorteio: ela sai mais que as outras juntas (5 de
+   * 9), e a ajuda (a professora perto atrás) puxa para ela (6 de 10), e não
    * mais para as que só andam. Com estes pesos as surpresas que só andam caem
    * a menos da metade das de antes por vez do aluno (a medida está no PR e na
-   * trava testa_trilha_bonus.js), e ainda são cerca de 1 em cada 3. */
+   * trava testa_trilha_bonus.js), e ainda são 3 em cada 9. Eram 4/5 até a
+   * revisão adversarial do PR #273: sem a carta bônus na sorte a 2 da
+   * chegada, os 4/5 ficavam a um fio da metade (0,49 a 0,51 em 4 sementes). */
   var SURPRESAS_DO_CIRCUITO = ['avanca1', 'avanca2', 'mais_uma', 'escudo', 'vale3'];
   var ANDA_DA_SURPRESA = { avanca1: 1, avanca2: 2, mais_uma: 0, escudo: 0, vale3: 0 };
-  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 4 };
-  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 5 };
+  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 5 };
+  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 6 };
   var SURPRESA_COM_PERGUNTA = 'vale3', VALE_DO_BONUS = 3;
   var FOLGA_DA_PROFESSORA = 2, PERTO_DA_PROFESSORA = 3;
   /* O ritmo: o teto de casas de uma jogada (a carta e as ajudas de +1; as
@@ -1130,12 +1132,14 @@
   /* A surpresa: sorteada entre as boas, com os pesos de PESO_DA_SURPRESA; a da
    * professora (com a opção) nunca anda, nem é a carta bônus (que anda no
    * acerto); com a ajuda, os pesos de PESO_DA_AJUDA. A carta bônus só sai se
-   * ela puder andar (o jogador não está na casa antes da chegada) e se houver
-   * carta para abrir. */
+   * o jogador puder andar as VALE_DO_BONUS casas inteiras sem completar as
+   * voltas (revisão adversarial do PR #273: na sorte a 2 da chegada a carta
+   * prometia 3 e andava 1) e se houver carta para abrir. Assim ela sempre
+   * entrega o que promete: 3 no acerto, 2 em parte ou com a dica. */
   function sortearSurpresa(e, id) {
     var opcoes = SURPRESAS_DO_CIRCUITO.filter(function (s) {
       if (ehProfessoraSegura(e, id) && (ANDA_DA_SURPRESA[s] !== 0 || s === SURPRESA_COM_PERGUNTA)) return false;
-      if (s === SURPRESA_COM_PERGUNTA && (e.posicoes[id] >= e.meta - 1 || !proximaCarta(e))) return false;
+      if (s === SURPRESA_COM_PERGUNTA && (e.posicoes[id] + VALE_DO_BONUS > e.meta - 1 || !proximaCarta(e))) return false;
       return !(s === 'escudo' && e.escudos[id]);
     });
     if (!opcoes.length) return null;
@@ -1204,8 +1208,12 @@
     var a = e.aberta, res = acao.resultado, dica = !!acao.dica, cam = [];
     var n = valeDaCartaBonus(e, pos, res, dica);
     if (n > 0) andarAte(e, jog.id, pos + n, cam, false);
-    if (res === 'errado' && e.ajuda && jog.id !== e.professora) e.ajudas[a.cartaId] = jog.id;
-    else if (e.ajudas) delete e.ajudas[a.cartaId];
+    /* J5: a carta bônus não dá nem consome a ajuda entre alunos (revisão
+     * adversarial do PR #273): a ajuda pendente desta carta fica para a
+     * próxima vez que ela sair numa casa. Sem ajuda pendente, o aluno que a
+     * errou fica guardado, como em qualquer carta. */
+    var pendente = e.ajudas && Object.prototype.hasOwnProperty.call(e.ajudas, a.cartaId);
+    if (res === 'errado' && e.ajuda && jog.id !== e.professora && !pendente) e.ajudas[a.cartaId] = jog.id;
     var reg = { cartaId: a.cartaId, jogadorId: jog.id, resultado: res, dica: dica, andou: e.posicoes[jog.id] - pos, rodada: e.rodada, dado: null, casa: 'bonus' };
     if (acao.resposta !== undefined) reg.resposta = acao.resposta;
     if (acao.em) reg.em = acao.em;

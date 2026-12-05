@@ -194,20 +194,23 @@ function resumoDosBonus(bn) {
     soAndamPorVez: r3(bn.soAndam / Math.max(1, bn.vezes)), soAndamPorPartida: porPartida(bn.soAndam), vezesComSoAnda: r3(bn.vezesComSoAnda / Math.max(1, bn.vezes)),
     porTipoPorPartida,
     cartasBonus: bn.cartasBonus, cartasBonusPorPartida: porPartida(bn.cartasBonus), bonusCerto: bn.bonusCerto, andouNoBonusPorCarta: bn.cartasBonus ? Math.round(bn.andouNoBonus / bn.cartasBonus * 100) / 100 : null,
-    bonusDaProfessora: bn.bonusDaProfessora
+    bonusDaProfessora: bn.bonusDaProfessora,
+    // as contagens inteiras, para somar cenários sem reconstruir de fração arredondada (revisão adversarial do PR #273)
+    contas: { semResponder: bn.semResponder, sorte: bn.semResponderPor.sorte, descanso: bn.semResponderPor.descanso, largada: bn.semResponderPor.largada,
+      soAndam: bn.soAndam, vezesComSoAnda: bn.vezesComSoAnda, porTipo: Object.assign({}, bn.porTipo) }
   };
 }
 /* Os bônus somados de vários cenários (pela soma das contagens, não pela média das frações). */
 function somarBonus(res) {
   const t = { vezes: 0, semResponder: 0, sorte: 0, descanso: 0, largada: 0, soAndam: 0, vezesComSoAnda: 0, cartasBonus: 0, alunosPartidas: 0, bonusDaProfessora: 0, porTipo: {} };
   res.forEach(r => {
-    const b = r.bonus, v = b.vezes, ap = r.partidas * r.cenario.alunos;
-    t.vezes += v; t.alunosPartidas += ap;
-    t.semResponder += Math.round(b.semResponder * v);
-    ['sorte', 'descanso', 'largada'].forEach(k => { t[k] += Math.round(b.semResponderPor[k] * v); });
-    t.soAndam += Math.round(b.soAndamPorVez * v); t.vezesComSoAnda += Math.round(b.vezesComSoAnda * v);
+    const b = r.bonus, c = b.contas, ap = r.partidas * r.cenario.alunos;
+    t.vezes += b.vezes; t.alunosPartidas += ap;
+    t.semResponder += c.semResponder;
+    ['sorte', 'descanso', 'largada'].forEach(k => { t[k] += c[k]; });
+    t.soAndam += c.soAndam; t.vezesComSoAnda += c.vezesComSoAnda;
     t.cartasBonus += b.cartasBonus; t.bonusDaProfessora += b.bonusDaProfessora;
-    Object.keys(b.porTipoPorPartida).forEach(s => { t.porTipo[s] = (t.porTipo[s] || 0) + b.porTipoPorPartida[s] * ap; });
+    Object.keys(c.porTipo).forEach(s => { t.porTipo[s] = (t.porTipo[s] || 0) + c.porTipo[s]; });
   });
   return t;
 }

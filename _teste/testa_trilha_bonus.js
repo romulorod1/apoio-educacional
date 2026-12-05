@@ -28,7 +28,9 @@
  *   --envenenado-bonus-de-origin  os pesos e as surpresas de origin/main (sem a
  *                                 carta bônus; a ajuda puxa para as que só
  *                                 andam): reprova por bônus demais;
- *   --envenenado-sem-bonus        nenhuma surpresa sai: reprova por bônus de menos.
+ *   --envenenado-sem-bonus        nenhuma surpresa sai: reprova por bônus de menos;
+ *   --envenenado-bonus-8-10       os pesos 8/10 (as que só andam quase somem):
+ *                                 reprova pelo piso, por bônus de menos.
  */
 'use strict';
 const fs = require('fs');
@@ -44,28 +46,38 @@ const FONTE = fs.readFileSync(ARQUIVO, 'utf8').replace(/\r\n/g, '\n');
 const VENENOS = {
   '--envenenado-bonus-de-origin': [
     ["  var SURPRESAS_DO_CIRCUITO = ['avanca1', 'avanca2', 'mais_uma', 'escudo', 'vale3'];", "  var SURPRESAS_DO_CIRCUITO = ['avanca1', 'avanca2', 'mais_uma', 'escudo'];"],
-    ['  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 4 };', '  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 0 };'],
-    ['  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 5 };', '  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 3, mais_uma: 2, escudo: 1, vale3: 0 };']
+    ['  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 5 };', '  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 0 };'],
+    ['  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 6 };', '  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 3, mais_uma: 2, escudo: 1, vale3: 0 };']
+  ],
+  // a revisão adversarial do PR #273: pesos que quase somem com as que só andam (8/10) passavam o piso de 0,20
+  '--envenenado-bonus-8-10': [
+    ['  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 5 };', '  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 8 };'],
+    ['  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 6 };', '  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 10 };']
   ],
   '--envenenado-sem-bonus': [
     ['    if (!opcoes.length) return null;\n    var ajuda = temAjuda(e, id);', '    if (opcoes.length) return null;\n    var ajuda = temAjuda(e, id);']
   ]
 };
-const LADO_DO_VENENO = { '--envenenado-bonus-de-origin': 'demais', '--envenenado-sem-bonus': 'menos' };
+const LADO_DO_VENENO = { '--envenenado-bonus-de-origin': 'demais', '--envenenado-sem-bonus': 'menos', '--envenenado-bonus-8-10': 'menos' };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
 
 /* A medida de origin/main (a2b6690), com a configuração desta trava: 250
  * partidas por cenário, semente 'trava-bonus', 80% de acerto, 1 e 2 alunos,
  * três tamanhos. Rodada com --jogos no jogos.js de a2b6690: SO_ANDAM_CONTAS
- * surpresas que só andam em VEZES_CONTAS vezes do aluno. */
-const SO_ANDAM_CONTAS = 4923, VEZES_CONTAS = 32113;   // 0,1533 por vez (medido em 04/12/2026)
+ * surpresas que só andam em VEZES_CONTAS vezes do aluno, as contagens inteiras
+ * que o simulador soma (revisão adversarial do PR #273: antes a conta era
+ * refeita de frações arredondadas e dava 4923). */
+const SO_ANDAM_CONTAS = 4929, VEZES_CONTAS = 32113;   // 0,1535 por vez (medido em 05/12/2026)
 const SO_ANDAM_DE_ORIGIN = SO_ANDAM_CONTAS / VEZES_CONTAS;
-const FRACAO_MAXIMA = 0.5, FRACAO_MINIMA = 0.2;
+/* O teto e o piso (revisão adversarial do PR #273, medidos com 4 sementes):
+ * os pesos 5/6 deste PR dão de 0,43 a 0,46 da medida de origin; os 8/10, que
+ * quase somem com as que só andam, de 0,33 a 0,36 e reprovam pelo piso. */
+const FRACAO_MAXIMA = 0.5, FRACAO_MINIMA = 0.4;
 /* Os venenos rodam com 60 partidas por cenário (o portão rápido tem 15 minutos
  * na CI): o lado que eles quebram fica longe do limite (os pesos de origin
  * dão 1,00 da medida contra o teto de 0,50; sem surpresa, 0 contra o piso de
- * 0,20), e a medida normal é a de 250, a mesma de SO_ANDAM_DE_ORIGIN. */
+ * 0,40), e a medida normal é a de 250, a mesma de SO_ANDAM_DE_ORIGIN. */
 const PARTIDAS = MODO ? 60 : 250, SEMENTE = 'trava-bonus';
 
 let passes = 0, falhas = 0;
@@ -76,12 +88,12 @@ function conf(rotulo, obtido, esperado) {
   console.log((ok ? '  OK   ' : '  FALHA') + ' ' + rotulo + (ok ? '' : '  [obtido: ' + JSON.stringify(obtido).slice(0, 300) + ' | esperado: ' + JSON.stringify(esperado).slice(0, 200) + ']'));
   return ok;
 }
-/* A propriedade de um lado: no veneno desse lado, ela TEM de falhar; no do
- * outro lado, TEM de continuar valendo. */
-function lado(qual, rotulo, ok) {
-  // a carta bônus que some é dos dois lados: os pesos de antes não a têm, e sem surpresa nenhuma ela também some
-  if (Array.isArray(qual)) qual = MODO && qual.indexOf(LADO_DO_VENENO[MODO]) >= 0 ? LADO_DO_VENENO[MODO] : qual[0];
-  if (MODO && LADO_DO_VENENO[MODO] === qual) { if (!ok) vistos.push(MODO); return conf('VENENO visto (bônus ' + (qual === 'demais' ? 'demais' : 'de menos') + '): ' + rotulo + ', e quebrou', ok, false); }
+/* A propriedade de um lado: nos venenos que a quebram (a lista dela), ela TEM
+ * de falhar; em qualquer outro veneno, TEM de continuar valendo (o 8/10 quebra
+ * só o piso; os pesos de origin, o teto e a carta bônus; sem surpresa, o piso
+ * e o que precisa existir). */
+function lado(qual, rotulo, ok, quebram) {
+  if (MODO && quebram.indexOf(MODO) >= 0) { if (!ok) vistos.push(MODO); return conf('VENENO visto (bônus ' + (qual === 'demais' ? 'demais' : 'de menos') + '): ' + rotulo + ', e quebrou', ok, false); }
   return conf(rotulo, ok, true);
 }
 
@@ -112,13 +124,13 @@ console.log('   surpresas que só andam: ' + t.soAndam + ' em ' + t.vezes + ' ve
 conf('os 6 cenários rodaram e o simulador viu as vezes do aluno', [res.length, t.vezes > PARTIDAS * 60], [6, true]);
 /* bônus demais */
 lado('demais', 'as surpresas que só andam caem pelo menos a ' + Math.round(FRACAO_MAXIMA * 100) + '% da medida de origin/main (' + soAndam.toFixed(4) + ' contra no máximo ' +
-  (FRACAO_MAXIMA * SO_ANDAM_DE_ORIGIN).toFixed(4) + ' por vez)', soAndam <= FRACAO_MAXIMA * SO_ANDAM_DE_ORIGIN);
-lado(['demais', 'menos'], 'a carta bônus com pergunta sai em todos os cenários (' + res.map(r => r.bonus.cartasBonus).join(', ') + ')', res.every(r => r.bonus.cartasBonus > 0));
+  (FRACAO_MAXIMA * SO_ANDAM_DE_ORIGIN).toFixed(4) + ' por vez)', soAndam <= FRACAO_MAXIMA * SO_ANDAM_DE_ORIGIN, ['--envenenado-bonus-de-origin']);
+lado('menos', 'a carta bônus com pergunta sai em todos os cenários (' + res.map(r => r.bonus.cartasBonus).join(', ') + ')', res.every(r => r.bonus.cartasBonus > 0), ['--envenenado-bonus-de-origin', '--envenenado-sem-bonus']);
 /* bônus de menos */
 lado('menos', 'as que só andam continuam existindo: avançar 1, avançar 2 e rolar de novo aparecem (' + Sim.SO_ANDAM.map(s => s + ' ' + Math.round(t.porTipo[s] || 0)).join(', ') + ')',
-  Sim.SO_ANDAM.every(s => (t.porTipo[s] || 0) > 0));
+  Sim.SO_ANDAM.every(s => (t.porTipo[s] || 0) > 0), ['--envenenado-sem-bonus']);
 lado('menos', 'e não caem abaixo de ' + Math.round(FRACAO_MINIMA * 100) + '% da medida de origin/main (' + soAndam.toFixed(4) + ' contra no mínimo ' + (FRACAO_MINIMA * SO_ANDAM_DE_ORIGIN).toFixed(4) + ')',
-  soAndam >= FRACAO_MINIMA * SO_ANDAM_DE_ORIGIN);
+  soAndam >= FRACAO_MINIMA * SO_ANDAM_DE_ORIGIN, ['--envenenado-sem-bonus', '--envenenado-bonus-8-10']);
 /* a professora com a opção nunca recebe a carta bônus */
 conf('a professora com "sempre atrás" nunca recebe a carta bônus (' + t.bonusDaProfessora + ')', t.bonusDaProfessora, 0);
 conf('e fica sempre 2 casas atrás do aluno mais atrasado, sem chegar (' + res.reduce((s, r) => s + r.professora.violacoes + r.professora.chegou, 0) + ')',

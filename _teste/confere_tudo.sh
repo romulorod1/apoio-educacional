@@ -449,10 +449,12 @@ roda "trilha (ritmo) --envenenado-ritmo-lentissimo" node _teste/testa_trilha_rit
 roda "trilha (bonus)"                             node _teste/testa_trilha_bonus.js
 roda "trilha (bonus) --envenenado-bonus-de-origin" node _teste/testa_trilha_bonus.js --envenenado-bonus-de-origin
 roda "trilha (bonus) --envenenado-sem-bonus"      node _teste/testa_trilha_bonus.js --envenenado-sem-bonus
+roda "trilha (bonus) --envenenado-bonus-8-10"     node _teste/testa_trilha_bonus.js --envenenado-bonus-8-10
 # A carta bonus com pergunta no motor: acertou anda 3, em parte 2, errou nada, a
 # dica tira 1, nunca completa as voltas, uma so por vez, nunca para a professora
 # com a opcao, a ajuda puxa para ela
-for v in bonus-sem-pergunta bonus-vence bonus-dica-de-graca bonus-em-seguida bonus-para-professora bonus-pesos-antigos; do
+for v in bonus-sem-pergunta bonus-vence bonus-dica-de-graca bonus-em-seguida bonus-para-professora bonus-pesos-antigos \
+         bonus-promete-demais bonus-some-cedo bonus-gasta-ajuda; do
   roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
 done
 # J5: as figurinhas pelo historico (3 e 8 cartas diferentes), a ajuda entre
