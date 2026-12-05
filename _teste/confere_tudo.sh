@@ -440,6 +440,21 @@ done
 roda "trilha (ritmo)"                             node _teste/testa_trilha_ritmo.js
 roda "trilha (ritmo) --envenenado-ritmo-antigo"   node _teste/testa_trilha_ritmo.js --envenenado-ritmo-antigo
 roda "trilha (ritmo) --envenenado-ritmo-lentissimo" node _teste/testa_trilha_ritmo.js --envenenado-ritmo-lentissimo
+# Os bonus da Trilha (feedback da professora, 04/12/2026: "no lugar de responder
+# perguntas, ele so andava"): com a professora sempre atras, as surpresas que so
+# andam caem a no maximo metade da medida de origin/main (registrada na prova) e
+# os bonus continuam existindo (a carta bonus com pergunta e as que so andam).
+# Dos DOIS lados: os pesos de antes reprovam por bonus demais; sem surpresa
+# nenhuma, por bonus de menos.
+roda "trilha (bonus)"                             node _teste/testa_trilha_bonus.js
+roda "trilha (bonus) --envenenado-bonus-de-origin" node _teste/testa_trilha_bonus.js --envenenado-bonus-de-origin
+roda "trilha (bonus) --envenenado-sem-bonus"      node _teste/testa_trilha_bonus.js --envenenado-sem-bonus
+# A carta bonus com pergunta no motor: acertou anda 3, em parte 2, errou nada, a
+# dica tira 1, nunca completa as voltas, uma so por vez, nunca para a professora
+# com a opcao, a ajuda puxa para ela
+for v in bonus-sem-pergunta bonus-vence bonus-dica-de-graca bonus-em-seguida bonus-para-professora bonus-pesos-antigos; do
+  roda "jogos --envenenado-$v" node _teste/testa_jogos.js --envenenado-$v
+done
 # J5: as figurinhas pelo historico (3 e 8 cartas diferentes), a ajuda entre
 # alunos e a casa de duelo, com a particao das casas e 600 partidas
 for v in carta-conta-duas figurinha-sem-3 professora-ganha-ajuda duelo-com-1-aluno duelo-tira-casa; do
@@ -1161,6 +1176,8 @@ roda "trilha --envenenado-ordem-com-menos-movimento" node "_teste/testa_trilha_s
 roda "trilha --envenenado-carta-vira-na-hora"       node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-carta-vira-na-hora
 roda "trilha --envenenado-carta-espera-para-sempre" node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-carta-espera-para-sempre
 roda "trilha --envenenado-giro-com-menos-movimento" node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-giro-com-menos-movimento
+# a carta bonus com pergunta (04/12/2026): a pergunta so abre depois da carta-surpresa virar
+roda "trilha --envenenado-bonus-abre-antes-da-carta" node "_teste/testa_trilha_surpresa_navegador.js" --envenenado-bonus-abre-antes-da-carta
 # Os jogos (J5), sem nuvem, com a Ana sintetica, o Convidado e um baralho de 18 cartas: o album
 # pela janela de comecar (uma conquistada e as silhuetas), a casa de duelo no tabuleiro, a ajuda
 # (a Ana erra, o Convidado acerta a mesma carta, os dois andam 1), o duelo com a resposta escondida

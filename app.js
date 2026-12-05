@@ -38199,6 +38199,8 @@
       desenharLadoDaTrilha();
       var fim = jogoTrilha.partida.estado.fim;
       if (fim) { if (fim.motivo === 'chegada') festaDoFimNoMundo(); else irParaOFim(); }
+      // a carta bônus: com o lance acabado, a pergunta abre (o selo dela conta o prêmio, também quando o toque pulou a carta-surpresa)
+      else if (abrirCartaBonusDepoisDoLance()) { /* a pergunta está aberta */ }
       // o toque pulou antes da carta: ela aparece já virada, sem segurar a vez (o prêmio é a notícia do lance)
       else if (porque === 'toque' && anim.surpresaPendente && !anim.surpresaVista) cartaSurpresaDepoisDoPulo(lance);
     };
@@ -38648,13 +38650,26 @@
       desenharLadoDaTrilha();
       var fim = jogoTrilha.partida.estado.fim;
       if (fim) { if (fim.motivo === 'chegada') tocarSom('chegada'); irParaOFim(); }
+      else if (abrirCartaBonusDepoisDoLance()) { /* a pergunta está aberta */ }
       else if (porque === 'toque' && anim.surpresaPendente && !anim.surpresaVista) cartaSurpresaDepoisDoPulo(lance);
     };
+  }
+  /* A carta bônus com pergunta (04/12/2026): o motor já abriu a carta; a tela a mostra quando o lance acaba (a carta-surpresa já
+   * mostrou "Carta bônus!"). A resposta segue o caminho de qualquer carta (responderCarta). Diz se abriu. */
+  function abrirCartaBonusDepoisDoLance() {
+    var e = jogoTrilha && jogoTrilha.partida.estado;
+    if (!e || !e.aberta || e.aberta.tipo !== 'bonus' || jogoTrilha.anim || jogoTrilha.retorno) return false;
+    jogoTrilha.resposta = respostaVazia(jogoTrilha.porId[e.aberta.cartaId]);
+    jogoTrilha.partida.dica = false;
+    desenharLadoDaTrilha();
+    desenharCamadaDaTrilha();
+    return true;
   }
   var NOMES_DAS_CASAS = { assunto: 'uma casa de assunto', desafio: 'o desafio', atalho: 'o atalho', sorte: 'a sorte', descanso: 'o descanso', largada: 'a largada', chegada: 'a chegada',
     duelo: 'o duelo' };
   var ACOES_DAS_CASAS = { sorte: 'Ir para a sorte', descanso: 'Ir descansar', largada: 'Ir para a largada' };
-  var FRASES_DAS_SURPRESAS = { avanca1: 'avança 1 casa', avanca2: 'avança 2 casas', mais_uma: 'rola o dado de novo', escudo: 'ganhou um escudo: o próximo desafio vem mais leve' };
+  var FRASES_DAS_SURPRESAS = { avanca1: 'avança 1 casa', avanca2: 'avança 2 casas', mais_uma: 'rola o dado de novo', escudo: 'ganhou um escudo: o próximo desafio vem mais leve',
+    vale3: 'ganhou uma carta bônus: se acertar, avança mais ' + Jogos.VALE_DO_BONUS + ' casas' };
   /* A carta-surpresa (pedido do dono, 03/12/2026: "uma carta com interrogação que ao virar mostra o prêmio; hoje está só no canto"). A
    * surpresa do baú, da largada e da estrela sai numa carta no centro, por cima do tabuleiro, com o verso de "?" na pele do visual.
    * Decisão (nw-child-ux: a criança toca no dado e na carta; nw-game-feel: curta e pulável, nada passa de 1 s sem a criança pedir): na vez
@@ -38669,6 +38684,8 @@
     avanca2: { icone: 'avanca', frase: 'Avança 2 casas!', marca: '+2' },
     mais_uma: { icone: 'dado', frase: 'Rola o dado de novo!' },
     escudo: { icone: 'escudo', frase: 'Ganhou um escudo!', sub: 'O próximo desafio vem mais leve.' },
+    // a carta bônus com pergunta (feedback da professora, 04/12/2026): a carta vira, mostra o prêmio, e em seguida abre a pergunta
+    vale3: { icone: 'cartas', frase: 'Carta bônus!', sub: 'Se acertar, avança mais ' + Jogos.VALE_DO_BONUS + ' casas.', marca: '+' + Jogos.VALE_DO_BONUS },
     // a estrela da trilha de prêmios (o motor linear): avança 1 casa ou pega mais uma carta
     'estrela:avanca': { icone: 'avanca', frase: 'Avança 1 casa!', marca: '+1' },
     'estrela:mais_uma': { icone: 'cartas', frase: 'Pega mais uma carta!' },
@@ -38923,7 +38940,8 @@
     if (ret && ret.resultado === 'certo' && ret.ajudou) return comPipa() ? 'Quem ajuda também anda!' : fraseDaAjuda(ret.ajudou, ret.jogadorId, ajudaCortada());
     // enquanto a carta-surpresa não fechou, o andou do lance é sem o prêmio dela (a carta conta o prêmio; revisão adversarial de 149bf02)
     var andou = ret && jogoTrilha.anim && jogoTrilha.anim.posNoPainel && lance ? Math.max(0, ret.andou - passosDaSurpresa(lance)) : ret ? ret.andou : 0;
-    if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' : 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' anda ' + plural(andou, 'casa', 'casas') + '.';
+    if (ret && ret.resultado === 'certo') return lance && lance.ponte ? 'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + ' cruza a ponte.' :
+      'Isso! ' + jogadorDaTrilha(ret.jogadorId).nome + (lance && lance.casa === 'bonus' ? ' anda mais ' : ' anda ') + plural(andou, 'casa', 'casas') + '.';
     // o em parte anda o dado menos 1: com o dado 1, fica na casa
     if (ret && ret.resultado === 'em_parte') return 'Em parte: ' + jogadorDaTrilha(ret.jogadorId).nome + (andou ? ' anda ' + plural(andou, 'casa', 'casas') : ' fica na casa') + '.';
     if (ret && ret.resultado === 'errado') return 'Essa carta volta daqui a 3 rodadas.';
@@ -38937,6 +38955,8 @@
       var passou = (lance.caminho || []).some(function (p) { return !p.voa && p.casa % Jogos.CASAS_DO_CIRCUITO === 0 && p.casa < e.meta; });
       (lance.surpresas || []).forEach(function (s, i) {
         var deOnde = i === 0 && passou ? 'Passou pela largada! ' : i === 0 && lance.casa === 'sorte' ? 'Sorte! ' : '';
+        // a carta bônus aberta já é dita abaixo, com o que ela vale: aqui fica só de onde ela veio
+        if (s === 'vale3' && e.aberta && e.aberta.tipo === 'bonus') { if (deOnde) partes.push(deOnde.trim()); return; }
         partes.push(deOnde + 'Surpresa: ' + quem + ' ' + FRASES_DAS_SURPRESAS[s] + '.');
       });
       if (lance.casa === 'descanso') partes.push('Um respiro para ' + quem + '.');
@@ -38946,7 +38966,10 @@
     }
     if (jogoTrilha.ultimoRetorno && jogoTrilha.ultimoRetorno.ultimaVoltaAgora && e.ultimaVolta) partes.push('Última volta! ' + jogadorDaTrilha(e.ultimaVolta.jogadorId).nome + ' entrou na volta final.');
     if (e.aberta && e.aberta.tipo === 'duelo') partes.push('Duelo: ' + (e.aberta.duelistas || []).map(function (id) { return jogadorDaTrilha(id).nome; }).join(' e ') + ' respondem.');
-    else if (e.aberta) partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
+    // a carta bônus só é dita quando a pergunta abre: com o lance andando, a carta-surpresa ainda guarda o prêmio
+    else if (e.aberta && e.aberta.tipo === 'bonus' && !jogoTrilha.anim) partes.push('Carta bônus de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + ': se acertar, anda mais ' +
+      plural(Jogos.valeDaCartaBonus(e, e.posicoes[e.aberta.jogadorId], 'certo', false), 'casa', 'casas') + '.');
+    else if (e.aberta && e.aberta.tipo !== 'bonus') partes.push('Carta de ' + jogadorDaTrilha(e.aberta.jogadorId).nome + '.');
     else if (e.dado) {
       partes.push('Tirou ' + e.dado.valor + '! Vai para ' + nomeDaCasaDoDado(e) + '.');
       if (e.dado.tipo === 'desafio') partes.push('Desafio vale o dado + ' + Jogos.A_MAIS_NO_DESAFIO + '.');
@@ -39091,7 +39114,7 @@
     var frase = fraseDoCircuito();
     /* no mundo, a Pipa só fala o que é novidade: na vez de rolar e com o dado parado ela repetiria o cartão e a regra (lentes da F1, M11 do parecer 2);
      * o balão fica no DOM, visualmente escondido, porque é a linha de status do leitor de tela (DECISIONS.md, ISSUE-09) */
-    var calada = noMundo() && ((!ret && !e.aberta && (/^Sua vez, /.test(frase) || / está andando\.$/.test(frase) || (e.dado && /^Tirou /.test(frase)))) ||
+    var calada = noMundo() && ((!ret && (!e.aberta || (e.aberta.tipo === 'bonus' && !!anim)) && (/^Sua vez, /.test(frase) || / está andando\.$/.test(frase) || (e.dado && /^Tirou /.test(frase)))) ||
       (ret && !ret.duelo && !ret.ajudou && (ret.resultado === 'certo' || ret.resultado === 'errado')));
     lado.appendChild(el('div', { class: 'jt-fala' + (calada ? ' jt-fala-calada' : '') }, [comPipa() ? pipaDoJogo(festa) : null, el('div', { class: 'jt-balao', id: 'jt-balao', role: 'status', texto: frase })]));
     var ultima = $('#jt-ultima-volta');
@@ -39121,6 +39144,8 @@
    * jogada. O ritmo (02/12/2026): a conta vem do motor (Jogos.valeDoAcerto),
    * a mesma que ele anda; a tela não refaz a regra. */
   function valeNoCircuito(e, dica) {
+    // a carta bônus vale o que ela anda a mais (3, a dica tira 1, parando na casa antes da chegada), da conta do motor
+    if (e.aberta.tipo === 'bonus') return { casas: Jogos.valeDaCartaBonus(e, e.posicoes[e.aberta.jogadorId], 'certo', dica) };
     var a = e.aberta, pos = e.posicoes[a.jogadorId], extra = (Jogos.temAjuda(e, a.jogadorId) ? 1 : 0) + (a.ajudaDe ? 1 : 0);
     var v = Jogos.valeDoAcerto(e, pos, a.dado, a.tipo, dica, extra);
     if (v.ponte) return { ponte: true, extra: v.anda - (v.outra - pos) };
@@ -39306,7 +39331,9 @@
     /* A entrada (220 ms) é só de quem abre agora: redesenhar a mesma carta (uma
      * tecla, a dica, o erro) não a repete. */
     var duelo = !ret && e.aberta && e.aberta.tipo === 'duelo';
-    var chave = jogoTrilha.pausa ? 'pausa' : duelo ? 'duelo:' + e.aberta.cartaId :
+    // a carta bônus espera o lance acabar: a carta-surpresa vira e mostra o prêmio, e só então a pergunta abre
+    var bonusEspera = !ret && e.aberta && e.aberta.tipo === 'bonus' && !!jogoTrilha.anim;
+    var chave = jogoTrilha.pausa ? 'pausa' : duelo ? 'duelo:' + e.aberta.cartaId : bonusEspera ? null :
       ((ret && ret.resultado === 'errado') || (!ret && e.aberta)) ? 'carta:' + (ret ? ret.cartaId : e.aberta.cartaId) : null;
     var jaEstava = chave !== null && chave === jogoTrilha.camada;
     jogoTrilha.camada = chave;
@@ -39333,7 +39360,12 @@
     if (e.modo === 'circuito' && !ret && e.aberta) {
       var v = valeNoCircuito(e, !!jogoTrilha.partida.dica);
       premio = v.ponte ? [iconeDoJogo('ponte'), v.extra ? 'Acertou: cruza a ponte e mais ' + v.extra : 'Acertou: cruza a ponte'] : [iconeDoJogo('estrela'), 'Vale ' + plural(v.casas, 'casa', 'casas')];
-      if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dado + ' + Jogos.A_MAIS_NO_DESAFIO]);
+      // a carta bônus (04/12/2026): o selo diz de onde ela veio, e o prêmio é o que ela anda a mais
+      if (e.aberta.tipo === 'bonus') {
+        selo = el('span', { class: 'jt-tag jt-tag-bonus', id: 'jt-selo-bonus' }, [iconeDoJogo('presente'), 'Carta bônus']);
+        premio = [iconeDoJogo('estrela'), 'Vale mais ' + plural(v.casas, 'casa', 'casas')];
+      }
+      else if (e.aberta.tipo === 'desafio') selo = el('span', { class: 'jt-tag jt-tag-desafio', id: 'jt-selo-desafio' }, [iconeDoJogo('raio'), 'Desafio: vale o dado + ' + Jogos.A_MAIS_NO_DESAFIO]);
       else if (e.aberta.tipo === 'atalho') selo = el('span', { class: 'jt-tag jt-tag-atalho', id: 'jt-selo-atalho' }, [iconeDoJogo('ponte'), 'Atalho']);
     }
     /* J5: a carta que outro aluno errou e volta agora: acertando, os dois andam 1 a mais */

@@ -55,6 +55,17 @@
  *   --envenenado-professora-ganha-ajuda (J5) a carta que a professora errou dá ajuda a ela;
  *   --envenenado-duelo-com-1-aluno (J5) a casa de duelo existe com um aluno só;
  *   --envenenado-duelo-tira-casa   (J5) quem erra no duelo volta 1 casa.
+ *  14. A carta bônus com pergunta (feedback da professora, 04/12/2026): a
+ *      surpresa que abre uma carta, acertou anda mais 3; em parte, 2; errou,
+ *      nada; a dica tira 1; nunca completa as voltas; uma só por vez; nunca
+ *      para a professora com a opção; a ajuda puxa para ela; a partida
+ *      guardada antes continua.
+ *   --envenenado-bonus-sem-pergunta   a carta bônus anda 3 sem abrir carta;
+ *   --envenenado-bonus-vence          a carta bônus completa as voltas;
+ *   --envenenado-bonus-dica-de-graca  com a dica, a carta bônus anda os 3;
+ *   --envenenado-bonus-em-seguida     a carta bônus não encerra as surpresas da vez;
+ *   --envenenado-bonus-para-professora a professora (com a opção) ganha a carta bônus;
+ *   --envenenado-bonus-pesos-antigos  a ajuda volta a puxar para as que só andam.
  */
 'use strict';
 const fs = require('fs');
@@ -120,7 +131,17 @@ const VENENOS = {
   '--envenenado-duelo-com-1-aluno': ['    var comDuelo = opcoes.duelo === true && nAlunos >= 2;', '    var comDuelo = opcoes.duelo === true && nAlunos >= 1;'],
   '--envenenado-duelo-tira-casa': ["      if (rs[id] !== 'certo') return;", "      if (rs[id] !== 'certo') { e.posicoes[id] = Math.max(0, e.posicoes[id] - 1); return; }"],
   '--envenenado-figura-entrega-resposta': ["      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>",
-    "      s += '<text class=\"jg-fig-texto\" x=\"80\" y=\"' + yv + '\" font-size=\"12\">' + g + '°</text>';\n      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>"]
+    "      s += '<text class=\"jg-fig-texto\" x=\"80\" y=\"' + yv + '\" font-size=\"12\">' + g + '°</text>';\n      s += '<circle class=\"jg-fig-coluna\" cx=\"62\" cy=\"286\" r=\"24\"/>"],
+  // a carta bônus com pergunta (04/12/2026)
+  '--envenenado-bonus-sem-pergunta': ['      if (s === SURPRESA_COM_PERGUNTA) return { feitas: feitas, maisUma: maisUma, bonus: true };',
+    '      if (s === SURPRESA_COM_PERGUNTA) { quantas += andarAte(e, id, Math.min(e.meta - 1, e.posicoes[id] + VALE_DO_BONUS), caminho, false); continue; }'],
+  '--envenenado-bonus-vence': ['    return Math.max(0, Math.min(e.meta - 1 - pos, base));', '    return Math.max(0, Math.min(e.meta - pos, base));'],
+  '--envenenado-bonus-dica-de-graca': ["    var base = resultado === 'certo' ? VALE_DO_BONUS - (dica ? 1 : 0) :", "    var base = resultado === 'certo' ? VALE_DO_BONUS :"],
+  '--envenenado-bonus-em-seguida': ['      if (s === SURPRESA_COM_PERGUNTA) return { feitas: feitas, maisUma: maisUma, bonus: true };',
+    '      if (s === SURPRESA_COM_PERGUNTA && quantas > 0) continue;\n      if (s === SURPRESA_COM_PERGUNTA) return { feitas: feitas, maisUma: maisUma, bonus: true };'],
+  '--envenenado-bonus-para-professora': ['      if (ehProfessoraSegura(e, id) && (ANDA_DA_SURPRESA[s] !== 0 || s === SURPRESA_COM_PERGUNTA)) return false;',
+    '      if (ehProfessoraSegura(e, id) && ANDA_DA_SURPRESA[s] !== 0) return false;'],
+  '--envenenado-bonus-pesos-antigos': ['  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 5 };', '  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 3, mais_uma: 2, escudo: 1, vale3: 0 };']
 };
 const MODO = Object.keys(VENENOS).filter(m => process.argv.indexOf(m) !== -1)[0] || '';
 const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENENOS[a]);
@@ -573,6 +594,18 @@ function acertoEsperado(e0, de, d, casa, dica, extras) {
   return Math.max(0, Math.min(meta - de, TETO_ESCRITO, base + extras));
 }
 function emParteEsperado(meta, de, d) { return Math.max(0, Math.min(d - 1, meta - 1 - de)); }
+/* O que a carta bônus anda, escrito do texto (04/12/2026) e não do motor:
+ * acertou, 3 (a dica tira 1); em parte, 3 menos 1; errou, nada; nunca
+ * completa as voltas (para na casa antes da chegada). */
+function bonusEsperado(meta, de, resultado, dica) {
+  const base = resultado === 'certo' ? 3 - (dica ? 1 : 0) : resultado === 'em_parte' ? 2 : 0;
+  return Math.max(0, Math.min(meta - 1 - de, base));
+}
+/* As surpresas de uma ação: a carta bônus, se saiu, é a última e única. */
+function bonusNoFimESo(l) {
+  const s = (l && l.surpresas) || [], i = s.indexOf('vale3');
+  return i < 0 || (i === s.length - 1 && s.lastIndexOf('vale3') === i);
+}
 {
 const N = J.CASAS_DO_CIRCUITO;
 const TAMANHOS = Object.keys(J.VOLTAS_DO_TAMANHO);
@@ -639,6 +672,13 @@ function simular(semente, opc) {
       e = J.jogar(e, { tipo: 'responder', resultado: res, dica: pol() < 0.15 });
       acoes.push({ tipo: 'responder', antes: aberto, depois: e, resultado: res });
     }
+    // a carta bônus com pergunta (04/12/2026): abre na mesma vez, e a política responde como a qualquer carta
+    if (!e.fim && e.aberta && e.aberta.tipo === 'bonus') {
+      const x = pol(), res = x < 0.6 ? 'certo' : x < 0.7 ? 'em_parte' : 'errado';
+      const aberto = e;
+      e = J.jogar(e, { tipo: 'responder', resultado: res, dica: pol() < 0.15 });
+      acoes.push({ tipo: 'bonus', antes: aberto, depois: e, resultado: res });
+    }
   }
   return { fim: e, acoes };
 }
@@ -664,12 +704,28 @@ function semSurpresas(a) {
 function largadasNoCaminho(l, meta) { return (l.caminho || []).filter(p => !p.voa && p.casa % N === 0 && p.casa < meta).length; }
 function conferirPartida(sim, regras) {
   const f = { destino: 0, conta: 0, recua: 0, faceFora: 0, errouAndou: 0, desafio: 0, desafioVisto: 0, largada: 0, largadaVista: 0, ponteVista: 0, sorteVista: 0, descansoVisto: 0, surpresaRecua: 0,
-    chegadas: 0, chegadaSemAcerto: 0, emParteNaPorta: 0, emParteVence: 0, surpresaNaPorta: 0, surpresaVence: 0, tetoFora: 0, tetoMax: 0, tetoNoTeto: 0 };
+    chegadas: 0, chegadaSemAcerto: 0, emParteNaPorta: 0, emParteVence: 0, surpresaNaPorta: 0, surpresaVence: 0, tetoFora: 0, tetoMax: 0, tetoNoTeto: 0,
+    bonusVisto: 0, bonusConta: 0, bonusCerto: 0, bonusFora: 0, bonusDaProfessora: 0, bonusEmSeguida: 0, bonusNaPorta: 0 };
   const faces = [];
   sim.acoes.forEach(a => {
     const e0 = a.antes, e1 = a.depois;
     // ninguém volta casa, em ação nenhuma
     Object.keys(e1.posicoes).forEach(k => { if (e1.posicoes[k] < e0.posicoes[k]) f.recua++; });
+    /* a carta bônus: anda a conta do texto, refeita do zero; nunca completa as
+     * voltas; não traz outra surpresa nem outra carta bônus; só quem a ganhou anda */
+    if (a.tipo === 'bonus') {
+      const jid = e0.aberta.jogadorId, de = e0.posicoes[jid], reg = e1.registros[e1.registros.length - 1];
+      f.bonusVisto++;
+      if (reg.resultado === 'certo') f.bonusCerto++;
+      if (e1.posicoes[jid] - de !== bonusEsperado(e0.meta, de, reg.resultado, reg.dica)) f.bonusConta++;
+      if (reg.casa !== 'bonus' || e1.posicoes[jid] >= e1.meta || (e1.lance.surpresas || []).length || (e1.aberta && e1.aberta.tipo === 'bonus')) f.bonusFora++;
+      if (de + 3 >= e0.meta) f.bonusNaPorta++;
+      if (jid === e0.professora && e0.professoraAtras) f.bonusDaProfessora++;
+      Object.keys(e1.posicoes).forEach(k => { if (k !== jid && e1.posicoes[k] !== e0.posicoes[k]) f.bonusFora++; });
+      if (reg.resultado === 'errado' && !e1.voltam.some(v => v.cartaId === reg.cartaId && v.naRodada === e0.rodada + 3)) f.bonusFora++;
+      return;
+    }
+    if (a.tipo !== 'rolar' && !bonusNoFimESo(e1.lance)) f.bonusEmSeguida++;
     if (a.tipo === 'rolar') {
       if (e1.dado) {
         faces.push([e1.dado.jogadorId, e1.dado.valor]);
@@ -702,7 +758,11 @@ function conferirPartida(sim, regras) {
     // passar pela largada dá surpresa (sem contar a chegada)
     const passou = largadasNoCaminho(e1.lance, e1.meta), esperadas = passou + (a.tipo === 'andar' && e0.dado.tipo === 'sorte' ? 1 : 0);
     if (passou) f.largadaVista++;
-    if (e1.posicoes[jid] < e1.meta && (e1.lance.surpresas || []).length !== esperadas) f.largada++;
+    // a carta bônus é a última surpresa da vez: com ela, as que faltavam não saem
+    const sps = e1.lance.surpresas || [], comVale = sps.indexOf('vale3') >= 0;
+    if (e1.posicoes[jid] < e1.meta && (comVale ? sps.length > esperadas : sps.length !== esperadas)) f.largada++;
+    // e a carta bônus sorteada abre na hora, para quem a ganhou, e a vez fica com ele
+    if (comVale !== !!(e1.aberta && e1.aberta.tipo === 'bonus') || (comVale && (e1.aberta.jogadorId !== jid || e1.jogadores[e1.vez].id !== jid))) f.bonusFora++;
     /* Só ACERTAR completa as voltas: a chegada vem de um acerto; o em parte que
      * passaria da meta para antes; a surpresa que passaria da meta também. */
     if (e1.fim && e1.fim.motivo === 'chegada') { f.chegadas++; if (!(reg && reg.resultado === 'certo')) f.chegadaSemAcerto++; }
@@ -715,7 +775,8 @@ function conferirPartida(sim, regras) {
 }
 // 300 partidas sem a professora (e com o convidado em metade), nos três tamanhos
 const tot = { destino: 0, conta: 0, recua: 0, faceFora: 0, errouAndou: 0, desafio: 0, desafioVisto: 0, largada: 0, largadaVista: 0, ponteVista: 0, sorteVista: 0, descansoVisto: 0, surpresaRecua: 0,
-  chegadas: 0, chegadaSemAcerto: 0, emParteNaPorta: 0, emParteVence: 0, surpresaNaPorta: 0, surpresaVence: 0, tetoFora: 0, tetoMax: 0, tetoNoTeto: 0 };
+  chegadas: 0, chegadaSemAcerto: 0, emParteNaPorta: 0, emParteVence: 0, surpresaNaPorta: 0, surpresaVence: 0, tetoFora: 0, tetoMax: 0, tetoNoTeto: 0,
+  bonusVisto: 0, bonusConta: 0, bonusCerto: 0, bonusFora: 0, bonusDaProfessora: 0, bonusEmSeguida: 0, bonusNaPorta: 0 };
 const todasFaces = new Set();
 let fins = { chegada: 0, monte: 0 };
 for (let i = 0; i < 300; i++) {
@@ -732,15 +793,23 @@ prop('o dado mostra só de 1 a 6, e mostra os seis (vistas: ' + facesVistas.join
 prop('a casa que acende é a posição mais o dado mostrado (' + tot.destino + ' fora)', tot.destino === 0, '--envenenado-dado-mostra-outro');
 prop('cada jogada anda exatamente a conta do dado mostrado, refeita do zero (' + tot.conta + ' fora)', tot.conta === 0,
   ['--envenenado-desafio-sem-bonus', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-dado-mostra-outro', '--envenenado-ponte-para-tras', '--envenenado-em-parte-vence', '--envenenado-surpresa-vence',
-    '--envenenado-sem-teto', '--envenenado-em-parte-igual-acerto', '--envenenado-dica-anda-zero', '--envenenado-dica-nao-chega']);
+    '--envenenado-sem-teto', '--envenenado-em-parte-igual-acerto', '--envenenado-dica-anda-zero', '--envenenado-dica-nao-chega', '--envenenado-bonus-sem-pergunta']);
 prop('o desafio acertado sem dica anda o dado + 2, e não mais o dobro (' + tot.desafioVisto + ' vistos, ' + tot.desafio + ' fora)', tot.desafioVisto > 20 && tot.desafio === 0,
   ['--envenenado-desafio-sem-bonus', '--envenenado-dado-fora']);
 prop('ninguém volta casa, em jogada nenhuma (' + tot.recua + ' recuos)', tot.recua === 0, '--envenenado-sorte-tira-casa');
 prop('o erro não anda (' + tot.errouAndou + ' erros que andaram)', tot.errouAndou === 0, '--envenenado-erro-anda');
 prop('passar pela largada dá a surpresa (' + tot.largadaVista + ' passagens vistas, ' + tot.largada + ' sem a surpresa)', tot.largadaVista > 50 && tot.largada === 0, '--envenenado-largada-sem-surpresa');
 conf('as partidas passam pela ponte, pela sorte e pelo descanso', [tot.ponteVista > 20, tot.sorteVista > 20, tot.descansoVisto > 20], [true, true, true]);
+/* A carta bônus com pergunta (04/12/2026), nas mesmas 300 partidas: ela sai,
+ * abre na hora para quem a ganhou, anda a conta do texto (acertou 3, a dica
+ * tira 1, em parte 2, errou nada), nunca completa as voltas, é a última
+ * surpresa da vez (uma só) e a carta errada volta 3 rodadas depois. */
+prop('a carta bônus anda a conta do texto, refeita do zero (' + tot.bonusVisto + ' cartas, ' + tot.bonusCerto + ' acertadas, ' + tot.bonusNaPorta + ' perto da chegada; ' + tot.bonusConta + ' fora)',
+  tot.bonusVisto > 100 && tot.bonusCerto > 50 && tot.bonusNaPorta > 0 && tot.bonusConta === 0, ['--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence', '--envenenado-bonus-dica-de-graca']);
+prop('a carta bônus abre na vez de quem a ganhou, é a última e única surpresa da vez, e a errada volta (' + tot.bonusFora + ' fora, ' + tot.bonusEmSeguida + ' em seguida)',
+  tot.bonusFora === 0 && tot.bonusEmSeguida === 0, ['--envenenado-bonus-em-seguida', '--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence']);
 prop('o teto: sem as surpresas, nenhuma jogada anda mais que 8 casas (a maior: ' + tot.tetoMax + '; ' + tot.tetoNoTeto + ' jogadas no teto, ' + tot.tetoFora + ' acima)',
-  tot.tetoFora === 0 && tot.tetoMax === TETO_ESCRITO && tot.tetoNoTeto > 20, ['--envenenado-sem-teto', '--envenenado-dado-mostra-outro']);
+  tot.tetoFora === 0 && tot.tetoMax === TETO_ESCRITO && tot.tetoNoTeto > 20, ['--envenenado-sem-teto', '--envenenado-dado-mostra-outro', '--envenenado-bonus-sem-pergunta']);
 prop('as constantes do ritmo são as que os textos da tela dizem (' + JSON.stringify([J.TETO_DA_JOGADA, J.A_MAIS_NO_DESAFIO, J.A_MENOS_EM_PARTE]) + ')',
   JSON.stringify([J.TETO_DA_JOGADA, J.A_MAIS_NO_DESAFIO, J.A_MENOS_EM_PARTE]) === '[8,2,1]', ['--envenenado-sem-teto', '--envenenado-em-parte-igual-acerto']);
 /* O caso da professora (02/12/2026): a criança andou 14 casas na primeira
@@ -798,12 +867,14 @@ prop('as constantes do ritmo são as que os textos da tela dizem (' + JSON.strin
         acoesV++;
         if (e.lance && e.lance.ponte) pontesV++;
         const sp = ((e.lance && e.lance.surpresas) || []).reduce((t, x) => t + J.ANDA_DA_SURPRESA[x], 0);
-        if (!sp) maior = Math.max(maior, e.posicoes[jid] - antes);
+        if (!sp && !(e.aberta && e.aberta.tipo === 'bonus')) maior = Math.max(maior, e.posicoes[jid] - antes);
+        // a carta bônus (04/12/2026) abre na mesma vez: a resposta dela é andar de surpresa
+        if (!e.fim && e.aberta && e.aberta.tipo === 'bonus') e = J.jogar(e, { tipo: 'responder', resultado: k % 3 ? 'certo' : 'em_parte' });
       }
     } catch (x) { quebrou = x.codigo || x.message; }
   }
   prop('a partida guardada antes do ritmo (pontes até a 11 e a 25) continua: ' + acoesV + ' jogadas sem erro (' + (quebrou || 'nenhum') + '), ' + pontesV + ' pontes cruzadas, a maior jogada sem surpresa ' + maior,
-    !quebrou && acoesV > 500 && maior <= TETO_ESCRITO, ['--envenenado-sem-teto', '--envenenado-duelo-com-1-aluno']);
+    !quebrou && acoesV > 500 && maior <= TETO_ESCRITO, ['--envenenado-sem-teto', '--envenenado-duelo-com-1-aluno', '--envenenado-bonus-sem-pergunta']);
 }
 prop('só acertar completa as voltas: as ' + tot.chegadas + ' chegadas vieram de um acerto (' + tot.chegadaSemAcerto + ' sem acerto); o em parte que passaria da meta (' + tot.emParteNaPorta +
   ' vezes) parou antes em todas (' + tot.emParteVence + ' venceram)', tot.chegadas > 200 && tot.chegadaSemAcerto === 0 && tot.emParteNaPorta > 3 && tot.emParteVence === 0, ['--envenenado-em-parte-vence', '--envenenado-surpresa-vence']);
@@ -873,18 +944,19 @@ conf('o descanso: anda o dado, sem carta, e a vez passa', [depoisDesc.posicoes.a
 /* A professora sempre atrás (pedido do dono): 500 partidas com a opção ligada,
  * com e sem o convidado. Depois de CADA ação, a professora que já andou está
  * pelo menos 2 casas atrás do aluno mais atrasado, e nunca termina. */
-let violacoes = 0, profTerminou = 0, profAndou = 0, cochilos = 0, contaProf = 0, ajudas = 0, ajudaFora = 0, jogadasProf = 0;
+let violacoes = 0, profTerminou = 0, profAndou = 0, cochilos = 0, contaProf = 0, ajudas = 0, ajudaFora = 0, jogadasProf = 0, bonusProf = 0, bonusAlunoComProf = 0, bonusForaProf = 0;
 const facesProf = new Set();
 for (let i = 0; i < 500; i++) {
   const sim = simular('prof-' + i, { tamanho: TAMANHOS[i % 3], convidado: i % 3 === 0, prof: true, atras: true });
   const r = conferirPartida(sim);
   contaProf += r.f.conta + r.f.destino;
+  bonusProf += r.f.bonusDaProfessora; bonusAlunoComProf += r.f.bonusVisto - r.f.bonusDaProfessora; bonusForaProf += r.f.bonusFora + r.f.bonusConta + r.f.bonusEmSeguida;
   r.faces.forEach(x => { if (x[0] === 'professora') facesProf.add(x[1]); });
   sim.acoes.forEach(a => {
     const e1 = a.depois, p = e1.posicoes.professora, menor = J.alunoMaisAtrasado(e1);
     if (p > 0 && p > menor - J.FOLGA_DA_PROFESSORA) violacoes++;
     if (e1.lance && e1.lance.cochilo) cochilos++;
-    if (a.tipo !== 'rolar' && a.antes.dado.jogadorId === 'professora') { jogadasProf++; if (p > a.antes.posicoes.professora) profAndou++; }
+    if (a.tipo !== 'rolar' && a.tipo !== 'bonus' && a.antes.dado.jogadorId === 'professora') { jogadasProf++; if (p > a.antes.posicoes.professora) profAndou++; }
     const reg = a.tipo === 'responder' ? e1.registros[e1.registros.length - 1] : null;
     if (reg && reg.ajuda) {
       ajudas++;
@@ -898,11 +970,11 @@ for (let i = 0; i < 500; i++) {
 console.log('   500 partidas com a opção: violações ' + violacoes + ', a professora terminou ' + profTerminou + ', andou em ' + profAndou + ' de ' + jogadasProf + ' jogadas, cochilos ' + cochilos +
   ', faces dela ' + Array.from(facesProf).sort().join(','), ', ajudas ' + ajudas);
 prop('com a opção, a professora fica sempre pelo menos 2 casas atrás do aluno mais atrasado, depois de cada jogada (' + violacoes + ' violações)', violacoes === 0,
-  ['--envenenado-professora-passa', '--envenenado-sorte-tira-casa']);
+  ['--envenenado-professora-passa', '--envenenado-sorte-tira-casa', '--envenenado-bonus-para-professora']);
 prop('com a opção, a professora nunca completa as voltas (' + profTerminou + ')', profTerminou === 0, '--envenenado-professora-passa');
 prop('o dado que a tela mostra é o que ela anda, refeito do zero (' + contaProf + ' fora)', contaProf === 0,
   ['--envenenado-dado-mostra-outro', '--envenenado-desafio-sem-bonus', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-em-parte-vence', '--envenenado-surpresa-vence',
-    '--envenenado-sem-teto', '--envenenado-em-parte-igual-acerto', '--envenenado-dica-anda-zero', '--envenenado-dica-nao-chega']);
+    '--envenenado-sem-teto', '--envenenado-em-parte-igual-acerto', '--envenenado-dica-anda-zero', '--envenenado-dica-nao-chega', '--envenenado-bonus-sem-pergunta']);
 conf('e ela joga de verdade: anda em boa parte das jogadas e cochila só às vezes', [profAndou > 1000, cochilos > 100], [true, true]);
 conf('a ajuda (+1 no acerto) só vale para o aluno com a professora atrás dele, a 3 casas ou menos (' + ajudas + ' ajudas, ' + ajudaFora + ' fora)', [ajudas > 50, ajudaFora], [true, 0]);
 // a primeira vez da professora, com o aluno ainda na largada: o cochilo, sem carta
@@ -919,23 +991,33 @@ for (let i = 0; i < 60; i++) {
   x.dado = { valor: 1, jogadorId: 'professora', de: iSorte - 1, destino: iSorte, tipo: 'sorte', casa: iSorte };
   const y = J.jogar(x, { tipo: 'andar' }); sorteProf.push(y.lance.surpresas[0]);
 }
-conf('a surpresa da professora com a opção é só das que não andam (' + Array.from(new Set(sorteProf)).sort().join(', ') + ')', sorteProf.every(s => J.ANDA_DA_SURPRESA[s] === 0), true);
-// a surpresa do aluno com a ajuda tende às melhores (avançar 2 e mais uma rolada)
+prop('a surpresa da professora com a opção é só das que não andam, e nunca a carta bônus (' + Array.from(new Set(sorteProf)).sort().join(', ') + ')',
+  sorteProf.every(s => J.ANDA_DA_SURPRESA[s] === 0 && s !== 'vale3'), '--envenenado-bonus-para-professora');
+prop('e nas 500 partidas com a opção, a professora nunca recebeu a carta bônus (' + bonusProf + '), os alunos receberam (' + bonusAlunoComProf + ') e ela andou a conta do texto (' + bonusForaProf + ' fora)',
+  bonusProf === 0 && bonusAlunoComProf > 100 && bonusForaProf === 0, ['--envenenado-bonus-para-professora', '--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence', '--envenenado-bonus-dica-de-graca', '--envenenado-bonus-em-seguida']);
+/* A surpresa do aluno com a ajuda (a professora perto atrás) tende à carta
+ * bônus com pergunta, e não mais às que só andam (04/12/2026: "no lugar de
+ * responder perguntas, ele só andava"). Os pesos escritos aqui do texto: sem
+ * a ajuda, a carta bônus 4 e as outras 1 (4 de 8); com a ajuda, 5 e 1 (5 de 9). */
 const iSorte2 = pc.circuito.findIndex((x, i) => x.tipo === 'sorte' && i > 8);
-function partilhaDasBoas(profPerto) {
-  let boas = 0;
-  for (let i = 0; i < 400; i++) {
+function partilhaDasSurpresas(profPerto) {
+  let bonus = 0, soAndam = 0;
+  for (let i = 0; i < 600; i++) {
     const x = JSON.parse(JSON.stringify(pc)); x.semente = 'sa' + i; x.vez = 0;
     x.posicoes = { a: iSorte2 - 1, professora: profPerto ? iSorte2 - 3 : 0 };
     x.dado = { valor: 1, jogadorId: 'a', de: iSorte2 - 1, destino: iSorte2, tipo: 'sorte', casa: iSorte2 };
     const s = J.jogar(x, { tipo: 'andar' }).lance.surpresas[0];
-    if (s === 'avanca2' || s === 'mais_uma') boas++;
+    if (s === 'vale3') bonus++;
+    if (s === 'avanca1' || s === 'avanca2' || s === 'mais_uma') soAndam++;
   }
-  return boas / 400;
+  return { bonus: bonus / 600, soAndam: soAndam / 600 };
 }
-const comAjuda = partilhaDasBoas(true), semAjuda = partilhaDasBoas(false);
-console.log('   a surpresa do aluno: avançar 2 ou mais uma rolada em ' + Math.round(comAjuda * 100) + '% com a professora perto e ' + Math.round(semAjuda * 100) + '% longe');
-conf('com a professora perto, a surpresa boa do aluno sobe (e longe, é a de todos)', [comAjuda > semAjuda + 0.12, Math.abs(semAjuda - 0.5) < 0.1], [true, true]);
+const comAjuda = partilhaDasSurpresas(true), semAjuda = partilhaDasSurpresas(false);
+console.log('   a surpresa do aluno: a carta bônus em ' + Math.round(comAjuda.bonus * 100) + '% com a professora perto e ' + Math.round(semAjuda.bonus * 100) + '% longe; as que só andam em ' +
+  Math.round(comAjuda.soAndam * 100) + '% e ' + Math.round(semAjuda.soAndam * 100) + '%');
+prop('com a professora perto, a carta bônus do aluno sai perto de 5 em 9 e as que só andam não sobem (perto de 3 em 9); longe, a carta bônus sai perto de 4 em 8',
+  Math.abs(comAjuda.bonus - 5 / 9) < 0.07 && Math.abs(semAjuda.bonus - 4 / 8) < 0.07 && Math.abs(comAjuda.soAndam - 3 / 9) < 0.07 && comAjuda.soAndam <= semAjuda.soAndam + 0.03,
+  '--envenenado-bonus-pesos-antigos');
 
 /* Desligada: a professora joga como todos. Nas mesmas 500 sementes, ela passa
  * o aluno em algumas partidas e o dado dela mostra os seis números. */
@@ -1269,23 +1351,31 @@ function simularJ5(semente, opc) {
     e = J.jogar(e, { tipo: 'rolar' });
     acoes.push({ tipo: 'rolar', antes, depois: e });
     if (e.fim || (e.lance && e.lance.cochilo)) continue;
-    if (['sorte', 'descanso', 'largada'].indexOf(e.dado.tipo) >= 0) { const r = e; e = J.jogar(e, { tipo: 'andar' }); acoes.push({ tipo: 'andar', antes: r, depois: e }); continue; }
-    e = J.jogar(e, { tipo: 'virar' });
-    if (e.fim) break;
-    const aberto = e;
-    if (e.aberta.tipo === 'duelo') {
-      const rs = {}; e.aberta.duelistas.forEach(id => { rs[id] = pol() < 0.5 ? 'certo' : 'errado'; });
-      // o duelo que não fecha (um duelista só) para a partida e fica contado
-      try { e = J.jogar(e, { tipo: 'responder', resultados: rs }); } catch (x) { return { fim: e, acoes, quebrou: x.codigo || x.message }; }
-      acoes.push({ tipo: 'duelo', antes: aberto, depois: e, rs });
-    } else {
-      e = J.jogar(e, { tipo: 'responder', resultado: res(), dica: pol() < 0.15 });
-      acoes.push({ tipo: 'responder', antes: aberto, depois: e });
+    if (['sorte', 'descanso', 'largada'].indexOf(e.dado.tipo) >= 0) { const r = e; e = J.jogar(e, { tipo: 'andar' }); acoes.push({ tipo: 'andar', antes: r, depois: e }); }
+    else {
+      e = J.jogar(e, { tipo: 'virar' });
+      if (e.fim) break;
+      const aberto = e;
+      if (e.aberta.tipo === 'duelo') {
+        const rs = {}; e.aberta.duelistas.forEach(id => { rs[id] = pol() < 0.5 ? 'certo' : 'errado'; });
+        // o duelo que não fecha (um duelista só) para a partida e fica contado
+        try { e = J.jogar(e, { tipo: 'responder', resultados: rs }); } catch (x) { return { fim: e, acoes, quebrou: x.codigo || x.message }; }
+        acoes.push({ tipo: 'duelo', antes: aberto, depois: e, rs });
+      } else {
+        e = J.jogar(e, { tipo: 'responder', resultado: res(), dica: pol() < 0.15 });
+        acoes.push({ tipo: 'responder', antes: aberto, depois: e });
+      }
     }
+    // a carta bônus com pergunta (04/12/2026), na mesma vez
+    if (!e.fim && e.aberta && e.aberta.tipo === 'bonus') { const b = e; e = J.jogar(e, { tipo: 'responder', resultado: res(), dica: pol() < 0.15 }); acoes.push({ tipo: 'bonus', antes: b, depois: e }); }
   }
   return { fim: e, acoes };
 }
 function contaJ5(a) {
+  if (a.tipo === 'bonus') {
+    const jb = a.antes.aberta.jogadorId, rb = a.depois.registros[a.depois.registros.length - 1];
+    return bonusEsperado(a.antes.meta, a.antes.posicoes[jb], rb.resultado, rb.dica);
+  }
   const e0 = a.antes, e1 = a.depois, jid = e0.dado.jogadorId, de = e0.posicoes[jid], d = e0.dado.valor, meta = e0.meta;
   let base;
   if (a.tipo === 'andar') base = d;
@@ -1314,7 +1404,7 @@ for (let i = 0; i < 600; i++) {
     if (atras) { const pp = e1.posicoes.professora, menor = J.alunoMaisAtrasado(e1); if (pp > 0 && pp > menor - J.FOLGA_DA_PROFESSORA) t5.violacoes++; }
     if (a.tipo === 'rolar') return;
     t5.acoes++;
-    const jid = e0.dado.jogadorId;
+    const jid = a.tipo === 'bonus' ? e0.aberta.jogadorId : e0.dado.jogadorId;
     if (e1.posicoes[jid] - e0.posicoes[jid] !== contaJ5(a)) t5.conta++;
     // quem não rolou: anda 1 (o acerto no duelo ou a ajuda) ou nada; a professora nunca
     const outros = Object.keys(e1.posicoes).filter(kk => kk !== jid);
@@ -1329,6 +1419,15 @@ for (let i = 0; i < 600; i++) {
     });
     if (a.tipo === 'andar') return;
     const carta = e0.aberta.cartaId;
+    /* a carta bônus não dá nem gasta a ajuda; errada por um aluno, guarda quem
+     * errou como qualquer carta (para a reaparição para outro) */
+    if (a.tipo === 'bonus') {
+      const rb = e1.registros[e1.registros.length - 1];
+      if (rb.ajudou || rb.ajuda) t5.ajudaOraculo++;
+      t5.bonus = (t5.bonus || 0) + 1;
+      if (rb.resultado === 'errado' && jid !== 'professora' && com2) pend[carta] = jid; else delete pend[carta];
+      return;
+    }
     if (a.tipo === 'duelo') {
       t5.duelos++;
       if (!com2) t5.duelosVistosCom1++;
@@ -1350,14 +1449,14 @@ for (let i = 0; i < 600; i++) {
 }
 console.log('   600 partidas (J5): ' + JSON.stringify(t5));
 prop('cada jogada anda a conta refeita do zero, com a ajuda e o duelo (' + t5.acoes + ' jogadas, ' + t5.conta + ' fora)', t5.conta === 0 && t5.acoes > 10000, ['--envenenado-duelo-tira-casa', '--envenenado-desafio-sem-bonus', '--envenenado-ponte-para-tras', '--envenenado-sorte-tira-casa', '--envenenado-erro-anda', '--envenenado-dado-mostra-outro', '--envenenado-em-parte-vence', '--envenenado-surpresa-vence',
-  '--envenenado-sem-teto', '--envenenado-em-parte-igual-acerto', '--envenenado-dica-anda-zero', '--envenenado-dica-nao-chega']);
+  '--envenenado-sem-teto', '--envenenado-em-parte-igual-acerto', '--envenenado-dica-anda-zero', '--envenenado-dica-nao-chega', '--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence', '--envenenado-bonus-dica-de-graca']);
 prop('ninguém volta casa, em jogada nenhuma (' + t5.recua + ' recuos)', t5.recua === 0, ['--envenenado-duelo-tira-casa', '--envenenado-sorte-tira-casa']);
 prop('quem não rolou anda só 1 (o acerto no duelo, a ajuda) ou nada, e a professora nunca anda fora da vez (' + t5.foraDaVez + ' fora, ' + t5.profFora + ' da professora)',
   t5.foraDaVez === 0 && t5.profFora === 0, ['--envenenado-duelo-tira-casa', '--envenenado-professora-ganha-ajuda']);
 prop('a ajuda vem exatamente quando o oráculo diz: só entre alunos, só na primeira reaparição para outro (' + t5.ajudas + ' ajudas, ' + t5.ajudaOraculo + ' diferentes)',
   t5.ajudaOraculo === 0 && t5.ajudas > 200, '--envenenado-professora-ganha-ajuda');
 prop('com a opção, a professora fica 2 casas atrás do aluno mais atrasado, com o duelo e a ajuda (' + t5.violacoes + ' violações)', t5.violacoes === 0,
-  ['--envenenado-professora-ganha-ajuda', '--envenenado-duelo-tira-casa', '--envenenado-sorte-tira-casa', '--envenenado-professora-passa']);
+  ['--envenenado-professora-ganha-ajuda', '--envenenado-duelo-tira-casa', '--envenenado-sorte-tira-casa', '--envenenado-professora-passa', '--envenenado-bonus-para-professora']);
 prop('duelos jogados com dois alunos (' + t5.duelos + '), nenhum com um aluno só (' + t5.duelosVistosCom1 + ' jogados, ' + t5.dueloCom1 + ' tabuleiros com duelo, ' + (t5.quebrou || 0) +
   ' partidas quebradas), e nenhum duelista andou para trás', t5.duelos > 300 && t5.duelosVistosCom1 === 0 && t5.dueloCom1 === 0 && t5.dueloConta === 0 && !t5.quebrou,
   ['--envenenado-duelo-com-1-aluno', '--envenenado-duelo-tira-casa']);
@@ -1393,6 +1492,131 @@ prop('duelos jogados com dois alunos (' + t5.duelos + '), nenhum com um aluno s�
   const alProto = J.figurinhas(hProto, [dProto]);
   conf('figurinhas não colide com propriedades de Object.prototype (constructor, toString)', [alProto.ganhas, alProto.lista.length], [1, 1]);
 }
+}
+
+// ====================================================================
+secao('14. A carta bônus com pergunta (feedback da professora, 04/12/2026)');
+{
+  /* "Acho legal ter bônus sim e pode ter essas cartas que só fazem andar, mas
+   * não precisa ser tanto. Pode ter, por exemplo, uma carta do tipo 'se
+   * acertar, avance mais três casas'." Casos montados, um por regra. */
+  const ids14 = Array.from({ length: 12 }, (_, i) => 'k' + i), info14 = {};
+  ids14.forEach((id, i) => { info14[id] = { assunto: ['A', 'B', 'C'][i % 3], nivel: 'regular', tipo: 'alternativas' }; });
+  const base14 = J.novaPartida({ circuito: true, tamanho: 'media', jogadores: [{ id: 'a', nome: 'Ana' }, { id: 'professora', nome: 'Professora' }],
+    monte: ids14.slice(), cartas: info14, assuntos: ['A', 'B', 'C'], semente: 'bonus', professora: 'professora', professoraAtras: true, duelo: true, ajuda: true });
+  const iSorte14 = base14.circuito.findIndex((c, i) => c.tipo === 'sorte' && i > 8);
+  /* A Ana na casa antes da sorte, o dado 1, a professora longe: as sementes até a surpresa ser a carta bônus. */
+  function comBonus(ondeAna, sementes) {
+    for (let s = 0; s < (sementes || 300); s++) {
+      const x = JSON.parse(JSON.stringify(base14)); x.semente = 'b14-' + s; x.vez = 0;
+      x.posicoes = { a: ondeAna, professora: 0 };
+      x.dado = { valor: 1, jogadorId: 'a', de: ondeAna, destino: ondeAna + 1, tipo: J.tipoNaPosicao(x, ondeAna + 1), casa: J.casaDaPosicao(x, ondeAna + 1) };
+      const y = J.jogar(x, { tipo: 'andar' });
+      if (y.aberta && y.aberta.tipo === 'bonus') return y;
+    }
+    return null;
+  }
+  const ab = comBonus(iSorte14 - 1);
+  prop('na sorte, a carta bônus abre uma carta de pergunta do monte na mesma vez (a vez fica com a Ana, sem dado, e a surpresa diz vale3)',
+    !!ab && ab.aberta.jogadorId === 'a' && ab.vez === 0 && ab.dado === null && ids14.indexOf(ab.aberta.cartaId) >= 0 && ab.monte.length === ids14.length - 1 &&
+    JSON.stringify(ab.lance.surpresas) === '["vale3"]' && ab.posicoes.a === iSorte14 && ab.surpresa && ab.surpresa.tipo === 'vale3', '--envenenado-bonus-sem-pergunta');
+  if (ab) {
+    const de = ab.posicoes.a;
+    const certo = J.jogar(ab, { tipo: 'responder', resultado: 'certo', resposta: 'x' });
+    const regC = certo.registros[certo.registros.length - 1];
+    conf('acertou: anda mais 3, o registro é da carta bônus (casa bonus, sem dado) e a vez passa',
+      [certo.posicoes.a - de, regC.casa, regC.dado, regC.andou, regC.resultado, certo.aberta, certo.vez, certo.lance.casa, certo.lance.surpresas.length, certo.lance.caminho.length], [3, 'bonus', null, 3, 'certo', null, 1, 'bonus', 0, 3]);
+    const emParte = J.jogar(ab, { tipo: 'responder', resultado: 'em_parte' });
+    conf('em parte: anda 3 menos 1', emParte.posicoes.a - de, 3 - J.A_MENOS_EM_PARTE);
+    const errou = J.jogar(ab, { tipo: 'responder', resultado: 'errado' });
+    conf('errou: não anda, e a carta volta 3 rodadas depois', [errou.posicoes.a - de, errou.voltam.some(v => v.cartaId === ab.aberta.cartaId && v.naRodada === ab.rodada + 3), errou.vez], [0, true, 1]);
+    const comDica = J.jogar(ab, { tipo: 'responder', resultado: 'certo', dica: true });
+    prop('com a dica, o acerto anda 3 menos 1 (' + (comDica.posicoes.a - de) + ')', comDica.posicoes.a - de === 2, '--envenenado-bonus-dica-de-graca');
+    prop('o motor e a carta dizem a mesma conta (valeDaCartaBonus: certo 3, com dica 2, em parte 2, errado 0)',
+      JSON.stringify([J.valeDaCartaBonus(ab, de, 'certo', false), J.valeDaCartaBonus(ab, de, 'certo', true), J.valeDaCartaBonus(ab, de, 'em_parte', false), J.valeDaCartaBonus(ab, de, 'errado', false), J.VALE_DO_BONUS]) === '[3,2,2,0,3]', '--envenenado-bonus-dica-de-graca');
+    let erroRolar = '';
+    try { J.jogar(ab, { tipo: 'rolar' }); } catch (x) { erroRolar = x.codigo; }
+    conf('com a carta bônus aberta, não se rola o dado', erroRolar, 'JA_ROLOU');
+    conf('a resposta da carta bônus não traz outra surpresa (é a última da vez)', JSON.stringify(certo.lance.surpresas) === '[]' && !(certo.aberta && certo.aberta.tipo === 'bonus'), true);
+    /* a rolada a mais ganha antes na mesma vez fica guardada: com a carta bônus montada com maisUma, a vez não passa */
+    const comMais = JSON.parse(JSON.stringify(ab)); comMais.aberta.maisUma = true;
+    const depoisMais = J.jogar(comMais, { tipo: 'responder', resultado: 'certo' });
+    conf('a rolada a mais ganha antes da carta bônus continua valendo depois dela (a vez fica com a Ana)', [depoisMais.vez, depoisMais.aberta, depoisMais.posicoes.a - de], [0, null, 3]);
+  }
+  /* Perto da chegada: da casa a 2 da meta, a carta bônus anda 1 e para na casa antes, mesmo acertando. Na casa antes da chegada ela não sai. */
+  const meta = base14.meta;
+  const iSorteFim = base14.circuito.map((c, i) => c.tipo === 'sorte' ? i : -1).filter(i => i > 0).pop() + J.CASAS_DO_CIRCUITO;   // a última sorte, na 2ª volta
+  const porta = JSON.parse(JSON.stringify(base14)); porta.posicoes = { a: meta - 2, professora: 0 };
+  let pertoAchou = null;
+  for (let s = 0; s < 300 && !pertoAchou; s++) {
+    const x = JSON.parse(JSON.stringify(base14)); x.semente = 'porta14-' + s; x.posicoes = { a: iSorteFim - 1, professora: 0 };
+    x.dado = { valor: 1, jogadorId: 'a', de: iSorteFim - 1, destino: iSorteFim, tipo: 'sorte', casa: J.casaDaPosicao(x, iSorteFim) };
+    const y = J.jogar(x, { tipo: 'andar' });
+    if (y.aberta && y.aberta.tipo === 'bonus') pertoAchou = y;
+  }
+  const naPorta = pertoAchou ? JSON.parse(JSON.stringify(pertoAchou)) : null;
+  if (naPorta) naPorta.posicoes.a = meta - 2;
+  const pertoC = naPorta ? J.jogar(naPorta, { tipo: 'responder', resultado: 'certo' }) : null;
+  prop('perto da chegada: a 2 casas da meta, a carta bônus acertada anda 1 e para na casa antes (' + (pertoC ? pertoC.posicoes.a + ' de ' + meta + ', fim ' + JSON.stringify(pertoC.fim) : 'sem caso') + ')',
+    !!pertoC && pertoC.posicoes.a === meta - 1 && !pertoC.fim, ['--envenenado-bonus-vence', '--envenenado-bonus-sem-pergunta']);
+  const naCasaAntes = { vistas: 0, bonus: 0 };
+  for (let s = 0; s < 200; s++) {
+    const x = JSON.parse(JSON.stringify(base14)); x.semente = 'antes14-' + s; x.vez = 0; x.posicoes = { a: meta - 2, professora: 0 };
+    x.circuito[J.casaDaPosicao(x, meta - 1)] = { tipo: 'sorte' };   // a casa antes da chegada vira sorte, só neste caso montado
+    x.dado = { valor: 1, jogadorId: 'a', de: meta - 2, destino: meta - 1, tipo: 'sorte', casa: J.casaDaPosicao(x, meta - 1) };
+    const y = J.jogar(x, { tipo: 'andar' });
+    naCasaAntes.vistas++;
+    if ((y.lance.surpresas || []).indexOf('vale3') >= 0) naCasaAntes.bonus++;
+  }
+  conf('na casa antes da chegada (onde ela não andaria nada), a carta bônus não sai (' + naCasaAntes.bonus + ' de ' + naCasaAntes.vistas + ')', naCasaAntes.bonus, 0);
+  /* Sem carta no monte nem para voltar, a carta bônus não sai (não há o que abrir). */
+  const vazio = JSON.parse(JSON.stringify(base14)); vazio.monte = []; vazio.voltam = [];
+  let semCarta = 0;
+  for (let s = 0; s < 120; s++) {
+    const x = JSON.parse(JSON.stringify(vazio)); x.semente = 'vazio14-' + s; x.posicoes = { a: iSorte14 - 1, professora: 0 };
+    x.dado = { valor: 1, jogadorId: 'a', de: iSorte14 - 1, destino: iSorte14, tipo: 'sorte', casa: iSorte14 };
+    if (J.jogar(x, { tipo: 'andar' }).lance.surpresas.indexOf('vale3') >= 0) semCarta++;
+  }
+  conf('sem carta para abrir, a carta bônus não sai (' + semCarta + ' de 120)', semCarta, 0);
+  /* Uma só por vez: na sorte com a passagem pela largada (duas surpresas), se a primeira é a carta bônus, a segunda não sai. */
+  let duas = 0, comBonusPrimeiro = 0, depoisDoBonus = 0;
+  const iSorteVolta = base14.circuito.findIndex(c => c.tipo === 'sorte');   // a primeira sorte (casa 3), alcançada passando pela largada
+  for (let s = 0; s < 400; s++) {
+    const x = JSON.parse(JSON.stringify(base14)); x.semente = 'duas14-' + s; x.vez = 0; x.posicoes = { a: J.CASAS_DO_CIRCUITO - 1, professora: 0 };
+    const dest = J.CASAS_DO_CIRCUITO + iSorteVolta;
+    x.dado = { valor: dest - x.posicoes.a, jogadorId: 'a', de: x.posicoes.a, destino: dest, tipo: 'sorte', casa: iSorteVolta };
+    const sp = J.jogar(x, { tipo: 'andar' }).lance.surpresas;
+    if (sp.length === 2) duas++;
+    if (sp[0] === 'vale3') { comBonusPrimeiro++; if (sp.length > 1) depoisDoBonus++; }
+  }
+  prop('uma só por vez: das 400 jogadas com duas surpresas ganhas (a largada e a sorte), ' + comBonusPrimeiro + ' tiveram a carta bônus primeiro, e nenhuma teve outra depois dela (' + depoisDoBonus + '); ' + duas + ' tiveram as duas',
+    comBonusPrimeiro > 30 && depoisDoBonus === 0 && duas > 100, ['--envenenado-bonus-em-seguida', '--envenenado-bonus-sem-pergunta']);
+  /* A partida guardada antes (o formato de origin/main: sem a carta bônus, com a
+   * carta da casa aberta no meio, o escudo e a surpresa de antes) abre e joga até o fim. */
+  let velhaB = JSON.parse(JSON.stringify(base14));
+  velhaB.posicoes = { a: 9, professora: 4 }; velhaB.escudos = { a: true }; velhaB.surpresa = { tipo: 'avanca2', casa: 9, jogadorId: 'a' };
+  velhaB.dado = { valor: 2, jogadorId: 'a', de: 9, destino: 11, tipo: 'assunto', casa: 11 };
+  velhaB.aberta = { cartaId: 'k0', jogadorId: 'a', voltou: false, tipo: 'assunto', dado: 2, escudo: false };
+  velhaB.monte = ids14.slice(1); velhaB.registros = [{ cartaId: 'k9', jogadorId: 'a', resultado: 'certo', dica: false, andou: 4, rodada: 1, dado: 4, casa: 'assunto', surpresas: ['avanca2'] }];
+  delete velhaB.lance;
+  let quebrouB = null, jogadasB = 0, bonusB = 0;
+  for (let s = 0; s < 30 && !quebrouB; s++) {
+    let e = Object.assign(JSON.parse(JSON.stringify(velhaB)), { semente: 'velhaB' + s, monte: ids14.slice(1).concat(Array.from({ length: 30 }, (_, i) => 'k' + (i + 12))) });
+    Array.from({ length: 30 }, (_, i) => 'k' + (i + 12)).forEach(id => { e.cartas[id] = { a: 0, n: 'regular', t: 'alternativas' }; });
+    try {
+      e = J.jogar(e, { tipo: 'responder', resultado: 'certo' });
+      for (let k = 0; k < 300 && !e.fim; k++) {
+        if (e.aberta && e.aberta.tipo === 'bonus') { bonusB++; e = J.jogar(e, { tipo: 'responder', resultado: k % 4 ? 'certo' : 'errado' }); jogadasB++; continue; }
+        e = J.jogar(e, { tipo: 'rolar' });
+        if (e.fim || (e.lance && e.lance.cochilo)) continue;
+        e = ['sorte', 'descanso', 'largada'].indexOf(e.dado.tipo) >= 0 ? J.jogar(e, { tipo: 'andar' }) : J.jogar(J.jogar(e, { tipo: 'virar' }), e.dado && e.dado.tipo === 'duelo' ? { tipo: 'responder', resultados: {} } : { tipo: 'responder', resultado: k % 5 ? 'certo' : 'errado' });
+        jogadasB++;
+      }
+      if (!e.fim) quebrouB = 'sem fim';
+    } catch (x) { quebrouB = x.codigo || x.message; }
+  }
+  prop('a partida guardada antes (com a carta da casa aberta, o escudo e a surpresa de antes) abre e joga até o fim: ' + jogadasB + ' jogadas, ' + bonusB + ' cartas bônus, erro ' + (quebrouB || 'nenhum'),
+    !quebrouB && jogadasB > 300 && bonusB > 5, '--envenenado-bonus-sem-pergunta');
 }
 
 // ====================================================================

@@ -59,7 +59,7 @@ function jogarPartida(J, semente, cenario) {
   const N = J.CASAS_DO_CIRCUITO;
   const jogadas = [], cartasDe = {}, roladasDe = {};
   alunos.concat(['professora']).forEach(id => { cartasDe[id] = 0; roladasDe[id] = 0; });
-  let violacoes = 0, acoes = 0, primeira = null;
+  let violacoes = 0, acoes = 0, primeira = null, bonusDaProfessora = 0;
   const conferirProfessora = x => {
     const p = x.posicoes.professora, menor = J.alunoMaisAtrasado(x);
     if (p > 0 && p > menor - J.FOLGA_DA_PROFESSORA) violacoes++;
@@ -87,25 +87,45 @@ function jogarPartida(J, semente, cenario) {
       }
     }
     conferirProfessora(depois);
+    /* A carta bônus com pergunta (04/12/2026): a surpresa abre uma carta do
+     * monte na mesma vez; a política responde como a qualquer outra. O motor
+     * de antes nunca deixa carta aberta aqui, e o simulador mede os dois. */
+    const lance1 = depois.lance, posAntesDoBonus = depois.posicoes[vez];
+    let bonus = null;
+    if (!depois.fim && depois.aberta && depois.aberta.tipo === 'bonus') {
+      cartasDe[vez]++;
+      const res = resultado();
+      const comBonus = J.jogar(depois, { tipo: 'responder', resultado: res, dica: false });
+      conferirProfessora(comBonus);
+      bonus = { resultado: res, andou: comBonus.posicoes[vez] - posAntesDoBonus, jogador: vez };
+      depois = comBonus;
+    }
+    if (bonus && vez === 'professora') bonusDaProfessora++;
     if (vez !== 'professora') {
       const total = depois.posicoes[vez] - antes;
-      const surpresas = (depois.lance && depois.lance.surpresas) || [];
-      const andamDaSurpresa = surpresas.reduce((t, s) => t + (J.ANDA_DA_SURPRESA[s] || 0), 0);
+      const surpresas = (lance1 && lance1.surpresas) || [];
+      const andamDaSurpresa = surpresas.reduce((t, s) => t + (J.ANDA_DA_SURPRESA[s] || 0), 0) + (bonus ? bonus.andou : 0);
       /* Sem as surpresas: o fim menos o que elas andaram. Perto da chegada a
        * surpresa para na casa antes e anda menos; aí fica o total (a conta
        * conservadora, que só pode errar para cima). */
       const ambigua = andamDaSurpresa > 0 && depois.posicoes[vez] >= depois.meta - 1;
       const semSurpresa = ambigua ? total : total - andamDaSurpresa;
-      const reg = depois.registros.length > rolado.registros.length ? depois.registros.filter(r => r.jogadorId === vez).pop() : null;
+      // o registro da carta da casa (a carta bônus tem o dela, que não é o da casa)
+      const novos = depois.registros.slice(rolado.registros.length).filter(r => r.jogadorId === vez && r.casa !== 'bonus');
+      const reg = novos.length ? novos[novos.length - 1] : null;
+      const semCartaDaCasa = ['sorte', 'descanso', 'largada'].indexOf(tipo) >= 0;
       const j = { jogador: vez, tipo, dado, total, semSurpresa, comSurpresa: andamDaSurpresa > 0, resultado: reg ? reg.resultado : null, ponte: !!(reg && reg.ponte), ajuda: !!(reg && reg.ajuda),
-        primeira: roladasDe[vez] === 1 };
+        primeira: roladasDe[vez] === 1,
+        /* os bônus (04/12/2026): as surpresas desta vez, a carta bônus respondida e
+         * se a vez andou sem responder carta nenhuma (a casa sem carta, sem bônus) */
+        surpresas: surpresas.slice(), bonus, semResponder: semCartaDaCasa && !bonus && total > 0 };
       jogadas.push(j);
       if (j.primeira && primeira === null) primeira = j;
     }
     e = depois;
   }
   const chegou = e.fim && e.fim.motivo === 'chegada' ? e.fim.vencedor : null;
-  return { fim: e.fim ? e.fim.motivo : 'sem_fim', chegou, jogadas, cartasDe, roladasDe, violacoes, alunos, N };
+  return { fim: e.fim ? e.fim.motivo : 'sem_fim', chegou, jogadas, cartasDe, roladasDe, violacoes, alunos, N, bonusDaProfessora };
 }
 
 /* Um cenário inteiro: n partidas com sementes "<semente>|<cenario>|i". */
@@ -113,8 +133,22 @@ function rodarCenario(J, cenario, n, semente) {
   const tag = cenario.alunos + 'al|' + cenario.tamanho + '|' + cenario.acerto;
   const todas = [], porAcerto = [], semSurp = [], comSurp = [], cartasChegada = [], roladasChegada = [], cartasPorAluno = [], primeiras = [];
   let violacoes = 0, profChegou = 0, semChegada = 0, maxSem = 0, maxSemJogada = null;
+  /* os bônus (04/12/2026): por vez de jogar do aluno */
+  const bn = { vezes: 0, semResponder: 0, semResponderPor: { sorte: 0, descanso: 0, largada: 0 }, porTipo: {}, soAndam: 0, vezesComSoAnda: 0, cartasBonus: 0, bonusCerto: 0, andouNoBonus: 0,
+    bonusDaProfessora: 0, alunosPartidas: 0 };
   for (let i = 0; i < n; i++) {
     const r = jogarPartida(J, semente + '|' + tag + '|' + i, cenario);
+    bn.bonusDaProfessora += r.bonusDaProfessora;
+    bn.alunosPartidas += r.alunos.length;
+    r.jogadas.forEach(j => {
+      bn.vezes++;
+      if (j.semResponder) { bn.semResponder++; bn.semResponderPor[j.tipo]++; }
+      const so = j.surpresas.filter(s => SO_ANDAM.indexOf(s) >= 0).length;
+      bn.soAndam += so;
+      if (so) bn.vezesComSoAnda++;
+      j.surpresas.forEach(s => { bn.porTipo[s] = (bn.porTipo[s] || 0) + 1; });
+      if (j.bonus) { bn.cartasBonus++; if (j.bonus.resultado === 'certo') bn.bonusCerto++; bn.andouNoBonus += j.bonus.andou; }
+    });
     violacoes += r.violacoes;
     if (r.chegou === 'professora') profChegou++;
     if (!r.chegou) semChegada++;
@@ -140,8 +174,61 @@ function rodarCenario(J, cenario, n, semente) {
     jogadasAteChegada: { media: r1(media(roladasChegada)), p90: percentil(roladasChegada, 0.9) },
     cartasAteChegada: { media: r1(media(cartasChegada)), p90: percentil(cartasChegada, 0.9) },
     cartasPorAlunoPorPartida: { media: r1(media(cartasPorAluno)), p90: percentil(cartasPorAluno, 0.9) },
-    professora: { violacoes, chegou: profChegou }, semChegada
+    professora: { violacoes, chegou: profChegou }, semChegada,
+    bonus: resumoDosBonus(bn)
   };
+}
+/* As surpresas que só andam (sem pergunta): avançar 1, avançar 2 e rolar de
+ * novo (a rolada a mais é andar sem responder a carta da surpresa). */
+const SO_ANDAM = ['avanca1', 'avanca2', 'mais_uma'];
+function resumoDosBonus(bn) {
+  const r3 = x => Math.round(x * 1000) / 1000, porPartida = x => Math.round(x / Math.max(1, bn.alunosPartidas) * 100) / 100;
+  const porTipoPorPartida = {};
+  Object.keys(bn.porTipo).sort().forEach(s => { porTipoPorPartida[s] = porPartida(bn.porTipo[s]); });
+  return {
+    vezes: bn.vezes,
+    // a fração das vezes do aluno em que ele andou sem responder carta nenhuma, e de onde veio
+    semResponder: r3(bn.semResponder / Math.max(1, bn.vezes)),
+    semResponderPor: { sorte: r3(bn.semResponderPor.sorte / Math.max(1, bn.vezes)), descanso: r3(bn.semResponderPor.descanso / Math.max(1, bn.vezes)), largada: r3(bn.semResponderPor.largada / Math.max(1, bn.vezes)) },
+    // as surpresas que só andam: por vez do aluno (a fração da trava), por partida, e a fração das vezes com alguma
+    soAndamPorVez: r3(bn.soAndam / Math.max(1, bn.vezes)), soAndamPorPartida: porPartida(bn.soAndam), vezesComSoAnda: r3(bn.vezesComSoAnda / Math.max(1, bn.vezes)),
+    porTipoPorPartida,
+    cartasBonus: bn.cartasBonus, cartasBonusPorPartida: porPartida(bn.cartasBonus), bonusCerto: bn.bonusCerto, andouNoBonusPorCarta: bn.cartasBonus ? Math.round(bn.andouNoBonus / bn.cartasBonus * 100) / 100 : null,
+    bonusDaProfessora: bn.bonusDaProfessora
+  };
+}
+/* Os bônus somados de vários cenários (pela soma das contagens, não pela média das frações). */
+function somarBonus(res) {
+  const t = { vezes: 0, semResponder: 0, sorte: 0, descanso: 0, largada: 0, soAndam: 0, vezesComSoAnda: 0, cartasBonus: 0, alunosPartidas: 0, bonusDaProfessora: 0, porTipo: {} };
+  res.forEach(r => {
+    const b = r.bonus, v = b.vezes, ap = r.partidas * r.cenario.alunos;
+    t.vezes += v; t.alunosPartidas += ap;
+    t.semResponder += Math.round(b.semResponder * v);
+    ['sorte', 'descanso', 'largada'].forEach(k => { t[k] += Math.round(b.semResponderPor[k] * v); });
+    t.soAndam += Math.round(b.soAndamPorVez * v); t.vezesComSoAnda += Math.round(b.vezesComSoAnda * v);
+    t.cartasBonus += b.cartasBonus; t.bonusDaProfessora += b.bonusDaProfessora;
+    Object.keys(b.porTipoPorPartida).forEach(s => { t.porTipo[s] = (t.porTipo[s] || 0) + b.porTipoPorPartida[s] * ap; });
+  });
+  return t;
+}
+function tabelaDosBonus(res, titulo) {
+  const pct = x => (Math.round(x * 1000) / 10).toFixed(1).replace('.', ',') + '%';
+  const dec = x => (Math.round(x * 100) / 100).toFixed(2).replace('.', ',');
+  const l = ['## ' + titulo, '',
+    '| alunos | acerto | tamanho | vezes do aluno | andou sem responder (sorte / descanso / largada) | surpresas que só andam por vez | vezes com surpresa que só anda | por partida por aluno: avança 1 / avança 2 / rola de novo / escudo / carta bônus | cartas bônus: certo / andou por carta |',
+    '|---|---|---|---|---|---|---|---|---|'];
+  res.forEach(r => {
+    const c = r.cenario, b = r.bonus, p = b.porTipoPorPartida;
+    l.push('| ' + [c.alunos, Math.round(c.acerto * 100) + '%', c.tamanho, b.vezes,
+      pct(b.semResponder) + ' (' + pct(b.semResponderPor.sorte) + ' / ' + pct(b.semResponderPor.descanso) + ' / ' + pct(b.semResponderPor.largada) + ')',
+      dec(b.soAndamPorVez), pct(b.vezesComSoAnda),
+      ['avanca1', 'avanca2', 'mais_uma', 'escudo', 'vale3'].map(s => dec(p[s] || 0)).join(' / '),
+      b.cartasBonus ? b.bonusCerto + ' de ' + b.cartasBonus + ' / ' + dec(b.andouNoBonusPorCarta) : '0'].join(' | ') + ' |');
+  });
+  const t = somarBonus(res);
+  l.push('| todos | | | ' + t.vezes + ' | ' + pct(t.semResponder / t.vezes) + ' (' + pct(t.sorte / t.vezes) + ' / ' + pct(t.descanso / t.vezes) + ' / ' + pct(t.largada / t.vezes) + ') | ' +
+    dec(t.soAndam / t.vezes) + ' | ' + pct(t.vezesComSoAnda / t.vezes) + ' | ' + ['avanca1', 'avanca2', 'mais_uma', 'escudo', 'vale3'].map(s => dec((t.porTipo[s] || 0) / t.alunosPartidas)).join(' / ') + ' | ' + t.cartasBonus + ' |');
+  return l.join('\n') + '\n';
 }
 function cenarios(opc) {
   const lista = [];
@@ -171,14 +258,14 @@ function tabela(res, titulo) {
   return l.join('\n') + '\n';
 }
 
-module.exports = { jogarPartida, rodarCenario, rodarTudo, cenarios, tabela, TAMANHOS, ACERTOS };
+module.exports = { jogarPartida, rodarCenario, rodarTudo, cenarios, tabela, tabelaDosBonus, somarBonus, SO_ANDAM, TAMANHOS, ACERTOS };
 
 if (require.main === module) {
   const arg = (nome, padrao) => { const i = process.argv.indexOf(nome); return i >= 0 ? process.argv[i + 1] : padrao; };
   const J = require(path.resolve(arg('--jogos', path.join(__dirname, '..', 'jogos.js'))));
   const inicio = Date.now();
   const res = rodarTudo(J, { partidas: Number(arg('--partidas', 1000)), semente: arg('--semente', 'ritmo') });
-  const md = tabela(res, arg('--titulo', 'Ritmo da Trilha'));
+  const md = tabela(res, arg('--titulo', 'Ritmo da Trilha')) + '\n' + tabelaDosBonus(res, 'Os bônus por vez do aluno');
   process.stdout.write(md);
   console.log('(' + ((Date.now() - inicio) / 1000).toFixed(1) + ' s)');
   if (arg('--json')) fs.writeFileSync(arg('--json'), JSON.stringify(res, null, 1));

@@ -901,16 +901,19 @@
    * Passar pela
    * largada (sem ser a chegada) dá uma surpresa. A surpresa é só coisa boa:
    * avançar 1 ou 2, mais uma rolada, escudo (a próxima casa de desafio traz
-   * carta regular, e ainda vale o dado + 2).
+   * carta regular, e ainda vale o dado + 2) e a carta bônus com pergunta
+   * (04/12/2026: acertou, anda mais 3; é a última surpresa da vez).
    *
    * A professora sempre atrás (pedido do dono, 01/12/2026), com a opção
    * `professoraAtras` ligada e a professora na partida: o dado dela é sorteado
    * só entre os valores que, no MELHOR caso (acertar, desafio, ponte), a deixam
    * pelo menos 2 casas atrás do aluno mais atrasado; sem valor que sirva, ela
-   * "tira um cochilo" e a vez passa. A surpresa dela nunca anda. O dado que a
-   * tela mostra é o que ela anda. E o aluno com a professora a 3 casas ou menos
-   * atrás dele ganha 1 casa a mais no acerto, e a surpresa dele tende às
-   * melhores. Desligada, a professora joga como todos. */
+   * "tira um cochilo" e a vez passa. A surpresa dela nunca anda (nem é a
+   * carta bônus). O dado que a tela mostra é o que ela anda. E o aluno com a
+   * professora a 3 casas ou menos atrás dele ganha 1 casa a mais no acerto, e
+   * a surpresa dele tende à carta bônus com pergunta (04/12/2026: antes
+   * tendia às que só andam, e ele andava sem responder). Desligada, a
+   * professora joga como todos. */
   var CASAS_DO_CIRCUITO = 28;
   var VOLTAS_DO_TAMANHO = { curta: 1, media: 2, longa: 3 };
   var TAMANHO_PADRAO = 'media';
@@ -963,9 +966,23 @@
     return (jogadores || []).filter(function (j) { return j.id !== professora; });
   }
   var FACES_DO_DADO = [1, 2, 3, 4, 5, 6];
-  var SURPRESAS_DO_CIRCUITO = ['avanca1', 'avanca2', 'mais_uma', 'escudo'];
-  var ANDA_DA_SURPRESA = { avanca1: 1, avanca2: 2, mais_uma: 0, escudo: 0 };
-  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 3, mais_uma: 2, escudo: 1 };
+  /* A carta bônus com pergunta (feedback da professora, 04/12/2026: "o aluno
+   * pegou muitos bônus de avançar as casas; no lugar de responder perguntas,
+   * ele só andava. Pode ter uma carta do tipo 'se acertar, avance mais três
+   * casas'"). A surpresa `vale3` abre uma carta de pergunta do monte na mesma
+   * vez: acertou, anda mais VALE_DO_BONUS (a dica tira 1); em parte, anda
+   * VALE_DO_BONUS menos A_MENOS_EM_PARTE; errou, não anda, e a carta volta 3
+   * rodadas depois. Ela não anda na hora (ANDA_DA_SURPRESA 0): o andar é o
+   * da resposta. Os pesos do sorteio: ela sai mais que as outras juntas (4 de
+   * 8), e a ajuda (a professora perto atrás) puxa para ela (5 de 9), e não
+   * mais para as que só andam. Com estes pesos as surpresas que só andam caem
+   * a menos da metade das de antes por vez do aluno (a medida está no PR e na
+   * trava testa_trilha_bonus.js), e ainda são cerca de 1 em cada 3. */
+  var SURPRESAS_DO_CIRCUITO = ['avanca1', 'avanca2', 'mais_uma', 'escudo', 'vale3'];
+  var ANDA_DA_SURPRESA = { avanca1: 1, avanca2: 2, mais_uma: 0, escudo: 0, vale3: 0 };
+  var PESO_DA_SURPRESA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 4 };
+  var PESO_DA_AJUDA = { avanca1: 1, avanca2: 1, mais_uma: 1, escudo: 1, vale3: 5 };
+  var SURPRESA_COM_PERGUNTA = 'vale3', VALE_DO_BONUS = 3;
   var FOLGA_DA_PROFESSORA = 2, PERTO_DA_PROFESSORA = 3;
   /* O ritmo: o teto de casas de uma jogada (a carta e as ajudas de +1; as
    * surpresas ficam fora), o que o desafio anda a mais que o dado e o que o
@@ -1110,16 +1127,20 @@
     var pos = e.posicoes[id], limite = limiteDaProfessora(e);
     return FACES_DO_DADO.filter(function (d) { return pos + andarNoMelhorCaso(e, pos, d) <= limite; });
   }
-  /* A surpresa: sorteada entre as boas; a da professora nunca anda; com a
-   * ajuda, as que andam mais pesam mais. */
+  /* A surpresa: sorteada entre as boas, com os pesos de PESO_DA_SURPRESA; a da
+   * professora (com a opção) nunca anda, nem é a carta bônus (que anda no
+   * acerto); com a ajuda, os pesos de PESO_DA_AJUDA. A carta bônus só sai se
+   * ela puder andar (o jogador não está na casa antes da chegada) e se houver
+   * carta para abrir. */
   function sortearSurpresa(e, id) {
     var opcoes = SURPRESAS_DO_CIRCUITO.filter(function (s) {
-      if (ehProfessoraSegura(e, id) && ANDA_DA_SURPRESA[s] !== 0) return false;
+      if (ehProfessoraSegura(e, id) && (ANDA_DA_SURPRESA[s] !== 0 || s === SURPRESA_COM_PERGUNTA)) return false;
+      if (s === SURPRESA_COM_PERGUNTA && (e.posicoes[id] >= e.meta - 1 || !proximaCarta(e))) return false;
       return !(s === 'escudo' && e.escudos[id]);
     });
     if (!opcoes.length) return null;
     var ajuda = temAjuda(e, id);
-    var pesos = opcoes.map(function (s) { return ajuda ? PESO_DA_AJUDA[s] : 1; });
+    var pesos = opcoes.map(function (s) { return (ajuda ? PESO_DA_AJUDA : PESO_DA_SURPRESA)[s]; });
     var total = pesos.reduce(function (a, b) { return a + b; }, 0), x = sorteio(e)() * total;
     for (var i = 0; i < opcoes.length; i++) { x -= pesos[i]; if (x < 0) return opcoes[i]; }
     return opcoes[opcoes.length - 1];
@@ -1138,7 +1159,10 @@
     return largadas;
   }
   /* As surpresas que o jogador ganhou (na sorte e em cada passagem pela
-   * largada), aplicadas em ordem. Devolve a lista e se ele rola de novo. */
+   * largada), aplicadas em ordem. Devolve a lista, se ele rola de novo e se
+   * saiu a carta bônus com pergunta: ela é a última surpresa da vez (as que
+   * faltavam não saem, e o andar da resposta não dá surpresa da largada), uma
+   * só por vez de jogar. */
   function aplicarSurpresas(e, id, quantas, caminho) {
     var feitas = [], maisUma = false, guarda = 0;
     while (quantas > 0 && guarda++ < 4 && e.posicoes[id] < e.meta) {
@@ -1146,13 +1170,51 @@
       var s = sortearSurpresa(e, id);
       if (!s) continue;
       feitas.push(s);
+      if (s === SURPRESA_COM_PERGUNTA) return { feitas: feitas, maisUma: maisUma, bonus: true };
       var n = ANDA_DA_SURPRESA[s];
       // a surpresa nunca completa as voltas: para na casa antes da chegada
       if (n) quantas += andarAte(e, id, Math.min(e.meta - 1, e.posicoes[id] + n), caminho, false);
       if (s === 'mais_uma') maisUma = true;
       if (s === 'escudo') e.escudos[id] = true;
     }
-    return { feitas: feitas, maisUma: maisUma };
+    return { feitas: feitas, maisUma: maisUma, bonus: false };
+  }
+  /* O que a carta bônus anda, saindo de `pos`: acertou, VALE_DO_BONUS (a dica
+   * tira 1); em parte, VALE_DO_BONUS menos A_MENOS_EM_PARTE; errou, nada.
+   * Como as outras surpresas, nunca completa as voltas: para na casa antes da
+   * chegada. É a conta que o motor anda e que a carta mostra. */
+  function valeDaCartaBonus(e, pos, resultado, dica) {
+    var base = resultado === 'certo' ? VALE_DO_BONUS - (dica ? 1 : 0) : resultado === 'em_parte' ? VALE_DO_BONUS - A_MENOS_EM_PARTE : 0;
+    return Math.max(0, Math.min(e.meta - 1 - pos, base));
+  }
+  /* Abre a carta bônus (qualquer carta, pela mesma escolha da casa sem
+   * assunto) para quem a ganhou; a vez fica com ele até responder, e a rolada
+   * a mais que ele já tinha ganhado nesta vez fica guardada na carta. */
+  function abrirCartaBonus(e, id, maisUma) {
+    var escolha = escolherCarta(e, 'bonus', null, id);
+    if (!escolha) return false;
+    e.aberta = { cartaId: escolha.cartaId, jogadorId: id, voltou: escolha.voltou, tipo: 'bonus', dado: null, escudo: false, vale: VALE_DO_BONUS };
+    if (maisUma) e.aberta.maisUma = true;
+    return true;
+  }
+  /* A resposta da carta bônus: anda o que ela vale, sem surpresa da largada
+   * (ela foi a última surpresa da vez), e a vez segue como seguiria. */
+  function responderCartaBonus(e, jog, pos, acao) {
+    if (RESULTADOS.indexOf(acao.resultado) < 0) throw erroDeJogada('RESULTADO', 'resultado inválido');
+    var a = e.aberta, res = acao.resultado, dica = !!acao.dica, cam = [];
+    var n = valeDaCartaBonus(e, pos, res, dica);
+    if (n > 0) andarAte(e, jog.id, pos + n, cam, false);
+    if (res === 'errado' && e.ajuda && jog.id !== e.professora) e.ajudas[a.cartaId] = jog.id;
+    else if (e.ajudas) delete e.ajudas[a.cartaId];
+    var reg = { cartaId: a.cartaId, jogadorId: jog.id, resultado: res, dica: dica, andou: e.posicoes[jog.id] - pos, rodada: e.rodada, dado: null, casa: 'bonus' };
+    if (acao.resposta !== undefined) reg.resposta = acao.resposta;
+    if (acao.em) reg.em = acao.em;
+    e.registros.push(reg);
+    if (res === 'errado') e.voltam.push({ cartaId: a.cartaId, naRodada: e.rodada + VOLTA_EM_RODADAS });
+    e.lance = { jogadorId: jog.id, de: pos, caminho: cam, surpresas: [], casa: 'bonus', dado: null, ponte: false };
+    e.aberta = null;
+    e.dado = null;
+    return fimOuProxima(e, jog.id, !!a.maisUma);
   }
   /* A carta da casa: primeiro as que voltam (já na hora), depois o monte; a
    * que casa com a casa (o assunto, o nível do desafio) vem antes. */
@@ -1258,9 +1320,12 @@
       e.lance = { jogadorId: jog.id, de: pos, caminho: caminho, surpresas: s.feitas, casa: d.tipo, dado: d.valor };
       if (s.feitas.length) e.surpresa = { tipo: s.feitas[s.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
       e.dado = null;
+      // a carta bônus com pergunta: a vez fica com ele até responder
+      if (s.bonus && abrirCartaBonus(e, jog.id, s.maisUma)) return e;
       return fimOuProxima(e, jog.id, s.maisUma);
     }
     if (acao.tipo === 'responder' && e.aberta && e.aberta.tipo === 'duelo') return responderDuelo(e, jog, pos, acao);
+    if (acao.tipo === 'responder' && e.aberta && e.aberta.tipo === 'bonus') return responderCartaBonus(e, jog, pos, acao);
     if (acao.tipo === 'responder') {
       if (!e.aberta) throw erroDeJogada('SEM_CARTA', 'nenhuma carta aberta');
       if (RESULTADOS.indexOf(acao.resultado) < 0) throw erroDeJogada('RESULTADO', 'resultado inválido');
@@ -1313,6 +1378,7 @@
       if (sp.feitas.length) e.surpresa = { tipo: sp.feitas[sp.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
       e.aberta = null;
       e.dado = null;
+      if (sp.bonus && abrirCartaBonus(e, jog.id, sp.maisUma)) return e;
       return fimOuProxima(e, jog.id, sp.maisUma);
     }
     throw erroDeJogada('ACAO', 'ação desconhecida: ' + acao.tipo);
@@ -1360,6 +1426,7 @@
     if (sp.feitas.length) e.surpresa = { tipo: sp.feitas[sp.feitas.length - 1], casa: casaDaPosicao(e, e.posicoes[jog.id]), jogadorId: jog.id };
     e.aberta = null;
     e.dado = null;
+    if (sp.bonus && abrirCartaBonus(e, jog.id, sp.maisUma)) return e;
     return fimOuProxima(e, jog.id, sp.maisUma);
   }
 
@@ -1854,6 +1921,9 @@
     // J4: o dado e o circuito
     CASAS_DO_CIRCUITO: CASAS_DO_CIRCUITO, VOLTAS_DO_TAMANHO: VOLTAS_DO_TAMANHO, TAMANHO_PADRAO: TAMANHO_PADRAO, TIPOS_DE_CASA: TIPOS_DE_CASA,
     MINIMO_DO_TIPO: MINIMO_DO_TIPO, SURPRESAS_DO_CIRCUITO: SURPRESAS_DO_CIRCUITO, ANDA_DA_SURPRESA: ANDA_DA_SURPRESA,
+    // a carta bônus com pergunta (04/12/2026): os pesos do sorteio e o que ela vale, a mesma conta no motor e na carta
+    PESO_DA_SURPRESA: PESO_DA_SURPRESA, PESO_DA_AJUDA: PESO_DA_AJUDA, SURPRESA_COM_PERGUNTA: SURPRESA_COM_PERGUNTA, VALE_DO_BONUS: VALE_DO_BONUS,
+    valeDaCartaBonus: valeDaCartaBonus,
     FOLGA_DA_PROFESSORA: FOLGA_DA_PROFESSORA, PERTO_DA_PROFESSORA: PERTO_DA_PROFESSORA,
     casasDoCircuito: casasDoCircuito, tipoNaPosicao: tipoNaPosicao, casaDaPosicao: casaDaPosicao, voltaDaPosicao: voltaDaPosicao,
     CORES_DE_ASSUNTO: CORES_DE_ASSUNTO, assuntosDaCor: assuntosDaCor,

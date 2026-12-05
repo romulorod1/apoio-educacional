@@ -281,6 +281,8 @@ async function responderCerto(pag, c) {
 const vezPronta = (pag, ms) => esperar('a vez seguinte', () => pag.evaluate(() => {
   const f = document.getElementById('modal-jogo-fim');
   if (f && f.classList.contains('aberto')) return 'fim';
+  // a carta bônus com pergunta (04/12/2026): a vez segue com a pergunta aberta, e quem joga responde
+  if (document.querySelector('#jt-carta #jt-selo-bonus')) return 'bonus';
   const b = document.querySelector('#jt-rolar');
   return b && !b.disabled ? 'vez' : null;
 }), Boolean, ms || 10000);
@@ -322,11 +324,13 @@ const peao = (pag, k) => pag.evaluate(i => {
       else { e = Jogos.jogar(e, { tipo: 'virar' }); if (e.fim) break; e = Jogos.jogar(e, { tipo: 'responder', resultado: 'certo' }); }
       if (e.lance.ponte) visto.add('ponte');
       if ((e.lance.caminho || []).some(p => !p.voa && p.casa % 28 === 0 && p.casa < e.meta) && e.lance.surpresas.length) visto.add('largada');
+      // a carta bônus com pergunta (04/12/2026): abre na mesma vez, e a Ana acerta
+      if (!e.fim && e.aberta && e.aberta.tipo === 'bonus') { visto.add('bonus'); e = Jogos.jogar(e, { tipo: 'responder', resultado: 'certo' }); }
     }
     return { visto: Array.from(visto).sort(), fim: e.fim };
   })();
-  conf('no motor, a semente ' + SEMENTE + ' passa pelo desafio, pelo atalho com a ponte, pela sorte, pelo descanso, pela largada e pelo cochilo, e a Ana completa as voltas',
-    [['cochilo', 'desafio', 'atalho', 'ponte', 'sorte', 'descanso', 'largada'].filter(x => roteiro.visto.indexOf(x) < 0), roteiro.fim && roteiro.fim.motivo, roteiro.fim && roteiro.fim.vencedor],
+  conf('no motor, a semente ' + SEMENTE + ' passa pelo desafio, pelo atalho com a ponte, pela sorte, pelo descanso, pela largada, pela carta bônus e pelo cochilo, e a Ana completa as voltas',
+    [['cochilo', 'desafio', 'atalho', 'ponte', 'sorte', 'descanso', 'largada', 'bonus'].filter(x => roteiro.visto.indexOf(x) < 0), roteiro.fim && roteiro.fim.motivo, roteiro.fim && roteiro.fim.vencedor],
     [[], 'chegada', ALUNO]);
 
   await amb.subir();
@@ -408,7 +412,7 @@ const peao = (pag, k) => pag.evaluate(i => {
 
   // ====================================================================
   secao('3. A partida média inteira, com a semente fixa');
-  const visto = new Set(), mostrado = [], profPerto = [], somDesligado = [], tocou = [], valeODado = [];
+  const visto = new Set(), mostrado = [], profPerto = [], somDesligado = [], tocou = [], valeODado = [], valeDoBonus = [];
   const casas = k => k + (k === 1 ? ' casa' : ' casas');
   let n = 0, pulou = null, reduzido = null, fim = null;
   while (n++ < 60) {
@@ -494,7 +498,18 @@ const peao = (pag, k) => pag.evaluate(i => {
       await pag.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
     }
     if (n === 7 && !reduzido) reduzido = 'esperando';
-    const r = await vezPronta(pag, 12000);
+    let r = await vezPronta(pag, 12000);
+    // a carta bônus (04/12/2026): a pergunta abre na mesma vez; ela vale o que o motor anda, e a Ana acerta
+    if (r.ok && r.valor === 'bonus') {
+      visto.add('bonus');
+      const eb = (await partida(pag)).estado, idB = await attr(pag, '#jt-carta', 'data-carta');
+      valeDoBonus.push([await texto(pag, '#jt-premio'), 'Vale mais ' + casas(Jogos.valeDaCartaBonus(eb, eb.posicoes[eb.aberta.jogadorId], 'certo', false)), eb.aberta.jogadorId]);
+      const antesB = eb.posicoes[eb.aberta.jogadorId];
+      await responderCerto(pag, PORID[idB]);
+      r = await vezPronta(pag, 12000);
+      const depoisB = (await partida(pag)).estado;
+      valeDoBonus[valeDoBonus.length - 1].push(depoisB.posicoes[eb.aberta.jogadorId] - antesB);
+    }
     if (!r.ok) throw new Error('a vez não voltou depois da jogada ' + n);
     if (n > 3) tocou.push(await pag.evaluate(() => window.__notas) - notasPasso);
     const agora = (await partida(pag)).estado;
@@ -517,8 +532,10 @@ const peao = (pag, k) => pag.evaluate(i => {
     mostrado.length > 8 && mostrado.every(m => m[0] === m[1]), '--envenenado-tela-mostra-outro');
   conf('a carta da casa de assunto (e da chegada) vale o dado, com o +1 da professora perto (' + valeODado.length + ' cartas; diferentes: ' +
     (valeODado.filter(v => v[0] !== v[1]).map(v => v.join(' em vez de ')).join('; ') || 'nenhuma') + ')', valeODado.length > 5 && valeODado.every(v => v[0] === v[1]), true);
-  conf('a partida passou pelo desafio, pelo atalho com a ponte, pela sorte, pelo descanso, pela surpresa da largada e pelo cochilo',
-    ['cochilo', 'desafio', 'atalho', 'ponte', 'sorte', 'descanso', 'largada'].filter(x => !visto.has(x)), []);
+  conf('a partida passou pelo desafio, pelo atalho com a ponte, pela sorte, pelo descanso, pela surpresa da largada, pela carta bônus e pelo cochilo',
+    ['cochilo', 'desafio', 'atalho', 'ponte', 'sorte', 'descanso', 'largada', 'bonus'].filter(x => !visto.has(x)), []);
+  conf('a carta bônus diz o que vale e o acerto anda isso (' + JSON.stringify(valeDoBonus) + ')',
+    valeDoBonus.length > 0 && valeDoBonus.every(v => v[0] === v[1] && v[2] === ALUNO && 'Vale mais ' + casas(v[3]) === v[0]), true);
   conf('a professora ficou sempre pelo menos 2 casas atrás da Ana (' + profPerto.length + ' jogadas dela medidas)', profPerto.length > 0 && profPerto.every(d => d >= 2), true);
   conf('desligado, rolar o dado não toca nada (' + somDesligado.join(', ') + ' notas)', somDesligado.length > 0 && somDesligado.every(x => x === 0), true);
   conf('ligado, as jogadas tocam (os passos, o acerto, a sorte: ' + tocou.reduce((a, b) => a + b, 0) + ' notas)', tocou.reduce((a, b) => a + b, 0) > 10, true);
