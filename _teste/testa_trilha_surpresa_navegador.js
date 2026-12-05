@@ -339,8 +339,9 @@ const tocar = pag => pag.mouse.click(640, 400);
   const b0 = await carta(pag), pergNoVerso = await perguntaAberta();
   const balaoNoVerso = await pag.evaluate(() => (document.getElementById('jt-balao') || {}).textContent || '');
   conf('com o "?" à vista, o balão (a linha de status) não conta o prêmio antes da carta (' + balaoNoVerso + ')', /bônus/i.test(balaoNoVerso), false);
-  prop('com a carta-surpresa ainda no "?", a pergunta não abriu (a carta vem antes: ' + JSON.stringify(pergNoVerso) + ')', !pergNoVerso && !b0.virada, '--envenenado-bonus-abre-antes-da-carta');
-  await tocarNaCarta();
+  prop('com a carta-surpresa ainda no "?", a pergunta não abriu (a carta vem antes: ' + JSON.stringify(pergNoVerso) + ')', !pergNoVerso, '--envenenado-bonus-abre-antes-da-carta');
+  // o toque vira a carta (a que já virou sozinha, como no veneno carta-vira-na-hora, não leva toque: ele a fecharia)
+  if (b0 && !b0.virada) await tocarNaCarta();
   await esperar('a carta bônus virou', () => carta(pag).then(c => !!(c && c.fase === 'mostra')), Boolean, 3000);
   const b1 = await carta(pag);
   const subB = await pag.evaluate(() => (document.querySelector('#jt-surpresa .jt-sp-sub') || {}).textContent || '');
