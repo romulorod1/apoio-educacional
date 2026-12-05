@@ -62,7 +62,11 @@ const desconhecidos = process.argv.filter(a => /^--envenenado-/.test(a) && !VENE
 const SO_ANDAM_CONTAS = 4923, VEZES_CONTAS = 32113;   // 0,1533 por vez (medido em 04/12/2026)
 const SO_ANDAM_DE_ORIGIN = SO_ANDAM_CONTAS / VEZES_CONTAS;
 const FRACAO_MAXIMA = 0.5, FRACAO_MINIMA = 0.2;
-const PARTIDAS = 250, SEMENTE = 'trava-bonus';
+/* Os venenos rodam com 60 partidas por cenário (o portão rápido tem 15 minutos
+ * na CI): o lado que eles quebram fica longe do limite (os pesos de origin
+ * dão 1,00 da medida contra o teto de 0,50; sem surpresa, 0 contra o piso de
+ * 0,20), e a medida normal é a de 250, a mesma de SO_ANDAM_DE_ORIGIN. */
+const PARTIDAS = MODO ? 60 : 250, SEMENTE = 'trava-bonus';
 
 let passes = 0, falhas = 0;
 const vistos = [];
@@ -105,7 +109,7 @@ const soAndam = t.soAndam / t.vezes;
 console.log('   surpresas que só andam: ' + t.soAndam + ' em ' + t.vezes + ' vezes do aluno (' + soAndam.toFixed(4) + ' por vez); origin/main: ' + SO_ANDAM_CONTAS + ' em ' + VEZES_CONTAS +
   ' (' + SO_ANDAM_DE_ORIGIN.toFixed(4) + '); a razão: ' + (soAndam / SO_ANDAM_DE_ORIGIN).toFixed(3));
 /* O instrumento vê: o simulador contou vezes e surpresas (um zero de instrumento passaria no lado "demais"). */
-conf('os 6 cenários rodaram e o simulador viu as vezes do aluno', [res.length, t.vezes > 20000], [6, true]);
+conf('os 6 cenários rodaram e o simulador viu as vezes do aluno', [res.length, t.vezes > PARTIDAS * 60], [6, true]);
 /* bônus demais */
 lado('demais', 'as surpresas que só andam caem pelo menos a ' + Math.round(FRACAO_MAXIMA * 100) + '% da medida de origin/main (' + soAndam.toFixed(4) + ' contra no máximo ' +
   (FRACAO_MAXIMA * SO_ANDAM_DE_ORIGIN).toFixed(4) + ' por vez)', soAndam <= FRACAO_MAXIMA * SO_ANDAM_DE_ORIGIN);
