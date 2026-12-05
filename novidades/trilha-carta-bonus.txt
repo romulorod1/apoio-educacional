@@ -1,3 +1,4 @@
 Na Trilha, com a professora sempre atrás, os bônus que só fazem andar saem bem menos, e entrou a carta bônus: "se acertar, avança mais 3 casas".
 # A carta bônus abre uma pergunta do baralho na mesma vez: em parte anda 2, errou não anda e a carta volta 3 rodadas depois; a dica tira 1.
-# Medida com o simulador: as surpresas que só andam caíram de 0,153 para 0,070 por vez do aluno; a trava testa_trilha_bonus.js segura isso.
+# Medida com o simulador: as surpresas que só andam caíram de 0,153 para 0,068 por vez do aluno; a trava testa_trilha_bonus.js segura isso.
+# A carta bônus só sai onde as 3 casas cabem antes da chegada, e não consome a ajuda entre alunos (revisão adversarial).
