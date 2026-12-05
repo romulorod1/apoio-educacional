@@ -805,9 +805,9 @@ conf('as partidas passam pela ponte, pela sorte e pelo descanso', [tot.ponteVist
  * tira 1, em parte 2, errou nada), nunca completa as voltas, é a última
  * surpresa da vez (uma só) e a carta errada volta 3 rodadas depois. */
 prop('a carta bônus anda a conta do texto, refeita do zero (' + tot.bonusVisto + ' cartas, ' + tot.bonusCerto + ' acertadas, ' + tot.bonusNaPorta + ' perto da chegada; ' + tot.bonusConta + ' fora)',
-  tot.bonusVisto > 100 && tot.bonusCerto > 50 && tot.bonusNaPorta > 0 && tot.bonusConta === 0, ['--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence', '--envenenado-bonus-dica-de-graca']);
+  tot.bonusVisto > 100 && tot.bonusCerto > 50 && tot.bonusNaPorta > 0 && tot.bonusConta === 0, ['--envenenado-bonus-sem-pergunta', '--envenenado-em-parte-igual-acerto', '--envenenado-bonus-vence', '--envenenado-bonus-dica-de-graca']);
 prop('a carta bônus abre na vez de quem a ganhou, é a última e única surpresa da vez, e a errada volta (' + tot.bonusFora + ' fora, ' + tot.bonusEmSeguida + ' em seguida)',
-  tot.bonusFora === 0 && tot.bonusEmSeguida === 0, ['--envenenado-bonus-em-seguida', '--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence']);
+  tot.bonusFora === 0 && tot.bonusEmSeguida === 0, ['--envenenado-bonus-em-seguida', '--envenenado-volta-na-hora', '--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence']);
 prop('o teto: sem as surpresas, nenhuma jogada anda mais que 8 casas (a maior: ' + tot.tetoMax + '; ' + tot.tetoNoTeto + ' jogadas no teto, ' + tot.tetoFora + ' acima)',
   tot.tetoFora === 0 && tot.tetoMax === TETO_ESCRITO && tot.tetoNoTeto > 20, ['--envenenado-sem-teto', '--envenenado-dado-mostra-outro', '--envenenado-bonus-sem-pergunta']);
 prop('as constantes do ritmo são as que os textos da tela dizem (' + JSON.stringify([J.TETO_DA_JOGADA, J.A_MAIS_NO_DESAFIO, J.A_MENOS_EM_PARTE]) + ')',
@@ -994,7 +994,7 @@ for (let i = 0; i < 60; i++) {
 prop('a surpresa da professora com a opção é só das que não andam, e nunca a carta bônus (' + Array.from(new Set(sorteProf)).sort().join(', ') + ')',
   sorteProf.every(s => J.ANDA_DA_SURPRESA[s] === 0 && s !== 'vale3'), '--envenenado-bonus-para-professora');
 prop('e nas 500 partidas com a opção, a professora nunca recebeu a carta bônus (' + bonusProf + '), os alunos receberam (' + bonusAlunoComProf + ') e ela andou a conta do texto (' + bonusForaProf + ' fora)',
-  bonusProf === 0 && bonusAlunoComProf > 100 && bonusForaProf === 0, ['--envenenado-bonus-para-professora', '--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence', '--envenenado-bonus-dica-de-graca', '--envenenado-bonus-em-seguida']);
+  bonusProf === 0 && bonusAlunoComProf > 100 && bonusForaProf === 0, ['--envenenado-bonus-para-professora', '--envenenado-em-parte-igual-acerto', '--envenenado-volta-na-hora', '--envenenado-bonus-sem-pergunta', '--envenenado-bonus-vence', '--envenenado-bonus-dica-de-graca', '--envenenado-bonus-em-seguida']);
 /* A surpresa do aluno com a ajuda (a professora perto atrás) tende à carta
  * bônus com pergunta, e não mais às que só andam (04/12/2026: "no lugar de
  * responder perguntas, ele só andava"). Os pesos escritos aqui do texto: sem
@@ -1529,11 +1529,12 @@ secao('14. A carta bônus com pergunta (feedback da professora, 04/12/2026)');
     const emParte = J.jogar(ab, { tipo: 'responder', resultado: 'em_parte' });
     conf('em parte: anda 3 menos 1', emParte.posicoes.a - de, 3 - J.A_MENOS_EM_PARTE);
     const errou = J.jogar(ab, { tipo: 'responder', resultado: 'errado' });
-    conf('errou: não anda, e a carta volta 3 rodadas depois', [errou.posicoes.a - de, errou.voltam.some(v => v.cartaId === ab.aberta.cartaId && v.naRodada === ab.rodada + 3), errou.vez], [0, true, 1]);
+    prop('errou: não anda, e a carta volta 3 rodadas depois',
+      JSON.stringify([errou.posicoes.a - de, errou.voltam.some(v => v.cartaId === ab.aberta.cartaId && v.naRodada === ab.rodada + 3), errou.vez]) === '[0,true,1]', '--envenenado-volta-na-hora');
     const comDica = J.jogar(ab, { tipo: 'responder', resultado: 'certo', dica: true });
     prop('com a dica, o acerto anda 3 menos 1 (' + (comDica.posicoes.a - de) + ')', comDica.posicoes.a - de === 2, '--envenenado-bonus-dica-de-graca');
     prop('o motor e a carta dizem a mesma conta (valeDaCartaBonus: certo 3, com dica 2, em parte 2, errado 0)',
-      JSON.stringify([J.valeDaCartaBonus(ab, de, 'certo', false), J.valeDaCartaBonus(ab, de, 'certo', true), J.valeDaCartaBonus(ab, de, 'em_parte', false), J.valeDaCartaBonus(ab, de, 'errado', false), J.VALE_DO_BONUS]) === '[3,2,2,0,3]', '--envenenado-bonus-dica-de-graca');
+      JSON.stringify([J.valeDaCartaBonus(ab, de, 'certo', false), J.valeDaCartaBonus(ab, de, 'certo', true), J.valeDaCartaBonus(ab, de, 'em_parte', false), J.valeDaCartaBonus(ab, de, 'errado', false), J.VALE_DO_BONUS]) === '[3,2,2,0,3]', ['--envenenado-bonus-dica-de-graca', '--envenenado-em-parte-igual-acerto']);
     let erroRolar = '';
     try { J.jogar(ab, { tipo: 'rolar' }); } catch (x) { erroRolar = x.codigo; }
     conf('com a carta bônus aberta, não se rola o dado', erroRolar, 'JA_ROLOU');
@@ -1590,7 +1591,7 @@ secao('14. A carta bônus com pergunta (feedback da professora, 04/12/2026)');
     if (sp[0] === 'vale3') { comBonusPrimeiro++; if (sp.length > 1) depoisDoBonus++; }
   }
   prop('uma só por vez: das 400 jogadas com duas surpresas ganhas (a largada e a sorte), ' + comBonusPrimeiro + ' tiveram a carta bônus primeiro, e nenhuma teve outra depois dela (' + depoisDoBonus + '); ' + duas + ' tiveram as duas',
-    comBonusPrimeiro > 30 && depoisDoBonus === 0 && duas > 100, ['--envenenado-bonus-em-seguida', '--envenenado-bonus-sem-pergunta']);
+    comBonusPrimeiro > 30 && depoisDoBonus === 0 && duas > 100, ['--envenenado-bonus-em-seguida', '--envenenado-largada-sem-surpresa', '--envenenado-bonus-sem-pergunta']);
   /* A partida guardada antes (o formato de origin/main: sem a carta bônus, com a
    * carta da casa aberta no meio, o escudo e a surpresa de antes) abre e joga até o fim. */
   let velhaB = JSON.parse(JSON.stringify(base14));
@@ -1605,7 +1606,7 @@ secao('14. A carta bônus com pergunta (feedback da professora, 04/12/2026)');
     Array.from({ length: 30 }, (_, i) => 'k' + (i + 12)).forEach(id => { e.cartas[id] = { a: 0, n: 'regular', t: 'alternativas' }; });
     try {
       e = J.jogar(e, { tipo: 'responder', resultado: 'certo' });
-      for (let k = 0; k < 300 && !e.fim; k++) {
+      for (let k = 0; k < 800 && !e.fim; k++) {
         if (e.aberta && e.aberta.tipo === 'bonus') { bonusB++; e = J.jogar(e, { tipo: 'responder', resultado: k % 4 ? 'certo' : 'errado' }); jogadasB++; continue; }
         e = J.jogar(e, { tipo: 'rolar' });
         if (e.fim || (e.lance && e.lance.cochilo)) continue;
@@ -1616,7 +1617,7 @@ secao('14. A carta bônus com pergunta (feedback da professora, 04/12/2026)');
     } catch (x) { quebrouB = x.codigo || x.message; }
   }
   prop('a partida guardada antes (com a carta da casa aberta, o escudo e a surpresa de antes) abre e joga até o fim: ' + jogadasB + ' jogadas, ' + bonusB + ' cartas bônus, erro ' + (quebrouB || 'nenhum'),
-    !quebrouB && jogadasB > 300 && bonusB > 5, '--envenenado-bonus-sem-pergunta');
+    !quebrouB && jogadasB > 300 && bonusB > 5, ['--envenenado-bonus-sem-pergunta', '--envenenado-duelo-com-1-aluno', '--envenenado-dado-fora']);
 }
 
 // ====================================================================
