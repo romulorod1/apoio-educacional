@@ -96,7 +96,8 @@ jobs:
       (github.event.action == 'labeled' && github.event.label.name == 'pronto') ||
       (github.event.action == 'opened' && !contains(github.event.pull_request.labels.*.name, 'pronto'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 15 min cortava: a main de 03/12 já levava 13m51s, e o PR #273 (a trava dos bônus da Trilha) soma cerca de 2 min
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
