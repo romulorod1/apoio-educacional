@@ -1,6 +1,6 @@
 # Jogo da Memória: o motor (F1)
 
-**Estado (10/12/2026):** motor puro em `memoria.js`, sem tela. Prova: `node _teste/testa_memoria.js` (a inteira), `--rapido` (poucas sementes) e `--todos-os-venenos` (cada veneno do código no seu processo).
+**Estado (11/12/2026):** motor puro em `memoria.js` (F1, 10/12/2026), com a tela da F4 por cima (`05-IMPLEMENTACAO.md`). Consertos de 11/12/2026 no `8bcf551`: o ponto de milhar a partir de 1.000, os números do enunciado como leituras e a busca exata sobre todas as tentativas (seção "A regra de integridade"). Prova: `node _teste/testa_memoria.js` (a inteira, mais de 10 minutos), `--rapido` (poucas sementes, a que vai no portão) e `--todos-os-venenos` (cada veneno do código no seu processo, cerca de 260 s).
 
 ## API
 
@@ -14,7 +14,7 @@
 | `conferirTabuleiro(tab)` | a lista de problemas (`{ codigo, texto, cartas }`), vazia se ele vale |
 | `novaPartida({ tabuleiro, jogadores: [{ id, nome, papel }], dicas, espiadaMs, inicio })` | a partida; recusa tabuleiro que não passa na conferência |
 | `jogar(estado, acao)` | `virar` (com `carta` e `em`), `esconder`, `dica`, `encerrar`; não muda o estado recebido; recusa com `codigo`: `MESMA_CARTA`, `DUAS_VIRADAS`, `CARTA_ACHADA`, `ACABOU`, `ACAO`, `NADA_A_ESCONDER`, `SEM_DICA`, `CARTA_DESCONHECIDA` |
-| `resumoDaPartida(estado)` | pares, tentativas, referência de memória perfeita, erros de memória, duração, tópicos (títulos do banco), vistas por par, até 3 pares que pediram mais tentativas, o aviso e o texto do relato |
+| `resumoDaPartida(estado)` | pares, tentativas, referência de memória perfeita, erros de memória, duração, tópicos (títulos do banco), vistas por par, até 3 pares que pediram mais tentativas, o aviso e o texto do relato. A linha Temas do resumo na tela não usa os títulos do banco: usa o `tema` de cada família na mesa, o nome do botão que a professora marcou (`7a905f5`) |
 | `recomendacao({ ano, ultimas })` | a configuração inicial do ano e uma sugestão só em texto; nada muda sozinho |
 | `chaveDaFace`, `leiturasDaFace`, `descreverFace`, `superficie` | a chave canônica, as leituras plausíveis, a face em palavras (relato e leitor de tela) e o atalho de superfície |
 
@@ -47,11 +47,12 @@ A tabuada aceita `tabuadas: [6, 7, 8]` (de 2 a 10): níveis 1 e 2 são a multipl
 ## A regra de integridade
 
 - **Chave canônica** calculada da face: dimensão mais valor exato, em inteiros (`n:3/4`, `tempo:60` em minutos, `cap:1000` em mL, `massa:1000` em g, `comp:100` em cm, `vol:24`, `hora:510`, `solido:cubo`). Duas cartas são par **se e somente se** as chaves são iguais; o id do par é só etiqueta.
-- **Leituras plausíveis**: a chave, a magnitude ingênua do número à vista ("60 min" e "6 × 10" leem 60; "1 L" e "1 km" leem 1), o cubo que também é bloco retangular e o relógio com os ponteiros trocados (3:00 lido como 12:15). Nenhuma leitura pode ligar cartas de pares diferentes.
+- **Leituras plausíveis**: a chave, a magnitude ingênua do número à vista ("60 min" e "6 × 10" leem 60; "1 L" e "1 km" leem 1), o cubo que também é bloco retangular e o relógio com os ponteiros trocados (3:00 lido como 12:15). Desde `8bcf551`, **os números escritos num problema também são leituras**: "16 figurinhas divididas entre 4 amigos" lê 16 e 4, e por isso não divide a mesa com a carta "16" nem com "4 × 4" (veneno com controle positivo na prova). Nenhuma leitura pode ligar cartas de pares diferentes.
 - **Tabuleiro válido**: cada chave em exatamente 2 cartas; faces do par com representações diferentes; nenhuma face nem texto repetido; nenhuma leitura ambígua; famílias, tópicos, tabuadas e nível dentro do pedido; número de cartas igual ao pedido; no máximo 2 cartas de problema (calcular rouba a memória das posições); nenhum par de superfície no nível 3; concluível.
 - **Nível 3 sem atalho de superfície**: o par que se resolve pelos algarismos ("0,35" com "35%", "3/10" com "0,3") vem marcado `superficie: true` e só sai nos níveis 1 e 2. No 3: "7/20" com "0,35", "3/5" com "60%".
-- **Números** no formato da escola: vírgula decimal, ponto de milhar só a partir de 10.000 nas contas; nas medidas, "1.000 mL" como no material. O sinal de menos é o da matemática (U+2212), não travessão.
+- **Números** no formato da escola: vírgula decimal e ponto de milhar a partir de 1.000, igual em conta, resultado, medida e enunciado ("1.000 − 290", "1.000 mL"). Até `8bcf551` a conta só levava ponto acima de 9.999, e "1000 − 290" divergia de "8.000 mL" (achado da amostra de 12 tabuleiros conferida à mão pela coordenação). O sinal de menos é o da matemática (U+2212), não travessão.
 - **Capacidade**: as voltas e, se não chegam a 12, a busca exata pelo maior conjunto sem ficha em comum (guardada por seleção). A prova confere que nenhuma busca bate no limite.
+- **Montar abaixo da capacidade nunca falha**: `montarTabuleiro` tenta as voltas até 8 vezes e, se não basta, faz a busca exata sobre os candidatos de **todas** as tentativas, com as famílias intercaladas. Até `8bcf551` a busca olhava só os candidatos da última tentativa, e a prova inteira achou `comprimento_6` com `problemas_5` em 8 pares caindo em `poucos_pares` em 32 de 500 sementes (6,4%), com a capacidade dizendo que cabiam; depois do conserto, 0 de 2.000.
 - **Referência do acaso**: com memória perfeita, 6 pares dão cerca de 9,2 tentativas (conta exata por estados; a prova confere com 3.000 partidas simuladas). O relato nunca transforma tentativas em nota. A sugestão de subir usa folga de 30% sobre a referência, a de descer começa em 2,2 vezes, e nenhuma sugestão chega ao nível 3 com 10 ou 12 pares (`montarTabuleiro` aceita se ela pedir).
 
 ## O que a prova cobre
@@ -60,7 +61,8 @@ O segundo cálculo da prova não usa o motor: frações em BigInt, unidades em o
 
 ## O que ficou de fora, e por quê
 
-- **A tela** (F2 em diante): o motor só descreve as faces.
+- **A tela**: o motor só descreve as faces; o desenho é da F4 (`05-IMPLEMENTACAO.md`).
+- **Pares de baralho (tipo `pares`) como segunda fonte**, para as outras matérias: a decisão 6 do plano deixou para depois do núcleo, e não entrou.
 - **Divisão com resto** (MAT04-04): a carta de resultado teria duas partes; só a divisão exata entrou.
 - **Frações em conta** (MAT06-06, "1/4 + 2/4"): a face de conta lê um número de cada lado; fica para quando a tela desenhar fração empilhada dentro da conta.
 - **Nível pelo conteúdo**: o conferidor confia no nível que a carta declara (confere que a família tem o nível e que ele cabe no pedido), não recalcula o nível pela face.

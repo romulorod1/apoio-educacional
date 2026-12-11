@@ -8,14 +8,15 @@ Ponto de entrada da documentação dos jogos pedagógicos. Comece pela skill rot
 | saber o que vem, em P0 a P3, e as decisões abertas | `ROADMAP.md` |
 | entender o produto, o público e as restrições | `PROJECT_CONTEXT.md` |
 | ver as decisões e por quê | `DECISIONS.md` |
-| as lições do ciclo da Trilha, com fato e inferência separados | `knowledge/LICOES-DO-CICLO.md` |
+| as lições do ciclo da Trilha e do Jogo da Memória, com fato e inferência separados | `knowledge/LICOES-DO-CICLO.md` |
 | o caso da Trilha (revisão do tabuleiro, mundo de aventura, game polish, auditoria pedagógica, checklist no aparelho) | `games/trilha-de-cartas/README.md` |
+| o Jogo da Memória (Clareira dos Vagalumes): pesquisa, conceitos, especificação, motor, implementação, provas, playtest | `games/jogo-da-memoria/README.md` |
 | o baseline de qualidade e o "depois" da auditoria | `quality-benchmarks/trilha-de-cartas/BASELINE.md` |
-| rejogabilidade, expansão da Trilha, famílias de jogos, mecânicas pedagógicas | `research/README.md` |
+| rejogabilidade, expansão da Trilha, famílias de jogos, mecânicas pedagógicas, memória e associação | `research/README.md` |
 | a arquitetura dos jogos e o reuso (mundos, personagens, outras famílias) | `architecture/DIAGNOSTICO.md`, `architecture/REUSO-MUNDOS-E-PERSONAGENS.md`, `architecture/REUSO-OUTRAS-FAMILIAS.md` |
 | o sistema visual dos jogos | `design-system/` (ART_DIRECTION, TOKENS, COMPONENTS, GAME_FEEL, ASSET_MANIFEST) |
 | fontes, referências e skills externas | `knowledge/SOURCES.md`, `references/INDEX.md`, `knowledge/EXTERNAL_SKILLS.md`; as fontes R01 a R37 da pesquisa estão em `research/REPLAYABILITY.md`, seção 2 |
-| as skills próprias | `skills/` (9 skills no formato SKILL.md com frontmatter `name` e `description`, a `nw-replayability` desde 03/12/2026) |
+| as skills próprias | `skills/` (15 skills no formato SKILL.md com frontmatter `name` e `description`; a `nw-replayability` desde 03/12/2026; as seis do Jogo da Memória desde 11/12/2026: `nw-memory-game-design`, `nw-educational-matching`, `nw-math-pair-validation`, `nw-card-interaction`, `nw-card-animation`, `nw-adaptive-difficulty`) |
 | começar um jogo novo, revisar uma tela, testar com a professora | `templates/` |
 
 ## Fonte canônica
@@ -37,6 +38,8 @@ node _teste/_valida_mundo.js prints|gravar|medir|longa <pasta> ...        (o mun
 node docs/game-studio/architecture/ferramentas/medir_acoplamento.js        (medidas da arquitetura, sem navegador)
 node docs/game-studio/architecture/prova-de-conceito/confere_mundo.js      (prova de conceito; na main f958ee9 reprova as placas, ver ROADMAP P0.1)
 python -X utf8 docs/game-studio/research/mockups/gerar_mockups.py
+node _teste/_prints_memoria.js --saida <pasta>                             (o Jogo da Memória: prints, webm e varredura de sobreposição)
+node docs/game-studio/research/simula_memoria.js                          (a referência de tentativas com memória perfeita)
 python -X utf8 docs/game-studio/games/trilha-de-cartas/playtest/gerar_ficha.py <pasta-fora-do-repositório>
 ```
 
