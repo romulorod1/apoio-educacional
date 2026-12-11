@@ -40189,6 +40189,8 @@
   var NIVEIS_DA_MEMORIA = [[1, 'Primeiros passos'], [2, 'Do ano'], [3, 'Desafio']];
   var QUEM_JOGA_NA_MEMORIA = [['sozinho', 'Sozinho'], ['professora', 'Com a professora'], ['convidado', 'Com um convidado']];
   var FRASES_DO_PAR = ['Valem o mesmo.', 'Fechou.', 'Essa você guardou bem.', 'Mais uma acesa.'];
+  /* O par errado: as duas informações em toda frase (não é par; guarde onde estão), sem explicar a conta, porque na memória errar o par é acaso. */
+  var FRASES_DO_ERRO = ['Não é par. Guarde onde elas estão.', 'Não é par. Lembre onde cada uma ficou.', 'Não é par desta vez. Guarde onde elas estão.'];
   var memComecar = null;   // a janela de começar da Memória
   var jogoMem = null;      // a partida aberta
   /* Os sons da Memória (seção 7.11): curtos, sintetizados, todos abaixo do
@@ -41330,11 +41332,12 @@
       var erros = e.registros.filter(function (r) { return !r.certo; }).length;
       var jog = l.jogadorId, seguidos = 0;
       for (var k = e.registros.length - 1; k >= 0; k--) { var r = e.registros[k]; if (r.jogadorId !== jog) continue; if (r.certo) break; seguidos++; }
-      var frase = null;
-      if (e.dicas.limite > 0 && seguidos >= 3 && seguidos % 3 === 0 && j.partida.falas.luz < 2) { frase = 'Quer uma luz? Toque em mim.'; j.partida.falas.luz++; }
-      else if (erros === 1) frase = 'Quase. Olhe bem as duas antes de virarem.';
-      else if (erros === 2) frase = 'Ainda não. Guarde onde cada uma ficou.';
-      if (frase) { falarMem(frase); setTimeout(function () { if (jogoMem === j) anunciarMem('Não combinou: ' + faces.join(' e ') + '. As cartas voltam. ' + frase); }, 60); }
+      // a frase diz o que aconteceu e o que vem: não é par, guarde onde estão e, com dois ou mais, de quem é a vez
+      var frase = FRASES_DO_ERRO[(erros - 1) % FRASES_DO_ERRO.length];
+      if (e.jogadores.length > 1) frase += ' Agora é a vez de ' + e.jogadores[(e.vez + 1) % e.jogadores.length].nome + '.';
+      else if (e.dicas.limite > 0 && seguidos >= 3 && seguidos % 3 === 0 && j.partida.falas.luz < 2) { frase += ' Quer uma luz? Toque em mim.'; j.partida.falas.luz++; }
+      falarMem(frase);
+      setTimeout(function () { if (jogoMem === j) anunciarMem('Não combinou: ' + faces.join(' e ') + '. As cartas voltam. ' + frase); }, 60);
       guardarPartidaMemoria(j.partida);
       armarEsconderErro(l);
     });

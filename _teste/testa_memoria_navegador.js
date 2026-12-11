@@ -196,7 +196,9 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   conf('a primeira carta virou (a marca da carta aberta)', await pag.evaluate(id => document.getElementById('jm-c-' + id).className, a0), 'jm-carta virada aberta');
   await clicar(pag, '#jm-c-' + a1);
   const erro = await esperar('o par errado à mostra', () => pag.evaluate(() => document.querySelectorAll('#jm-mesa .jm-carta.erro').length), v => v === 2, 3000);
-  conf('o par errado fica à vista (borda de "ainda não") e o Lume fala a frase do primeiro erro', [erro.ok, await texto(pag, '#jm-balao')], [true, 'Quase. Olhe bem as duas antes de virarem.']);
+  const fraseErro1 = await texto(pag, '#jm-balao');
+  conf('o par errado fica à vista (borda de "ainda não") e o Lume diz que não é par e para guardar onde estão (sozinha: sem vez de ninguém)',
+    [erro.ok, /^Não é par/.test(fraseErro1 || ''), /Guarde|Lembre/.test(fraseErro1 || ''), /vez de/.test(fraseErro1 || '')], [true, true, true, false]);
   await print(pag, 'm-partida-erro');
   await clicar(pag, '#jm-c-' + a2);
   await pausa(450);
@@ -207,7 +209,8 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await clicar(pag, '#jm-c-' + b0);
   await clicar(pag, '#jm-c-' + a2);
   await esperar('o segundo par errado à mostra', () => pag.evaluate(() => document.querySelectorAll('#jm-mesa .jm-carta.erro').length), v => v === 2, 3000);
-  conf('a frase do segundo erro', await texto(pag, '#jm-balao'), 'Ainda não. Guarde onde cada uma ficou.');
+  const fraseErro2 = await texto(pag, '#jm-balao');
+  conf('a frase do segundo erro também diz "Não é par", e varia', [/^Não é par/.test(fraseErro2 || ''), fraseErro2 !== fraseErro1], [true, true]);
   await pag.evaluate(() => document.querySelector('#jm-mesa').click());
   await pausa(450);
   conf('tocar na mesa durante o erro também só esconde', (await partida(pag)).estado.fase, 'escolhendo_primeira');
@@ -351,9 +354,21 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await comecarPeloBloco(pag);
   await clicar(pag, '#mem-usar-recomendacao').catch(() => null);
   await clicar(pag, '.jmc-tam[data-pares="12"]');
-  conf('12 pares marcados', await pressionado(pag, '.jmc-tam'), ['12']);
+  await clicar(pag, '.jmc-quem[data-quem="professora"]');
+  conf('12 pares marcados, com a professora', [await pressionado(pag, '.jmc-tam'), await pressionado(pag, '.jmc-quem')], [['12'], ['professora']]);
   conf('Jogar abriu a mesa de 24 cartas', [await jogar(pag), await pag.evaluate(() => document.querySelectorAll('#jm-mesa .jm-carta').length)], [true, 24]);
   await print(pag, 'm-12-pares');
+  // com dois jogadores, a frase do erro diz de quem é a vez agora
+  {
+    const p12 = await partida(pag), ps12 = paresDe(p12);
+    await clicar(pag, '#jm-c-' + ps12[0][0]);
+    await clicar(pag, '#jm-c-' + ps12[1][0]);
+    await esperar('o erro com dois jogadores', () => pag.evaluate(() => document.querySelectorAll('#jm-mesa .jm-carta.erro').length), v => v === 2, 3000);
+    const f2 = await texto(pag, '#jm-balao');
+    conf('com dois jogadores, a frase do erro diz "Não é par" e o nome de quem joga a seguir (Nath)', [/^Não é par/.test(f2 || ''), /Agora é a vez de Nath\.$/.test(f2 || '')], [true, true]);
+    await pag.evaluate(() => document.querySelector('#jm-mesa').click());
+    await esperar('o erro escondeu', async () => (await partida(pag)).estado.fase, v => v === 'escolhendo_primeira', 3000);
+  }
   await terminar(pag);
   await esperar('o fim', () => existe(pag, '#jm-ver-resumo'), Boolean, 6000);
   conf('12 lanternas acesas', await lanternasAcesas(pag), 12);
