@@ -101,11 +101,16 @@ function decidir(main, prs, opcoes) {
 }
 
 /* Pura. O check que conta, de um nome: descarta os pulados e fica com o mais novo
- * (pelo started_at) dos restantes; null se nao sobrar nenhum. */
+ * (pelo started_at) dos restantes; null se nao sobrar nenhum. Sem data e nao terminado
+ * conta como o mais novo (como no merge_seguro); empate no mesmo segundo decide pelo id. */
 function maisNovoQueConta(checks, nome) {
-  const t = c => Date.parse(c.started_at || c.completed_at || '') || 0;
+  const t = c => {
+    const v = Date.parse(c.started_at || c.completed_at || '');
+    if (isFinite(v)) return v;
+    return c.status === 'completed' ? 0 : Infinity;
+  };
   const r = checks.filter(c => c.name === nome && !(c.status === 'completed' && c.conclusion === 'skipped'))
-    .sort((a, b) => t(b) - t(a));
+    .sort((a, b) => (t(b) - t(a)) || ((Number(b.id) || 0) - (Number(a.id) || 0)));
   return r[0] || null;
 }
 

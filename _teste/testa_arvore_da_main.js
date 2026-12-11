@@ -69,6 +69,8 @@ conf('evidencia de ' + IDADE_MAXIMA_DIAS + ' dias ainda vale', d(MAIN, [pr({ pro
   conf('mais novo que conta: vermelho mais novo vence o verde antigo', (maisNovoQueConta([k('success', 1, '2026-12-11T10:00:00Z'), k('failure', 3, '2026-12-11T10:09:00Z')], 'portao-rapido') || {}).id, 3);
   conf('mais novo que conta: so pulados da null', maisNovoQueConta([k('skipped', 2, '2026-12-11T10:05:00Z')], 'portao-rapido'), null);
   conf('mais novo que conta: outro nome nao entra', maisNovoQueConta([k('success', 1, '2026-12-11T10:00:00Z')], 'portao-navegador'), null);
+  conf('mais novo que conta: em andamento sem data vence o verde antigo', (maisNovoQueConta([k('success', 1, '2026-12-11T10:00:00Z'), { name: 'portao-rapido', status: 'queued', conclusion: null, id: 4 }], 'portao-rapido') || {}).id, 4);
+  conf('mais novo que conta: empate no mesmo segundo decide pelo id maior', (maisNovoQueConta([k('success', 5, '2026-12-11T10:00:00Z'), k('failure', 6, '2026-12-11T10:00:00Z')], 'portao-rapido') || {}).id, 6);
 }
 conf('commit que nao veio de PR: roda', d(MAIN, []).reaproveita, false);
 conf('tree da main ilegivel: roda', d({ sha: MAIN.sha, tree: '' }, [pr()]).reaproveita, false);
@@ -139,7 +141,7 @@ c = base(); c.checks[SHA_PR].unshift({ id: 21, name: 'portao-rapido', status: 'c
 c.jobs[21] = 502; c.rodadas[502] = { run: { path: '.github/workflows/portao.yml', event: 'pull_request', repository: { full_name: REPO } }, artefatos: [] };
 // a API devolve o mais novo primeiro: o pulado vai na frente, como no commit 04c72c5
 conf('rodada de outro rotulo deixa o rapido PULADO mais novo: ainda reaproveita (achado 1 da revisao)', /reaproveita=sim/.test(rodar(c).out), true);
-c = base(); c.checks[SHA_PR].unshift({ id: 22, name: 'portao-navegador', status: 'completed', conclusion: 'failure', app: { slug: 'github-actions' }, started_at: '2026-12-11T11:00:00Z', completed_at: '2026-12-11T11:30:00Z' });
+c = base(); c.checks[SHA_PR].push({ id: 22, name: 'portao-navegador', status: 'completed', conclusion: 'failure', app: { slug: 'github-actions' }, started_at: '2026-12-11T11:00:00Z', completed_at: '2026-12-11T11:30:00Z' });
 c.jobs[22] = 500;
 conf('bateria VERMELHA mais nova que a verde: reaproveita=nao', /reaproveita=nao/.test(rodar(c).out), true);
 c = base(); c.rodadas[500].artefatos.push({ name: 'arvore-testada-ARV1', expired: false });

@@ -99,7 +99,7 @@ jobs:
               # o portao reaproveitou e esta conta discorda (API instavel, evidencia que expirou no
               # meio): nao publica, e fica VERMELHO para alguem ver; verde calado deixava a main sem
               # publicar (revisao do #275, achado 2). Conserto: reexecutar o portao da main.
-              echo "nivel 3: o portao pulou a bateria por reaproveitamento, mas esta conferencia nao achou a evidencia: NAO publica. Reexecute o portao da main (workflow_dispatch roda tudo)."
+              echo "nivel 3: o portao pulou a bateria por reaproveitamento, mas esta conferencia nao achou a evidencia: NAO publica. Reexecute com \"Re-run all jobs\" a rodada do portao do push na main (workflow_dispatch nao publica), ou so este job se foi a API instavel."
               echo "liberada=nao" >> "$GITHUB_OUTPUT"
               exit 1
             else
