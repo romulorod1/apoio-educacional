@@ -506,6 +506,10 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   if (pequenas.length) console.log('   figuras abaixo de 80%: ' + JSON.stringify(pequenas));
   conf('as figuras ocupam 80% ou mais da largura útil da carta (' + figuras.length + ' figuras: ' + tiposDeFigura.join(', ') + '; a menor com ' +
     (figuras.length ? Math.round(Math.min.apply(null, figuras.map(f => f.razao)) * 100) : 0) + '%)', [figuras.length >= 8, tiposDeFigura.length >= 3, pequenas.length], [true, true, 0]);
+  // o leitor de tela: o sólido e a planificação dizem qual (nada de "um sólido")
+  const rotulosGeo = await pag.evaluate(() => Array.from(document.querySelectorAll('#jm-mesa .jm-carta')).map(b => b._rotulo || '').filter(r => /^(Desenho|Planificação) d/.test(r)));
+  conf('o leitor de tela diz qual sólido e qual planificação (' + rotulosGeo.slice(0, 3).join('; ') + ')',
+    [rotulosGeo.length > 0, rotulosGeo.filter(r => /de um sólido/.test(r)).length], [true, 0]);
   const ids = await pag.evaluate(() => Array.from(document.querySelectorAll('#jm-mesa .jm-carta')).map(b => b.getAttribute('data-carta')).slice(0, 6));
   for (let k = 0; k + 1 < ids.length; k += 2) {
     await clicar(pag, '#jm-c-' + ids[k]);

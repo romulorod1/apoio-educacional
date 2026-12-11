@@ -40491,8 +40491,9 @@
       var d = f.fig === 'pizza' ? pizzaMem(f.n, f.d) : f.fig === 'barra' ? barraMem(f.n, f.d) : f.fig === 'cubos' ? cubosMem(f.a, f.b, f.c) :
         f.fig === 'relogio' ? relogioMem(f.h, f.m) : f.fig === 'planificacao' ? planificacaoMem(f.nome) : solidoMem(f.nome);
       rotulo = f.fig === 'pizza' ? 'Pizza com ' + f.n + ' de ' + f.d + ' fatias pintadas' : f.fig === 'barra' ? 'Barra com ' + f.n + ' de ' + f.d + ' partes pintadas' :
-        f.fig === 'cubos' ? 'Bloco de cubinhos: ' + f.a + ' por ' + f.b + ' por ' + f.c : f.fig === 'relogio' ? 'Relógio de ponteiros' :
-        f.fig === 'planificacao' ? 'Planificação de um sólido' : 'Desenho de um sólido';
+        f.fig === 'cubos' ? 'Bloco de cubinhos: ' + f.a + ' por ' + f.b + ' por ' + f.c : '';
+      // o relógio, o sólido e a planificação dizem o que mostram (a descrição do motor), como as outras figuras
+      if (!rotulo) { rotulo = Memoria.descreverFace(f) || (f.fig === 'relogio' ? 'relógio de ponteiros' : 'desenho de um sólido'); rotulo = rotulo.charAt(0).toUpperCase() + rotulo.slice(1); }
       return { html: '<span class="jm-figura">' + d + '</span>', rotulo: rotulo, figura: true };
     }
     return { html: '<span class="jm-m" style="' + px1(.2 * cw) + '">' + escMem(f.t || '') + '</span>', rotulo: String(f.t || '') };
