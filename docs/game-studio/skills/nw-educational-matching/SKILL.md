@@ -20,7 +20,7 @@ Destilado das famílias do `memoria.js` (33 famílias, do 3º ao 6º ano) e da p
 5. **A cor é do tipo de face, nunca do par.** Todas as pizzas da mesma cor, todos os blocos do mesmo azul; o verso é idêntico em todas as cartas.
 6. **Família nova entra pelo nível 1, com a forma mais familiar:** pizza e barra antes de cubinhos; `1/2` e `0,5` antes de `3/20` e `0,15` (pesquisa, regra 20).
 7. **Misture famílias a partir de 6 pares,** um par por família por volta, sem dois pares da mesma ideia; no misto, nenhum tema some.
-8. **Concepção errada não é par.** `1/4` com `0,4` é conversa da professora ou carta da Trilha, nunca par "pegadinha".
+8. **Concepção errada não é par, e também não sai da mesa.** `1/4` com `0,4` é conversa da professora ou carta da Trilha, nunca par "pegadinha". Mas se `1/4` e `0,4` caírem em pares diferentes na mesma mesa, ficam: distinguir é o desafio pedagógico legítimo. O que sai da mesa é só o conflito semântico defensável, a associação que um professor aceitaria como certa (bloco de cubinhos e "Cubo"; 4:00 e 4 h; "meia hora" e 1/2): ali a criança acerta e o jogo diria "Quase". Regra prática: se a professora diria "isso também está certo", separe; se diria "olha de novo", deixe (skill `nw-math-pair-validation`, itens 3a e 3b).
 9. **Cada família declara** tópico do banco (`MAT05-04`), anos, tema (o nome do botão), grupo e níveis. O tema é o nome que a professora vê na tela e no resumo, não o título do banco.
 
 ## Critérios
