@@ -6301,10 +6301,11 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   font-size: var(--letra-14); color: var(--texto); }
 #modal-jogo-comecar .jmc-temas-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 8px; }
 #modal-jogo-comecar .jmc-temas-topo .jc-apoio { flex: 1 1 12rem; }
+#modal-jogo-comecar .jmc-temas-topo .btn.pequeno { min-height: var(--alvo); }
 #modal-jogo-comecar .jmc-grupo, #modal-jogo-comecar .jmc-tabuadas { margin: 0 0 12px; }
 #modal-jogo-comecar .jmc-grupo-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 6px; }
 #modal-jogo-comecar .jmc-grupo-nome { font-size: var(--letra-14); font-weight: var(--peso-forte); color: var(--navy); }
-#modal-jogo-comecar .jmc-link { min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--acao); font: inherit; font-size: var(--letra-14); font-weight: var(--peso-forte);
+#modal-jogo-comecar .jmc-link { min-height: var(--alvo); padding: 0 6px; border: 0; background: none; color: var(--acao); font: inherit; font-size: var(--letra-14); font-weight: var(--peso-forte);
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #modal-jogo-comecar .jmc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 #modal-jogo-comecar .jmc-tab { min-width: var(--alvo); justify-content: center; }

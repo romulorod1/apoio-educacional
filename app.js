@@ -40624,12 +40624,12 @@
     var esq = el('div', { class: 'jc-col' }), dir = el('div', { class: 'jc-col' });
     // o jogo e a recomendação (marcada ao abrir; ela muda tudo com um toque)
     var anoTexto = c.semAno ? 'Sem ano no cadastro: vale o do ' + rotuloDoAnoDaMemoria(c.ano) + '.' : 'Para o ' + rotuloDoAnoDaMemoria(c.ano) + '.';
-    var recTexto = anoTexto + ' Recomendado: ' + juntarComEMem(nomesDosTemas(c.recFamilias)) + ', ' + c.rec.config.pares + ' pares, nível ' + c.rec.config.nivelMax + '.';
+    // sem repetir os temas (a linha dos temas marcados e as fichas já dizem quais): só o ano e o que vem marcado
     var naRec = mesmaEscolha(c.familias, c.recFamilias) && !c.tabuadas.length && c.pares === c.rec.config.pares && c.nivelMax === c.rec.config.nivelMax;
     var filhosJogo = [desenhoDaMemoria('jc-desenho'), el('div', { class: 'jc-texto' }, [
       el('span', { class: 'jc-forte', texto: 'Jogo da Memória' }),
       el('span', { class: 'jc-apoio', texto: 'Vire duas cartas. Se valem a mesma coisa, o par fica achado e acende uma lanterna.' }),
-      el('span', { class: 'jc-apoio jmc-rec', id: 'mem-recomendacao', texto: recTexto + (c.daUltima ? ' Está marcada a última escolha de ' + c.nome + '.' : naRec ? ' Está marcado.' : '') })])];
+      el('span', { class: 'jc-apoio jmc-rec', id: 'mem-recomendacao', texto: anoTexto + (c.daUltima ? ' Está marcada a última escolha de ' + c.nome + '.' : naRec ? ' Já vem marcado o recomendado.' : '') })])];
     if (!naRec) filhosJogo.push(el('button', { type: 'button', class: 'btn jc-trocar', id: 'mem-usar-recomendacao', texto: 'Usar a recomendação', aoClick: function () {
       c.familias = c.recFamilias.slice(); c.tabuadas = []; c.pares = c.rec.config.pares; c.nivelMax = c.rec.config.nivelMax; c.daUltima = false; c.espiadaTocada = false;
       desenharComecarMemoria();

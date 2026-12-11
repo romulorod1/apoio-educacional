@@ -144,7 +144,12 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   conf('a recomendação do 5º ano já vem marcada (temas, ' + rec.pares + ' pares, nível ' + rec.nivel + ', sozinho)',
     [(await pressionado(pag, '.jmc-tema')).sort(), await pressionado(pag, '.jmc-tam'), await pressionado(pag, '#mem-nivel .opcao-seg'), await pressionado(pag, '.jmc-quem')],
     [rec.fams, [String(rec.pares)], [String(rec.nivel)], ['sozinho']]);
-  conf('a frase diz que é a recomendação e que está marcada', /Recomendado: .*Está marcado\./.test(await texto(pag, '#mem-recomendacao')), true);
+  conf('a frase do cartão Jogo diz o ano e que o recomendado já vem marcado', await texto(pag, '#mem-recomendacao'), 'Para o 5º ano. Já vem marcado o recomendado.');
+  const cartaoJogo = await texto(pag, '#mem-jogo'), nomesRec = await pag.evaluate(ids => ids.map(id => Memoria.familia(id).tema), rec.fams);
+  conf('nenhuma lista de temas no cartão Jogo (' + nomesRec.join(', ') + ' só na linha dos temas e nas fichas)',
+    [nomesRec.filter(n => cartaoJogo.indexOf(n) >= 0), /Recomendado:/.test(cartaoJogo)], [[], false]);
+  const alvos = await pag.evaluate(() => Array.from(document.querySelectorAll('#mem-limpar, .jmc-link')).map(b => Math.round(b.getBoundingClientRect().height)));
+  conf('"Limpar", "Todos do grupo" e "Tirar o grupo" com alvo de 48 px ou mais (' + alvos.join(', ') + ')', [alvos.length >= 3, alvos.every(h => h >= 48)], [true, true]);
   conf('o aviso da ilustração com IA no rodapé', await texto(pag, '#mem-aviso-ia'), 'Cenário ilustrado com ajuda de IA.');
   conf('outros anos ficam recolhidos', [await pag.evaluate(() => document.querySelector('#mem-outros-anos').getAttribute('aria-expanded')), await existe(pag, '[data-ano="04"]')], ['false', false]);
   // só a tabuada
