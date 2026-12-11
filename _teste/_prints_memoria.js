@@ -100,7 +100,7 @@ const varrer = pag => pag.evaluate(() => {
   // a lanterna pelo corpo (a apagada); o brilho da acesa é luz, sem caixa
   document.querySelectorAll('#jm-varal .jm-lanterna .jm-lt-apagada').forEach((e, i) => outros.push(['lanterna ' + i, cx(e)]));
   const lume = document.querySelector('#jm-lume svg'); if (lume) outros.push(['Lume', cx(lume)]);
-  document.querySelectorAll('#jm-lado .jm-ficha, #jm-lado .jm-fim button').forEach((e, i) => outros.push(['ficha/botão ' + i, cx(e)]));
+  document.querySelectorAll('#jm-lado .jm-fim-tit, #jm-lado .jm-ficha, #jm-lado .jm-fim button').forEach((e, i) => { if (e.getClientRects().length) outros.push(['ficha/botão ' + i, cx(e)]); });
   document.querySelectorAll('#jogo-memoria > .jm-bt').forEach(e => outros.push([e.id, cx(e)]));
   const bl = document.querySelector('#jm-balao'); if (bl && !bl.hidden) outros.push(['balão', cx(bl)]);
   const falhas = [];

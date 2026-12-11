@@ -6116,7 +6116,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-mesa { position: absolute; }
 #modal-jogo-memoria .jm-linha, #modal-jogo-memoria .jm-cel { display: contents; }
 #modal-jogo-memoria .jm-carta { position: absolute; perspective: 900px; z-index: 1; border-radius: var(--jogo-mem-raio); }
-#modal-jogo-memoria .jm-carta.aberta, #modal-jogo-memoria .jm-carta.erro, #modal-jogo-memoria .jm-carta.mostra { z-index: 3; }
+#modal-jogo-memoria .jm-carta.aberta, #modal-jogo-memoria .jm-carta.erro, #modal-jogo-memoria .jm-carta.acende { z-index: 3; }
 #modal-jogo-memoria .jm-carta:focus-visible { outline: 4px solid var(--jogo-mem-foco); outline-offset: 5px; }
 #modal-jogo-memoria .jm-c-chao { position: absolute; left: 6%; right: 6%; bottom: -7%; height: 16%; border-radius: 50%; background: var(--jogo-mem-sombra-carta); filter: blur(5px); }
 #modal-jogo-memoria .jm-c-pose, #modal-jogo-memoria .jm-c-salto, #modal-jogo-memoria .jm-c-in { position: absolute; inset: 0; }
@@ -6124,19 +6124,21 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-c-pose { transform-origin: inherit; transition: transform 220ms var(--jogo-mem-curva-sai); pointer-events: none; }
 #modal-jogo-memoria .jm-c-salto, #modal-jogo-memoria .jm-c-in { transform-style: preserve-3d; }
 #modal-jogo-memoria .jm-c-in { transition: transform 300ms var(--jogo-mem-curva-vira); }
-#modal-jogo-memoria .jm-carta.virada .jm-c-in { transform: rotateY(180deg); transition-duration: 380ms; }
+#modal-jogo-memoria .jm-carta.virada .jm-c-in { transform: rotateY(180deg); transition-duration: 300ms; }
 #modal-jogo-memoria .jm-carta.tocada .jm-c-pose { transform: translateY(3px) scale(.97); transition-duration: 90ms; }
 #modal-jogo-memoria .jm-carta.aberta .jm-c-pose { transform: scale(var(--jm-cresce)); }
 #modal-jogo-memoria .jm-carta.erro.e1 .jm-c-pose { transform: scale(var(--jm-cresce)) rotate(-2.2deg); }
 #modal-jogo-memoria .jm-carta.erro.e2 .jm-c-pose { transform: scale(var(--jm-cresce)) rotate(2deg); }
 #modal-jogo-memoria .jm-carta.achada .jm-c-pose { transform: scale(.955); }
-#modal-jogo-memoria .jm-carta.achada.mostra .jm-c-pose { transform: scale(calc(var(--jm-cresce) * 1.12)); }
 #modal-jogo-memoria .jm-carta.achada .jm-c-chao { opacity: .35; }
-#modal-jogo-memoria .jm-c-salto.gira { animation: jm-gira 380ms cubic-bezier(.45, .05, .3, 1); }
+#modal-jogo-memoria .jm-c-salto.gira { animation: jm-gira 300ms cubic-bezier(.45, .05, .3, 1); }
 @keyframes jm-gira { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 #modal-jogo-memoria .jm-c-salto.estalo { animation: jm-estalo 300ms cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes jm-estalo { 0% { transform: scale(1); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
 #modal-jogo-memoria .jm-carta.pulsa .jm-c-salto { animation: jm-estalo 450ms cubic-bezier(.3, 1.6, .5, 1) 2; }
+/* o fim que ensina: a parceira da carta tocada acende com o brilho do acerto (o anel e o estalo) */
+#modal-jogo-memoria .jm-carta.acende .jm-c-salto { animation: jm-estalo 300ms cubic-bezier(.3, 1.6, .5, 1); }
+#modal-jogo-memoria .jm-carta.acende .jm-c-anel { opacity: 1; box-shadow: 0 0 18px 6px var(--jogo-mem-vagalume-luz); }
 #modal-jogo-memoria .jm-c-lado { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 15px 18px 16px 19px; overflow: hidden; }
 #modal-jogo-memoria .jm-c-verso { background: var(--jogo-mem-verso); border: var(--jogo-mem-borda) solid var(--jogo-mem-verso-borda); box-shadow: 0 var(--jogo-mem-espessura) 0 var(--jogo-mem-verso-lombo); }
 #modal-jogo-memoria .jm-c-verso svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -6160,9 +6162,12 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-fr { display: inline-grid; grid-template-rows: auto auto; justify-items: center; vertical-align: middle; font-family: var(--jogo-fonte-titulo); font-weight: 700; line-height: .98; }
 #modal-jogo-memoria .jm-fr > i { font-style: normal; padding: 0 .22em; }
 #modal-jogo-memoria .jm-fr > i + i { border-top: max(3px, .075em) solid currentColor; padding-top: .06em; margin-top: .02em; }
-#modal-jogo-memoria .jm-figura { width: 74%; aspect-ratio: 1; display: block; }
-#modal-jogo-memoria .jm-figura svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* a figura ocupa a largura útil da carta (o desenho vem com a caixa justa, app.js); o miolo dela tem menos folga */
+#modal-jogo-memoria .jm-c-miolo.jm-c-miolo-fig { padding: 4%; }
+#modal-jogo-memoria .jm-figura { width: 100%; display: block; }
+#modal-jogo-memoria .jm-figura svg { width: 100%; height: auto; display: block; overflow: visible; }
 #modal-jogo-memoria .jm-f-tr { stroke: var(--jogo-mem-tinta-carta); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+#modal-jogo-memoria .jm-f-sep { stroke: var(--jogo-mem-tinta-carta); stroke-width: 4.2; stroke-linejoin: round; stroke-linecap: round; }
 #modal-jogo-memoria .jm-f-fio { stroke: var(--jogo-mem-tinta-carta); stroke-width: 1.5; stroke-linecap: round; fill: none; opacity: .75; }
 #modal-jogo-memoria .jm-f-marca { stroke: var(--jogo-mem-tinta-carta); stroke-linecap: round; }
 #modal-jogo-memoria .jm-f-ponteiro { stroke: var(--jogo-mem-acao); stroke-width: 3.4; stroke-linecap: round; }
@@ -6196,6 +6201,11 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-ficha-sub { font-size: var(--jogo-letra-16); font-weight: 700; line-height: 1.15; opacity: .9; }
 #modal-jogo-memoria .jm-ficha-pares { margin-left: auto; padding-left: 10px; font-family: var(--jogo-fonte-titulo); font-size: var(--jogo-letra-28); line-height: 1; }
 #modal-jogo-memoria .jm-fim { display: flex; flex-direction: column; gap: 12px; }
+#modal-jogo-memoria .jm-fim-tit { margin: 0; font-family: var(--jogo-fonte-titulo); font-weight: 800; font-size: var(--jogo-letra-28); line-height: 1.1; color: var(--jogo-mem-tinta);
+  text-shadow: 0 2px 0 var(--jogo-mem-bt-lombo); }
+/* o Resumo da aula: secundário, mas legível (o creme dos botões do alto, 52 px) e separado do Jogar de novo */
+#modal-jogo-memoria .jm .jm-lado .jm-discreto.jm-secundario { margin-top: 12px; min-height: 52px; background: var(--jogo-mem-bt); color: var(--jogo-mem-bt-tinta);
+  border: 2.5px solid var(--jogo-mem-bt-borda); box-shadow: 0 4px 0 var(--jogo-mem-bt-lombo); font-size: var(--jogo-letra-16); }
 #modal-jogo-memoria .jm-principal { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 0 18px; border-radius: 20px;
   background: var(--jogo-mem-acao); color: var(--jogo-mem-acao-tinta); font-family: var(--jogo-fonte-titulo); font-weight: 800; font-size: var(--jogo-letra-24);
   box-shadow: 0 5px 0 var(--jogo-mem-acao-lombo); box-sizing: border-box; }
@@ -6258,6 +6268,13 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-res-aviso { margin: 10px 0 0; font-size: var(--jogo-letra-16); color: var(--jogo-mem-apoio); }
 #modal-jogo-memoria .jm-res-sugestao { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; padding: 12px 14px; border-radius: 16px; border: 2px dashed var(--jogo-mem-achada-borda); background: var(--jogo-mem-achada); }
 #modal-jogo-memoria .jm-res-sugestao .jm-discreto { align-self: flex-start; width: auto; }
+/* as partidas anteriores da aula, ainda sem destino (ou já postas, marcadas) */
+#modal-jogo-memoria .jm-res-anteriores { display: flex; flex-direction: column; gap: 12px; }
+#modal-jogo-memoria .jm-res-anterior { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--jogo-mem-folha-fio); }
+#modal-jogo-memoria .jm-res-ant-linha { margin: 0; font-weight: 800; }
+#modal-jogo-memoria .jm-res-anterior .jm-res-aviso { margin: 0; }
+#modal-jogo-memoria .jm-res-ant-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+#modal-jogo-memoria .jm-res-ant-acoes > button { flex: 1 1 9rem; width: auto; }
 #modal-jogo-memoria .jm-res-texto { width: 100%; box-sizing: border-box; min-height: 7rem; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--jogo-mem-folha-fio);
   background: var(--jogo-mem-face); color: var(--jogo-mem-tinta-carta); font: 600 var(--jogo-letra-16)/1.45 var(--jogo-fonte-texto); resize: vertical; }
 
@@ -6266,6 +6283,8 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-apertado .jm-ficha { padding: 4px 10px 4px 6px; gap: 6px; border-radius: 14px; }
 #modal-jogo-memoria .jm-apertado .jm-ficha-sub { display: none; }
 #modal-jogo-memoria .jm-apertado .jm-balao { padding: 8px 12px; font-size: var(--jogo-letra-16); }
+/* no fim, quando a fala não cabe entre o placar e o Lume (acomodarBalaoMem) */
+#modal-jogo-memoria .jm .jm-balao.justo { padding: 8px 12px; font-size: var(--jogo-letra-16); line-height: 1.3; }
 #modal-jogo-memoria .jm-apertado .jm-c-chao { display: none; }
 #modal-jogo-memoria .jm-compacto .jm-ficha-sub { display: none; }
 
@@ -6282,7 +6301,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-menos .jm-vagalume { opacity: .7; }
 @media (prefers-reduced-motion: reduce) {
   #modal-jogo-memoria .jm-c-in, #modal-jogo-memoria .jm-c-pose { transition: none; }
-  #modal-jogo-memoria .jm-vagalume, #modal-jogo-memoria .jm-lume svg { animation: none; }
+  #modal-jogo-memoria .jm-vagalume, #modal-jogo-memoria .jm-lume svg, #modal-jogo-memoria .jm-carta.acende .jm-c-salto { animation: none; }
 }
 
 /* a janela de começar da Memória (a mesma do começar da Trilha, outro desenho) */
@@ -6291,10 +6310,11 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   font-size: var(--letra-14); color: var(--texto); }
 #modal-jogo-comecar .jmc-temas-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 8px; }
 #modal-jogo-comecar .jmc-temas-topo .jc-apoio { flex: 1 1 12rem; }
+#modal-jogo-comecar .jmc-temas-topo .btn.pequeno { min-height: var(--alvo); }
 #modal-jogo-comecar .jmc-grupo, #modal-jogo-comecar .jmc-tabuadas { margin: 0 0 12px; }
 #modal-jogo-comecar .jmc-grupo-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 6px; }
 #modal-jogo-comecar .jmc-grupo-nome { font-size: var(--letra-14); font-weight: var(--peso-forte); color: var(--navy); }
-#modal-jogo-comecar .jmc-link { min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--acao); font: inherit; font-size: var(--letra-14); font-weight: var(--peso-forte);
+#modal-jogo-comecar .jmc-link { min-height: var(--alvo); padding: 0 6px; border: 0; background: none; color: var(--acao); font: inherit; font-size: var(--letra-14); font-weight: var(--peso-forte);
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #modal-jogo-comecar .jmc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 #modal-jogo-comecar .jmc-tab { min-width: var(--alvo); justify-content: center; }
