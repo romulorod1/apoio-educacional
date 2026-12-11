@@ -510,6 +510,11 @@ roda "assistente que grava (fase 4a)" node _teste/testa_assistente_grava.js
 # do PR que passou). Sem navegador.
 roda "provas tocadas (nivel 1)" node _teste/testa_provas_tocadas.js
 roda "arvore da main (nivel 3)" node _teste/testa_arvore_da_main.js
+# Eficiencia do portao (11/12/2026): a conta que remede o tempo de cada prova
+# pelos logs do CI, e a trava que tira o IBGE das provas que contam erro de
+# console (a fatia 3 do #274 reprovou por CORS do IBGE). Sem navegador.
+roda "remede tempos do portao" node _teste/testa_remede_tempos.js
+roda "provas sem o IBGE" node _teste/testa_sem_ibge.js
 # Oito que moravam no laco "com navegador" sem abrir navegador nenhum (nem
 # puppeteer, nem a porta 8777). La, o --rapido os pulava; aqui o GitHub os roda
 # em todo PR.

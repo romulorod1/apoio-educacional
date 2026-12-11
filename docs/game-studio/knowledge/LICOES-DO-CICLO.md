@@ -42,3 +42,17 @@ Do motor (F1) aos consertos da coordenação (`8bcf551`, `7a905f5`), registrado 
 | 25 | Garantia por construção, de forma incremental | a capacidade anunciada era estatística (busca exata sobre as tentativas); guardar a composição que provou a capacidade e usá-la como reserva custou cerca de 30 linhas, sem reescrever o motor; a prova confere 1.682 reservas | antes de reescrever um algoritmo para garantir uma promessa, guarde a testemunha que já provou a promessa | `nw-math-pair-validation` (7) |
 | 26 | O "às vezes sim" da lição 19 estava morto no código | a condição da sugestão de nível nunca era alcançada (0 em 969 combinações); agora até 8 pares sobe o tamanho e em 8 sobe o nível, com prova que exige a sugestão de nível | ver lição 19 | `nw-adaptive-difficulty` |
 | 27 | Diretriz por deltas e modelo por complexidade | a diretriz de convergência repetia cerca de metade de práticas já em uso; a frente de documentação rodou em Opus (320 mil tokens) e caberia no Sonnet | brief e diretriz só com o que muda; Sonnet para tarefa bem especificada, Opus para coordenar e executar brief fechado, Fable para julgamento e revisão adversarial (onde evita retrabalho) | padrão do dono, 11/12/2026 |
+
+## A fábrica (eficiência, 11/12/2026)
+
+Da medição da missão da Memória (`process/EFICIENCIA-2026-12.md`).
+
+| # | lição | FATO (onde) | INFERÊNCIA e regra | virou regra em |
+|---|---|---|---|---|
+| 28 | A maior espera não era do processo | 4h16 das 10h41 foram a máquina reiniciada pelo Windows Update à 01h29, fora do horário ativo, e a sessão parada até o dono voltar (log de Sistema, eventos 1074, 13 e 12) | antes de missão longa, pré-voo: reinício pendente e horário ativo; quem decide pausar as atualizações é o dono | `process/PIPELINE.md`, seção 1; `ferramentas/pre_voo.ps1` |
+| 29 | O instrumento de medida contava em dobro | o registro do Claude Code repete a resposta e o bloco de ferramenta em mais de uma linha; o diário deu 202 chamadas e 214 mil de saída para a documentação, e o certo é 96 e 88.340 | conferir o instrumento no arquivo bruto antes de publicar número; deduplicar pelo id | `ferramentas/medir_missao.py` |
+| 30 | Reaproveitar o que já passou pede a evidência do que foi testado, não o nome do check | o PR testa o merge com a main daquele momento, que pode diferir da cabeça; a main repetia 18,2 min de provas aprovadas | guardar o tree testado na rodada e exigir igualdade com o publicado; na dúvida, roda | `_teste/arvore_da_main.js` |
+| 31 | Tabela de tempos velha desequilibra a divisão | a de 09/11 cobria 277 de 627 provas e previa 32,9 min por fatia; a rodada levou de 37,3 a 44,7 | remedir pelos logs quando as fatias divergirem mais de 3 min | `_teste/remede_tempos_do_portao.js` |
+| 32 | Prova determinística não depende de terceiro | a fatia 3 do #274 reprovou por CORS do IBGE; 40 min de repetição no caminho crítico | recusar o serviço dentro da página e provar a forma da resposta sem rede; trava para prova nova | `_teste/_sem_ibge.js`, `testa_sem_ibge` |
+| 33 | A folga de memória existia e não era usada | duas provas de navegador juntas: 113 s contra 175 s em série, mínimo de 881 MB livres, as duas verdes | segunda vaga só com 1.800 MB livres na hora; `--sozinho` para o que é pesado | `trava_navegador.py` |
+| 34 | O contexto relido é o custo dominante | 252 milhões de tokens de cache lido contra 1,4 milhão de saída; seis frentes passaram de 300 mil tokens de contexto | frente que passa de uns 150 mil tokens ou 80 chamadas fecha checkpoint e continua num agente novo | `process/PIPELINE.md`, seção 6 |

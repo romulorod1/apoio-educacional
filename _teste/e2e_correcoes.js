@@ -38,6 +38,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   const errosPagina = [];
   let janelasDoNavegador = 0;
   pag.on('pageerror', e => errosPagina.push(e.message));
+  await require('./_sem_ibge').semIbge(pag);  // o IBGE fica de fora: erro de console de terceiro nao reprova a prova
   pag.on('console', m => { if (m.type() === 'error') errosPagina.push('console: ' + m.text()); });
   pag.on('dialog', async d => {
     janelasDoNavegador++;

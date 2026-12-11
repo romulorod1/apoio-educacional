@@ -7,7 +7,7 @@
 #     nao e o que esta na main),
 #   - na main, do proprio repositorio (nunca de fork),
 #   - com conclusao success, que no push na main quer dizer portao-rapido,
-#     as oito fatias do navegador e o portao-navegador verdes, ou as fatias puladas
+#     as fatias do navegador (doze desde 11/12/2026) e o portao-navegador verdes, ou as fatias puladas
 #     de proposito pelo portao-arvore (nivel 3, abaixo; veja o portao.yml).
 # Portao vermelho, cancelado ou pulado: este job nem comeca.
 #
@@ -95,6 +95,13 @@ jobs:
             if [ "$juntador" = "success" ]; then
               echo "nivel 3: a bateria inteira rodou e passou: publica"
               echo "liberada=sim" >> "$GITHUB_OUTPUT"
+            elif [ "$juntador" = "skipped" ]; then
+              # o portao reaproveitou e esta conta discorda (API instavel, evidencia que expirou no
+              # meio): nao publica, e fica VERMELHO para alguem ver; verde calado deixava a main sem
+              # publicar (revisao do #275, achado 2). Conserto: reexecutar o portao da main.
+              echo "nivel 3: o portao pulou a bateria por reaproveitamento, mas esta conferencia nao achou a evidencia: NAO publica. Reexecute com \"Re-run all jobs\" a rodada do portao do push na main (workflow_dispatch nao publica), ou so este job se foi a API instavel."
+              echo "liberada=nao" >> "$GITHUB_OUTPUT"
+              exit 1
             else
               echo "nivel 3: a bateria inteira nao passou nesta rodada: NAO publica"
               echo "liberada=nao" >> "$GITHUB_OUTPUT"

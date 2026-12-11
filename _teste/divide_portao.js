@@ -26,6 +26,10 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const TABELA = path.join(__dirname, 'tempos_do_portao.tsv');
+/* Quantas fatias a bateria inteira (portao-navegador-fatia, no portao.yml) abre.
+ * Oito ate 11/12/2026; doze desde entao (a tabela remedida deu 40 min por fatia
+ * com oito). O testa_provas_tocadas confere que a matriz do portao.yml e 1..N. */
+const FATIAS_DA_BATERIA = 12;
 const PORTAO = path.join(__dirname, 'confere_tudo.sh');
 
 function leTempos(arquivo) {
@@ -75,7 +79,7 @@ function nomesDoPortao() {
   return nomes;
 }
 
-module.exports = { divide, leTempos, mediana, nomesDoPortao };
+module.exports = { divide, leTempos, mediana, nomesDoPortao, FATIAS_DA_BATERIA };
 
 if (require.main === module) {
   const a = process.argv.slice(2);

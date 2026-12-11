@@ -136,6 +136,7 @@ async function tocarNoAviso(p, sel) {
   await RELOGIO.naPagina(pag);
   const errosPagina = [];
   pag.on('pageerror', e => errosPagina.push(e.message));
+  await require('./_sem_ibge').semIbge(pag);  // o IBGE fica de fora: erro de console de terceiro nao reprova a prova
   pag.on('dialog', async d => { try { await d.accept(); } catch (e) { } });
 
   const url = 'http://127.0.0.1:' + PORTA + '/index.html';
@@ -370,6 +371,7 @@ async function tocarNoAviso(p, sel) {
   pag = await navegador.newPage();
   await RELOGIO.naPagina(pag);
   pag.on('pageerror', e => errosPagina.push(e.message));
+  await require('./_sem_ibge').semIbge(pag);  // o IBGE fica de fora: erro de console de terceiro nao reprova a prova
   pag.on('dialog', async d => { try { await d.accept(); } catch (e) { } });
   await pag.goto(url, { waitUntil: 'networkidle0' });
   const nove = await esperaAte(() => pag.$eval('#versao-app', e => e.textContent === '9.9.9' ? '9.9.9' : null), 20000);

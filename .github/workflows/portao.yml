@@ -25,7 +25,7 @@
 #                      juntador fica verde, porque a bateria inteira cobre tudo.
 #
 #   NIVEL 2, uma vez por PR, quando ele e marcado como pronto:
-#     portao-navegador  o portao inteiro, com Chrome, em oito fatias
+#     portao-navegador  o portao inteiro, com Chrome, em doze fatias
 #                      paralelas (portao-navegador-fatia) e o juntador de nome
 #                      portao-navegador, que o merge_seguro le. SO roda no PR com o
 #                      rotulo "pronto": ao pôr o rotulo (evento "labeled"), e a
@@ -35,22 +35,31 @@
 #                      ou pulado.
 #
 #   NIVEL 3, push na main (checkpoint de producao):
-#     portao-arvore    compara o TREE do commit da main com o da cabeca do PR que
-#                      entrou nele (API do commit, com o GITHUB_TOKEN). Tree IGUAL
-#                      e bateria inteira verde na cabeca: as oito fatias e o
-#                      juntador nao rodam de novo (ficam puladas) e o
-#                      publica-cloudflare publica. Tree diferente, PR sem bateria
-#                      verde, commit que nao veio de PR ou API fora do ar: a
-#                      bateria roda como sempre. O log diz qual caminho tomou.
-#                      Disparo manual (workflow_dispatch): sempre a bateria.
+#     portao-arvore    confere, para o portao-rapido, o motor-memoria-inteiro e a
+#                      bateria inteira, a EVIDENCIA que a cabeca do PR que entrou
+#                      tem de cada um (_teste/arvore_da_main.js): check verde do
+#                      GitHub Actions, de rodada deste portao.yml no PR, que
+#                      guardou o tree que testou (job arvore-testada, abaixo), e
+#                      esse tree e o do commit da main. Tudo valido: os tres nao
+#                      rodam de novo (ficam pulados) e o publica-cloudflare
+#                      publica logo. Qualquer evidencia faltando ou diferente,
+#                      commit que nao veio de PR ou API fora do ar: tudo roda como
+#                      sempre. O log diz qual caminho tomou e por que.
+#                      Disparo manual (workflow_dispatch): sempre tudo.
+#                      Por que o rapido e o motor entraram (11/12/2026): no merge
+#                      do #274 a bateria foi reaproveitada, mas a publicacao
+#                      esperou 18,2 min pelo portao-rapido e 15,7 pelo motor, que
+#                      repetiam na main o que ja tinha passado no mesmo tree.
 #
-# AS PROVAS DE NAVEGADOR RODAM EM OITO FATIAS PARALELAS. Numa maquina so, uma
+# AS PROVAS DE NAVEGADOR RODAM EM DOZE FATIAS PARALELAS (oito ate 11/12/2026:
+# com a tabela remedida, 40 min cada; com doze, cerca de 27. O repositorio e
+# publico e o runner padrao nao cobra minuto). Numa maquina so, uma
 # depois da outra, o inteiro passou de oitenta minutos (118 provas em 10/2026,
 # e crescendo). Cada fatia e uma maquina do GitHub com `confere_tudo.sh
-# --pedaco K/8`, divididas pelo TEMPO medido de cada prova (_teste/tempos_do_portao.tsv);
+# --pedaco K/12`, divididas pelo TEMPO medido de cada prova (_teste/tempos_do_portao.tsv);
 # o testa_pedacos_do_portao prova que toda prova cai em
 # exatamente uma fatia. O job portao-navegador, com o nome de sempre, so junta:
-# fica verde quando as oito fatias ficam verdes, e e ele que o merge_seguro
+# fica verde quando as doze fatias ficam verdes, e e ele que o merge_seguro
 # le. Nada disso roda na maquina de quem trabalha.
 #
 # fetch-depth 0 nas que comparam com a base: a trava do cache compara com a BASE
@@ -89,15 +98,19 @@ concurrency:
 
 jobs:
   portao-rapido:
+    # no push na main, pulado quando o portao-arvore acha a evidencia (nivel 3)
+    needs: portao-arvore
     if: >-
+      !cancelled() && needs.portao-arvore.outputs.reaproveita != 'sim' && (
       github.event_name != 'pull_request' ||
       github.event.action == 'synchronize' ||
       github.event.action == 'reopened' ||
       (github.event.action == 'labeled' && github.event.label.name == 'pronto') ||
-      (github.event.action == 'opened' && !contains(github.event.pull_request.labels.*.name, 'pronto'))
+      (github.event.action == 'opened' && !contains(github.event.pull_request.labels.*.name, 'pronto')))
     runs-on: ubuntu-latest
-    # 15 min cortava: a main de 03/12 já levava 13m51s, e o PR #273 (a trava dos bônus da Trilha) soma cerca de 2 min
-    timeout-minutes: 20
+    # 15 min cortava: a main de 03/12 já levava 13m51s, e o PR #273 (a trava dos bônus da Trilha) soma cerca de 2 min.
+    # 30 desde 11/12/2026: o #274 mediu de 13,6 a 18,2 min, e o #275 soma duas provas (revisão do #275, achado 4)
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,6 +138,34 @@ jobs:
           path: _falhas_do_portao/
           if-no-files-found: ignore
 
+  # A EVIDENCIA do nivel 3: o tree que ESTA rodada testa. No PR o Actions testa o
+  # commit de merge da cabeca com a main daquele momento, que pode diferir da
+  # cabeca; o artefato leva o tree no nome, e o portao-arvore da main so
+  # reaproveita uma prova cuja rodada testou o tree que chegou a main.
+  arvore-testada:
+    if: >-
+      github.event_name == 'pull_request' && (
+      github.event.action == 'synchronize' ||
+      github.event.action == 'reopened' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'pronto') ||
+      (github.event.action == 'opened' && !contains(github.event.pull_request.labels.*.name, 'pronto')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: O tree do commit que esta rodada testa
+        id: arvore
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "esta rodada testa o commit $(git rev-parse HEAD), tree $tree"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "$tree" > "$RUNNER_TEMP/arvore-testada.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arvore-testada-${{ steps.arvore.outputs.tree }}
+          path: ${{ runner.temp }}/arvore-testada.txt
+          retention-days: 30
+
   # NIVEL 1, o plano: quantas fatias a selecao pede (0 a 8). Um job leve, sem
   # Chrome nem dependencias: so o git diff e o mapa. Com o rotulo "pronto", zero
   # fatias (a bateria inteira cobre tudo).
@@ -135,12 +176,15 @@ jobs:
   # importa nada; a prova le os topicos do banco): a prova inteira achou em 11/12/2026 uma falha de
   # capacidade de 6,4% que o --rapido nao via. Nos outros PRs ele diz "nao tocado".
   motor-memoria-inteiro:
+    # no push na main, pulado quando o portao-arvore acha a evidencia (nivel 3)
+    needs: portao-arvore
     if: >-
+      !cancelled() && needs.portao-arvore.outputs.reaproveita != 'sim' && (
       github.event_name != 'pull_request' ||
       github.event.action == 'synchronize' ||
       github.event.action == 'reopened' ||
       (github.event.action == 'labeled' && github.event.label.name == 'pronto') ||
-      (github.event.action == 'opened' && !contains(github.event.pull_request.labels.*.name, 'pronto'))
+      (github.event.action == 'opened' && !contains(github.event.pull_request.labels.*.name, 'pronto')))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -288,8 +332,8 @@ jobs:
             test "$RESULTADO" = "success"
           fi
 
-  # NIVEL 3: so no push na main. Diz, no log, se a bateria inteira ja passou na
-  # MESMA arvore (tree) e nao precisa rodar de novo.
+  # NIVEL 3: so no push na main. Diz, no log, se o rapido, o motor e a bateria
+  # inteira ja passaram na MESMA arvore (tree) e nao precisam rodar de novo.
   portao-arvore:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -298,11 +342,12 @@ jobs:
       contents: read
       pull-requests: read
       checks: read
+      actions: read
     outputs:
       reaproveita: ${{ steps.arvore.outputs.reaproveita }}
     steps:
       - uses: actions/checkout@v4
-      - name: O tree da main e o da cabeca de um PR com a bateria inteira verde
+      - name: A evidencia do rapido, do motor e da bateria no tree da main
         id: arvore
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -318,7 +363,7 @@ jobs:
       github.event.action == 'reopened' ||
       (github.event.action == 'labeled' && github.event.label.name == 'pronto'))))
     needs: portao-arvore
-    name: portao-navegador (fatia ${{ matrix.fatia }} de 8)
+    name: portao-navegador (fatia ${{ matrix.fatia }} de 12)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -326,7 +371,7 @@ jobs:
       # saida de cada uma e o que diz onde esta o defeito
       fail-fast: false
       matrix:
-        fatia: [1, 2, 3, 4, 5, 6, 7, 8]
+        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       CHROME: /usr/bin/google-chrome
     steps:
@@ -360,7 +405,7 @@ jobs:
           echo "FIREBASE_TOOLS=$RUNNER_TEMP/firebase-tools/node_modules/firebase-tools/lib/bin/firebase.js" >> "$GITHUB_ENV"
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - name: Fatia do portao inteiro
-        run: sh _teste/confere_tudo.sh --pedaco ${{ matrix.fatia }}/8
+        run: sh _teste/confere_tudo.sh --pedaco ${{ matrix.fatia }}/12
       - name: Saida de quem reprovou
         if: failure()
         uses: actions/upload-artifact@v4
@@ -369,7 +414,7 @@ jobs:
           path: _falhas_do_portao/
           if-no-files-found: ignore
 
-  # O portao inteiro, com o nome que o merge_seguro le: verde so com as oito
+  # O portao inteiro, com o nome que o merge_seguro le: verde so com as doze
   # fatias verdes. `!cancelled()` para ele rodar e dizer vermelho quando uma
   # fatia falha (sem isso, ele seria pulado, e pulado nao e verde nem vermelho)
   # e ficar cancelado quando a rodada for cancelada; e a mesma condicao das
@@ -388,7 +433,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: As oito fatias
+      - name: As doze fatias
         run: |
           echo "resultado das fatias: ${{ needs.portao-navegador-fatia.result }}"
           test "${{ needs.portao-navegador-fatia.result }}" = "success"
