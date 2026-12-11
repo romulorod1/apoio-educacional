@@ -45,6 +45,12 @@ const banco = pag => pag.evaluate(async () => { const d = await Store.carregar()
 const chavesDoAparelho = pag => pag.evaluate(() => Object.keys(localStorage).filter(k => /^jogo-memoria/.test(k)).sort().map(k => k + '=' + localStorage.getItem(k).length));
 async function clicar(pag, sel) {
   await pag.waitForSelector(sel, { visible: true, timeout: 8000 });
+  // o toque só vale no elemento que está por cima: espera um aviso (ou uma folha) sair da frente
+  for (const t0 = Date.now(); Date.now() - t0 < 15000; await pausa(150)) {
+    const porCima = await pag.evaluate(s => { const e = document.querySelector(s); if (!e) return false; e.scrollIntoView({ block: 'nearest' });
+      const r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && (x === e || e.contains(x)); }, sel).catch(() => false);
+    if (porCima) break;
+  }
   await pag.click(sel);
 }
 async function print(pag, nome) {
@@ -100,13 +106,15 @@ async function jogar(pag) {
   await esperar('a clareira abriu', () => aberto(pag, 'modal-jogo-memoria'), Boolean, 5000);
   return livre(pag);
 }
+const pendentes = pag => pag.evaluate(a => JSON.parse(localStorage.getItem('jogo-memoria-pendentes:' + a) || '[]').map(x => x.id + ':' + (x.posta || '')), AULA);
 const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySelectorAll(s)).filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('data-pares') || b.getAttribute('data-nivel') || b.getAttribute('data-quem') || b.getAttribute('data-familia') || b.getAttribute('data-tabuada')), sel);
 
 (async () => {
   await amb.subir();
   const pag = await amb.pagina();
   const doConsole = [];
-  pag.on('console', m => { if (m.type() === 'error') doConsole.push(m.text()); });
+  pag.on('console', m => { if (m.type() === 'error') { doConsole.push(m.text()); console.log('   (console: ' + m.text() + ')'); } });
+  pag.on('pageerror', e => console.log('   (erro de página: ' + e.message + ')'));
   await pag.setViewport({ width: 1280, height: 800, hasTouch: true });
   await H.abrirApp(pag, amb.ORIGEM);
   await pag.evaluate(async (aula) => {
@@ -360,6 +368,14 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await pausa(100);
   let nova = await partida(pag);
   conf('Jogar de novo, num toque: outra partida de 4 pares, do zero', [nova.id !== velha.id, nova.estado.cartas.length, nova.estado.tentativas, nova.estado.fase], [true, 8, 0, 'escolhendo_primeira']);
+  // a acabada, cujo resumo não foi para a aula, fica guardada na aula; recarregar no meio não a perde
+  conf('Jogar de novo sem pôr: a partida acabada fica guardada na aula, sem destino ainda', await pendentes(pag), [velha.id + ':']);
+  await H.abrirApp(pag, amb.ORIGEM);
+  conf('recarregar no meio da partida nova: a acabada continua guardada e a nova continua na vaga', [await pendentes(pag), ((await partida(pag)) || {}).id], [[velha.id + ':'], nova.id]);
+  conf('a aula reabriu depois de recarregar', await abrirAula(pag, AULA), true);
+  await clicar(pag, '#aula-memoria-botao');
+  await esperar('a clareira reabriu', () => aberto(pag, 'modal-jogo-memoria'), Boolean, 4000);
+  await livre(pag);
   // o recomeço no meio da distribuição e no meio de um par
   await clicar(pag, '#jm-pausar');
   await clicar(pag, '#jm-recomecar');
@@ -381,9 +397,30 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await terminar(pag);
   await esperar('o fim', () => existe(pag, '#jm-ver-resumo'), Boolean, 6000);
   await clicar(pag, '#jm-ver-resumo');
+  conf('o resumo mostra a partida de agora e a anterior, cada uma com o seu Pôr no relato',
+    [await existe(pag, '#jm-res-relato'), await pag.evaluate(() => Array.from(document.querySelectorAll('#jm-res-anteriores .jm-res-anterior')).map(x => x.getAttribute('data-partida'))),
+      await existe(pag, '#jm-res-anteriores .jm-res-ant-relato')], [true, [velha.id], true]);
+  const textoAnterior = await pag.evaluate(() => document.querySelector('#jm-res-anteriores textarea').value.trim());
+  const vezesNoRelato = async t => ((((await banco(pag)).aulas.find(a => a.id === AULA) || {}).notaTexto || '').split(t).length - 1);
+  // dois toques seguidos em "Pôr no relato" da anterior: entra uma vez só
+  await pag.evaluate(() => { const b = document.querySelector('#jm-res-anteriores .jm-res-ant-relato'); b.click(); b.click(); });
+  await esperar('a anterior marcada como posta', () => pendentes(pag), v => v[0] === velha.id + ':relato', 8000);
+  await esperar('o relato da anterior gravado', () => vezesNoRelato(textoAnterior), v => v >= 1, 8000);
+  conf('dois toques em Pôr no relato da anterior: o texto entra uma vez só e ela aparece como posta, sem botão de pôr',
+    [await vezesNoRelato(textoAnterior), await existe(pag, '#jm-res-anteriores .jm-res-ant-posta'), await existe(pag, '#jm-res-anteriores .jm-res-ant-relato')], [1, true, false]);
+  // pôr, recarregar e abrir o resumo de novo: continua posta e nada duplica
+  await H.abrirApp(pag, amb.ORIGEM);
+  conf('a aula reabriu depois de recarregar', await abrirAula(pag, AULA), true);
+  conf('depois de recarregar, o bloco diz Ver o resumo', await texto(pag, '#aula-memoria-botao'), 'Ver o resumo');
+  await clicar(pag, '#aula-memoria-botao');
+  await esperar('o fim reaberto', () => existe(pag, '#jm-ver-resumo'), Boolean, 6000);
+  await clicar(pag, '#jm-ver-resumo');
+  conf('reaberto, o resumo mostra a anterior como posta, sem botão de pôr, e o relato tem o texto dela uma vez',
+    [await existe(pag, '#jm-res-anteriores .jm-res-ant-posta'), await existe(pag, '#jm-res-anteriores .jm-res-ant-relato'), await vezesNoRelato(textoAnterior)], [true, false, 1]);
   await clicar(pag, '#jm-res-fechar');
   await esperar('a clareira fechou', () => aberto(pag, 'modal-jogo-memoria'), v => !v, 4000);
-  conf('Fechar sem pôr: a partida sai do aparelho e o relato não muda', [await partida(pag), ((await banco(pag)).aulas.find(a => a.id === AULA).notaTexto.match(/Jogamos/g) || []).length], [null, 1]);
+  conf('Fechar sem pôr a de agora: a partida sai do aparelho, a lista da aula some e o relato só ganhou a anterior',
+    [await partida(pag), await pendentes(pag), ((await banco(pag)).aulas.find(a => a.id === AULA).notaTexto.match(/Jogamos/g) || []).length], [null, [], 2]);
 
   // ====================================================================
   secao('6. 12 pares até o fim');
@@ -473,10 +510,13 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await esperar('o fim', () => existe(pag, '#jm-ver-resumo'), Boolean, 6000);
   conf('12 lanternas acesas', await lanternasAcesas(pag), 12);
   await clicar(pag, '#jm-ver-resumo');
-  await clicar(pag, '#jm-res-nota');
+  // dois toques seguidos em "Só na nota minha": entra uma vez só
+  await pag.evaluate(() => { const b = document.querySelector('#jm-res-nota'); b.click(); b.click(); });
   await esperar('a clareira fechou', () => aberto(pag, 'modal-jogo-memoria'), v => !v, 6000);
   const notaOk = await esperar('a nota só dela gravada', async () => ((await banco(pag)).aulas.find(a => a.id === AULA) || {}).notaPrivada || '', v => /Jogamos a Memória/.test(v), 8000);
-  conf('Só na nota minha: o texto vai para a nota privada', notaOk.ok, true);
+  await pausa(600);
+  conf('Só na nota minha, com dois toques: o texto vai para a nota privada uma vez só',
+    [notaOk.ok, ((((await banco(pag)).aulas.find(a => a.id === AULA) || {}).notaPrivada || '').match(/Jogamos/g) || []).length], [true, 1]);
   await fecharAula(pag);
 
   // ====================================================================

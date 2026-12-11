@@ -40227,6 +40227,39 @@
     try { localStorage.setItem(PREFIXO_MEMORIA + p.aulaId, JSON.stringify(p)); return true; } catch (e) { return false; }
   }
   function apagarPartidaMemoria(aulaId) { try { localStorage.removeItem(PREFIXO_MEMORIA + aulaId); } catch (e) { /* sem armazenamento */ } }
+  /* As partidas acabadas da aula cujo resumo ainda não foi para a aula: nada
+   * some sem a professora escolher. "Jogar de novo" (ou outra partida) guarda a
+   * acabada aqui; o "Resumo da aula" mostra todas, cada uma com as suas saídas;
+   * a que já foi posta fica marcada (posta: 'relato' ou 'nota') e nunca é
+   * posta de novo. Lista em 'jogo-memoria-pendentes:<aulaId>', no aparelho. */
+  var PREFIXO_PENDENTES_MEMORIA = 'jogo-memoria-pendentes:';
+  function lerPendentesMem(aulaId) {
+    try { var l = JSON.parse(localStorage.getItem(PREFIXO_PENDENTES_MEMORIA + aulaId) || '[]'); return Array.isArray(l) ? l.filter(function (x) { return x && x.estado && x.id; }) : []; } catch (e) { return []; }
+  }
+  function guardarPendentesMem(aulaId, l) {
+    try {
+      if (l.length) localStorage.setItem(PREFIXO_PENDENTES_MEMORIA + aulaId, JSON.stringify(l));
+      else localStorage.removeItem(PREFIXO_PENDENTES_MEMORIA + aulaId);
+      return true;
+    } catch (e) { return false; }
+  }
+  /* Antes de outra partida ocupar a vaga da aula: a acabada que está lá, se o
+   * resumo dela não foi para a aula, vai para a lista (uma vez só, pelo id). */
+  function arquivarAcabadaMem(aulaId, novoId) {
+    var velha = lerPartidaMemoria(aulaId);
+    if (!velha || velha.teste || velha.id === novoId || velha.estado.fase !== 'fim' || velha.posta) return;
+    var l = lerPendentesMem(aulaId);
+    if (!l.some(function (x) { return x.id === velha.id; })) { l.push(velha); guardarPendentesMem(aulaId, l); }
+  }
+  /* Sem partida na vaga e com resumo pendente: o mais recente volta para a vaga
+   * (o bloco da aula diz "Ver o resumo"); os já resolvidos saem da lista. */
+  function promoverPendenteMem(aulaId) {
+    if (lerPartidaMemoria(aulaId)) return;
+    var l = lerPendentesMem(aulaId).filter(function (x) { return !x.posta; });
+    var proxima = l.pop();
+    if (proxima) { try { localStorage.setItem(PREFIXO_MEMORIA + aulaId, JSON.stringify(proxima)); } catch (e) { return; } }
+    guardarPendentesMem(aulaId, l);
+  }
   function lerEscolhaMemoria(alunoId) {
     try { var x = JSON.parse(localStorage.getItem(PREFIXO_ESCOLHA_MEMORIA + alunoId) || 'null'); return x && Array.isArray(x.familias) ? x : null; } catch (e) { return null; }
   }
@@ -40523,6 +40556,7 @@
   // ---------- 1. o cartão da Memória no bloco Jogar da aula ----------
   function cartaoDaMemoria(aula, aluno) {
     if (!temMemoria() || anoDaMemoria(aluno) === null) return null;
+    promoverPendenteMem(aula.id);
     var g = lerPartidaMemoria(aula.id), sub, rotulo, acao;
     if (g && g.estado.fase === 'fim') {
       sub = 'A partida acabou: falta ver o resumo.';
@@ -40783,7 +40817,7 @@
       avisar(e && e.codigo === 'poucos_pares' ? 'Com estes temas não cabem ' + c.pares + ' pares. Escolha um tamanho menor ou mais temas.' : 'O tabuleiro não pôde ser montado. Escolha outros temas.');
       return;
     }
-    if (!c.teste) guardarEscolhaMemoria(c.alunoId, c);
+    if (!c.teste) { guardarEscolhaMemoria(c.alunoId, c); arquivarAcabadaMem(c.aulaId, partida.id); }
     guardarPartidaMemoria(partida);
     memComecar = null;
     fecharModal('modal-jogo-comecar', function () { atualizarBlocoJogar(); abrirMemoria(partida); });
@@ -40894,6 +40928,7 @@
     var novo = !!partida.novo;
     delete partida.novo;
     if (jogoMem) { jogoMem.trocada = true; memoriaFechou(true); }
+    if (!partida.teste) arquivarAcabadaMem(partida.aulaId, partida.id);   // a acabada sem resumo posto não some
     guardarPartidaMemoria(partida);
     jogoMem = { partida: partida, timers: [], travaAte: 0, pausa: false, resumo: false, expr: 'normal', fala: null, falaFixa: false, festa: null, fimMostrado: partida.estado.fase === 'fim',
       espiando: false, distribuindo: false, conviteTimer: null, erroTimer: null, erroDesde: 0, mostra: null, haloTimer: null, L: null };
@@ -41777,6 +41812,26 @@
       acoes.push(el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-fechar', texto: 'Fechar sem pôr', aoClick: function () { saidaDaMemoria('fechar'); } }));
       acoes.push(el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-nota', texto: 'Só na nota minha', aoClick: function () { saidaDaMemoria('nota'); } }));
       acoes.push(el('button', { type: 'button', class: 'jm-principal', id: 'jm-res-relato', texto: 'Pôr no relato', aoClick: function () { saidaDaMemoria('relato'); } }));
+      // as partidas anteriores desta aula (Jogar de novo sem pôr): cada uma com as suas saídas; a posta fica marcada
+      var anteriores = lerPendentesMem(p.aulaId).filter(function (x) { return x.id !== p.id; });
+      if (anteriores.length) {
+        corpo.push(el('h4', { class: 'jm-res-tit', id: 'jm-res-anteriores-tit', texto: anteriores.length === 1 ? 'A partida anterior desta aula' : 'As partidas anteriores desta aula' }));
+        corpo.push(el('div', { class: 'jm-res-anteriores', id: 'jm-res-anteriores' }, anteriores.map(function (x) {
+          var rx = Memoria.resumoDaPartida(x.estado), filhos = [el('p', { class: 'jm-res-ant-linha', texto: rx.pares + ' de ' + rx.paresNoTabuleiro + ' pares, ' + plural(rx.tentativas, 'tentativa', 'tentativas') + '.' })];
+          if (x.posta) filhos.push(el('p', { class: 'jm-res-aviso jm-res-ant-posta', texto: x.posta === 'nota' ? 'Este resumo já está na sua nota.' : 'Este resumo já está no relato.' }));
+          else {
+            var ax = el('textarea', { class: 'jm-res-texto', rows: '3', 'aria-label': 'Texto da partida anterior para o relato da aula' });
+            ax.value = typeof x.texto === 'string' ? x.texto : rx.texto;
+            ax.addEventListener('input', function () { var l = lerPendentesMem(p.aulaId); l.forEach(function (y) { if (y.id === x.id) y.texto = ax.value; }); guardarPendentesMem(p.aulaId, l); });
+            filhos.push(ax);
+            filhos.push(el('div', { class: 'jm-res-ant-acoes' }, [
+              el('button', { type: 'button', class: 'jm-discreto jm-res-ant-fechar', texto: 'Fechar sem pôr', aoClick: function () { saidaDoPendenteMem(x.id, 'fechar', ax); } }),
+              el('button', { type: 'button', class: 'jm-discreto jm-res-ant-nota', texto: 'Só na nota minha', aoClick: function () { saidaDoPendenteMem(x.id, 'nota', ax); } }),
+              el('button', { type: 'button', class: 'jm-discreto jm-res-ant-relato', texto: 'Pôr no relato', aoClick: function () { saidaDoPendenteMem(x.id, 'relato', ax); } })]));
+          }
+          return el('div', { class: 'jm-res-anterior' + (x.posta ? ' posta' : ''), 'data-partida': x.id }, filhos);
+        })));
+      }
     }
     acoes.push(el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-de-novo', texto: 'Jogar de novo', aoClick: function () { j.resumo = false; jogarDeNovoMem(); } }));
     var voltar = el('button', { type: 'button', class: 'jm-folha-x', id: 'jm-res-voltar', 'aria-label': 'Voltar para a clareira', aoClick: fecharResumoMem });
@@ -41798,6 +41853,7 @@
     var terminar = function (frase) {
       j.apagada = true;
       apagarPartidaMemoria(p.aulaId);
+      promoverPendenteMem(p.aulaId);   // um resumo anterior ainda sem destino volta para a vaga (o bloco diz "Ver o resumo")
       fecharModal('modal-jogo-memoria', function () { atualizarBlocoJogar(); if (frase) avisar(frase); });
     };
     if (destino === 'fechar') { terminar('O resumo não foi para a aula.'); return; }
@@ -41806,10 +41862,47 @@
     j.gravando = true;
     p.texto = area ? area.value : p.texto;
     guardarPartidaMemoria(p);
-    porTextoNaAula(p.aulaId, destino === 'relato' ? 'notaTexto' : 'notaPrivada', texto).then(function (ok) {
+    porResumoDaPartidaMem(p, destino, texto).then(function (ok) {
       if (jogoMem === j) j.gravando = false;
-      if (ok) { terminar(destino === 'relato' ? 'O resumo foi para o relato da aula.' : 'O resumo ficou na sua nota.'); return; }
+      if (ok) { p.posta = destino; guardarPartidaMemoria(p); terminar(destino === 'relato' ? 'O resumo foi para o relato da aula.' : 'O resumo ficou na sua nota.'); return; }
       avisar('A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogo da Memória, Ver o resumo.');
+    });
+  }
+  /* Uma partida vai para a aula no máximo uma vez: se o campo já tem o texto
+   * dela (um segundo toque, ou pôr, recarregar e pôr de novo), conta como posto
+   * e nada é acrescentado. */
+  function porResumoDaPartidaMem(p, destino, texto) {
+    var area = $(destino === 'relato' ? '#campo-nota-texto' : '#campo-nota-privada');
+    if (area && texto && area.value.indexOf(texto) >= 0) return Promise.resolve(true);
+    return porTextoNaAula(p.aulaId, destino === 'relato' ? 'notaTexto' : 'notaPrivada', texto);
+  }
+  /* As saídas de uma partida anterior (na lista da aula): pôr no relato, na
+   * nota ou fechar sem pôr. A folha continua aberta, com a partida marcada. */
+  function saidaDoPendenteMem(id, destino, area) {
+    var j = jogoMem;
+    if (!j || j.gravando) return;
+    var aulaId = j.partida.aulaId, l = lerPendentesMem(aulaId), x = l.filter(function (y) { return y.id === id; })[0];
+    if (!x || x.posta) { desenharResumoMem(); return; }
+    if (destino === 'fechar') {
+      guardarPendentesMem(aulaId, l.filter(function (y) { return y.id !== id; }));
+      avisar('O resumo da partida anterior não foi para a aula.');
+      desenharResumoMem();
+      return;
+    }
+    var texto = String(area ? area.value : '').trim();
+    if (!texto) { avisar('O texto está vazio: escreva algo ou toque em Fechar sem pôr.'); return; }
+    if (!janelaDaAulaDaPartida(aulaId)) { avisar('Para pôr o texto, abra a aula desta partida e toque em Jogo da Memória, Ver o resumo. O texto fica aqui até lá.'); return; }
+    j.gravando = true;
+    x.texto = area.value;
+    guardarPendentesMem(aulaId, l);
+    porResumoDaPartidaMem(x, destino, texto).then(function (ok) {
+      if (jogoMem === j) j.gravando = false;
+      if (!ok) { avisar('A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogo da Memória, Ver o resumo.'); return; }
+      var l2 = lerPendentesMem(aulaId);
+      l2.forEach(function (y) { if (y.id === id) y.posta = destino; });
+      guardarPendentesMem(aulaId, l2);
+      avisar(destino === 'relato' ? 'O resumo da partida anterior foi para o relato da aula.' : 'O resumo da partida anterior ficou na sua nota.');
+      if (jogoMem === j && j.resumo) desenharResumoMem();
     });
   }
 
