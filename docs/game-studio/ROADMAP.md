@@ -47,11 +47,28 @@ Montado em 03/12/2026 pela frente de consolidação da etapa de infraestrutura, 
 |---|---|---|---|---|
 | P3.1 | **Segundo mundo** (candidato da pesquisa: Fundo do Mar), mesmos 28 centros, só no lúdico | o item mais caro e o de menor valor pedagógico; só o visual lúdico o vê (`research/EXPANSAO-TRILHA.md`, seções 3 e 7, ordem 7) | G (a arte domina; código cai de 2 a 3 dias para meio dia depois do P0.1 e do P3.2: `architecture/REUSO-MUNDOS-E-PERSONAGENS.md`, seção 8) | decisão D5; linhas 5 e 6 das fichas |
 | P3.2 | **P1 de arquitetura:** o mundo como arquivo (`mundos.js`, UMD), o campo `mundo` opcional na partida, depois a escolha do mundo | `architecture/REUSO-MUNDOS-E-PERSONAGENS.md`, seção 5 (P1 e P2) | P a M | só com o segundo mundo aprovado |
-| P3.3 | **Primeira família nova: memória e associação**, sobre o baralho que já existe | `research/FAMILIAS-DE-JOGOS.md`, seções 0 e 3; `research/MECANICAS-PEDAGOGICAS.md`, seção 5 (B02 Achar o par) | M a G | o que a professora disser que mais se repete como dificuldade; ao especificar, o brief usa `architecture/REUSO-OUTRAS-FAMILIAS.md`, seção 5 (P1 de lá) |
+| P3.3 | **FEITO (11/12/2026): primeira família nova, memória e associação.** O Jogo da Memória (Clareira dos Vagalumes), no PR do ramo `jogos/memoria-pares` (a coordenação põe o número). Diferente do previsto: o conteúdo é gerado pelo motor (matemática do 3º ao 6º ano), e não o baralho que já existe; o baralho como segunda fonte ficou para depois (P2.8) | `games/jogo-da-memoria/README.md`; `DECISIONS.md`, 10 e 11/12/2026 | foi G (motor, tela, pintura, provas) | o que ficou está na seção "Jogo da Memória: o que ficou para depois", abaixo |
 | P3.4 | **Extrações para a segunda família** (a tela da carta, o som, os tempos de movimento, a escolha de carta por critério) | `architecture/REUSO-OUTRAS-FAMILIAS.md`, seção 4: extrair antes da segunda família é especulação | P | a primeira PR da segunda família |
 | P3.5 | **Id do tópico na carta** (e a BNCC por ele), estatística por jogo no histórico | progresso entre jogos (`architecture/REUSO-OUTRAS-FAMILIAS.md`, seções 3 e 5, P3; doc 13, seção 11) | M (formato, dois conferidores, publicador) | segunda família |
 | P3.6 | **Modo cooperativo pleno, escolha da ponte pela criança, mundo para o visual do meio, explicação por alternativa errada** | mexem na regra, no formato do baralho ou pedem arte nova (`research/EXPANSAO-TRILHA.md`, seção 7, "depois"; doc 13, seção 11; doc 11, seção 10, item 4) | M a G cada | prova e simulação de ritmo; decisão do dono |
 | P3.7 | **Percurso como dado do motor** | só com um segundo percurso real (`architecture/DIAGNOSTICO.md`, seção 10, P3) | M | um segundo percurso desenhado e pedido |
+
+## Jogo da Memória: o que ficou para depois (11/12/2026)
+
+Registrado pela frente de documentação (F7), antes do resultado da revisão independente. Nada disto foi validado com aluno.
+
+| # | o que é | por que (evidência) | custo | depende de |
+|---|---|---|---|---|
+| P0.4 | **Primeira partida com a professora** pela ficha de 1 minuto do jogo | as 12 hipóteses da pesquisa e as 14 da especificação só se decidem com a criança (`games/jogo-da-memoria/08-PLAYTEST-PROFESSORA.md`) | zero de código | o merge do PR; a Nathália |
+| P1.9 | **O que a revisão independente (F5) deixar** | **[A COORDENAÇÃO COMPLETA: os achados que não forem consertados antes do merge, com a gravidade, a partir do REVISAO_F5.md]** | a medir | a revisão |
+| P1.10 | **A sugestão de subir o nível nunca sai** no `Memoria.recomendacao`: o ramo exige "sem tamanho acima" e "até 8 pares" ao mesmo tempo | FATO de 11/12/2026, 0 em 969 combinações conferidas por script (`skills/nw-adaptive-difficulty/SKILL.md`); com isso, a regra 16 da pesquisa ("um eixo por vez") só anda pelo tamanho. Junto: o limiar de subir com 6 pares é 11 tentativas na conta do motor (30% sobre 9,2), e não 12 como a pesquisa propôs | P (motor e prova) | decisão da coordenação: quando sugerir o nível (por exemplo, ao chegar a 8 pares) |
+| P1.11 | **Provas que faltam na tela:** menos movimento, rótulos do leitor de tela e região `aria-live`, pausa com o par errado à vista, Voltar do aparelho, recarregar a página no meio; trocar as 13 esperas fixas por espera de condição | `games/jogo-da-memoria/06-TESTES-E-EVIDENCIAS.md`, seção 5 | M | nada |
+| P1.12 | **Medidas no tablet real:** tempo de quadro na virada e no voo da luz com a pintura (hipótese 11 da especificação), brilho do verso âmbar numa sala clara (10), volume dos sons (12), a carta com 2 cm ou mais medida com régua | só emulação até aqui | P | o tablet; `games/trilha-de-cartas/14-CHECKLIST-ANDROID.md` como molde |
+| P2.8 | **Pares de baralho como segunda fonte** (tipo `pares`), para as outras matérias | decisão 6 do plano: depois do núcleo | M | o retorno do playtest; o formato do baralho |
+| P2.9 | **Virada de 250, 300 ou 380 ms** | o app usa 380 ms (especificação); a pesquisa pede 250 a 350 ms (regra 13, hipótese H8) | P | linha 3 da ficha; gravação no tablet |
+| P2.10 | **Segundo tema, a Jogada Ensaiada**, escolhido pela criança | `games/jogo-da-memoria/03-DIRECOES-VISUAIS.md`; hipótese 14 da especificação | P a M | linha 10 da ficha (o tema parece infantil?) |
+| P3.8 | **Divisão com resto, frações em conta (MAT06-06), nível recalculado pela face** | ficaram de fora do motor, com o porquê (`games/jogo-da-memoria/MOTOR.md`, última seção) | M | a tela desenhar fração dentro da conta |
+| P3.9 | **O Lume sem rosto para o 6º ano** em diante | hipótese 13 da especificação; não desenhado | P | o primeiro playtest |
 
 **Fora do roadmap, de propósito:** motor genérico de tabuleiro, divisão do `app.js` em módulos, desenho de bicho em JSON, barramento de eventos (`architecture/REUSO-MUNDOS-E-PERSONAGENS.md`, seção 6); e os 17 antipadrões vetados de `research/REPLAYABILITY.md`, seção 5.
 

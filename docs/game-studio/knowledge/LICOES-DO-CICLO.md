@@ -1,4 +1,8 @@
-# Lições do ciclo da Trilha (02 e 03/12/2026)
+# Lições dos ciclos: a Trilha (02 e 03/12/2026) e o Jogo da Memória (10 e 11/12/2026)
+
+As do Jogo da Memória estão na segunda tabela, no fim.
+
+## A Trilha
 
 Do tabuleiro revisado (#264) à aquarela aprovada como baseline (#266), ao game polish (#267), à integridade pedagógica (#268) e à auditoria com a carta-surpresa (#269). Registrado pela consolidação em 03/12/2026. Cada lição diz o que é **FATO** (com o lugar onde está medido ou escrito) e o que é **INFERÊNCIA** (a regra que tiramos dele). As que viraram regra de skill dizem qual.
 
@@ -18,3 +22,17 @@ Do tabuleiro revisado (#264) à aquarela aprovada como baseline (#266), ao game 
 | 12 | Cópia espalhada envelhece calada | a prova de conceito `architecture/prova-de-conceito/confere_mundo.js`, tirada em `6162561`, reprova na main `f958ee9` a conferência das placas: o #269 as mudou e o JSON ficou para trás (MEDIDO nesta consolidação: 1 falha, 44 conferências ok) | dado do mundo numa fonte só, com trava no portão lendo a fonte | P0 de arquitetura (`ROADMAP.md`, P0.1) |
 | 13 | O que a tela não mostra não conta para a criança | a carta errada que voltou e foi acertada não aparece para a criança (`research/REPLAYABILITY.md`, seção 6: por busca de texto, a confirmar jogando) | a conquista mais ligada ao aprender precisa de lugar na tela da criança | `nw-child-ux`; `ROADMAP.md`, P1.6 |
 | 14 | Emulação não é aparelho, e nada disto é validação pedagógica | todas as medidas de quadro e memória são em emulação; o 08 continua "PENDENTE DE VALIDAÇÃO HUMANA" (BASELINE, seção 12; `games/trilha-de-cartas/08-PLAYTEST-PROFESSORA.md`) | nenhum documento do estúdio diz que o jogo foi validado antes das fichas da professora | `nw-game-playtesting` |
+
+## O Jogo da Memória
+
+Do motor (F1) aos consertos da coordenação (`8bcf551`, `7a905f5`), registrado pela frente de documentação em 11/12/2026, antes do resultado da revisão independente. O painel cego entra como fonte de achados, não como veredito. Mesmas colunas: FATO com o lugar, INFERÊNCIA com a regra.
+
+| # | lição | FATO (onde) | INFERÊNCIA e regra | virou regra em |
+|---|---|---|---|---|
+| 15 | A prova inteira acha o que a rápida não acha | `comprimento_6` com `problemas_5` em 8 pares caía em `poucos_pares` em 32 de 500 sementes (6,4%), com a capacidade dizendo que cabia; o `--rapido` do portão passava (commit `8bcf551`) | quando o motor muda, rodar a prova inteira, e não só a do portão; falha rara só aparece com muitas sementes | `nw-math-pair-validation` |
+| 16 | O caminho de reserva via menos que o principal | a busca exata de `montarTabuleiro` olhava só os candidatos da última das 8 tentativas, que podia ter sorteado só problemas com número de enunciado em conflito; agora olha todas, e deu 0 de 2.000 (`8bcf551`) | o recurso de reserva recebe tudo o que o caminho principal juntou | `nw-math-pair-validation` |
+| 17 | O nome que a professora lê é o que ela escolheu | o resumo mostrava "Frações e decimais: a mesma ideia" (título do banco) em vez dos temas que ela marcou; achado pela coordenação olhando o print do resumo; conserto `7a905f5`, com prova no navegador | todo texto para a professora usa o rótulo da tela dela, e não o nome interno; olhar o print do resumo, e não só a prova | `nw-memory-game-design`, `nw-educational-matching` |
+| 18 | A amostra à mão acha o que a regra escrita não cobra | 12 mesas conferidas à mão acharam "1000 − 290" divergindo de "8.000 mL" e "16 figurinhas entre 4 amigos" com "16" e "4 × 4", que o conferidor aceitava (diário do plano, 10/12/2026) | a prova só vê o que a regra diz; ler uma amostra como a criança leria, antes de confiar em 1,3 milhão de mesas verdes | `nw-math-pair-validation` |
+| 19 | Trava de um extremo só deixa o outro lado morto | a prova da recomendação trava "nunca o nível 3 com 10 ou 12 pares" e nada cobra que a sugestão de nível apareça; conferido nesta documentação: 0 sugestões de nível em 969 combinações (`skills/nw-adaptive-difficulty/SKILL.md`) | toda regra de "nunca" ganha o par "às vezes sim", com exemplo que tem de sair | `nw-adaptive-difficulty` (pendência P1.10 no `ROADMAP.md`) |
+| 20 | Duas fontes que divergem pedem registro da escolha | a pesquisa pede virada de 250 a 350 ms e o toque do erro que só esconde; a especificação deu 380 ms e um toque que virava a carta tocada; o app seguiu a especificação na virada e a pesquisa no toque, e nenhum dos dois documentos registrava a diferença (`games/jogo-da-memoria/04-ESPECIFICACAO.md`, seção 0) | ao implementar, listar onde a pesquisa e a especificação discordam e qual venceu | `nw-card-animation`, `nw-card-interaction` |
+| 21 | O olhar cego vê a ambiguidade que quem conhece a regra não vê | no print do erro, a ficha diz "Ana é a sua vez" enquanto o par errado está à vista (a vez só passa no esconder); o painel cego leu isso como "joga de novo?" e deu 5,3 à janela de começar por repetir a recomendação três vezes (`PAINEL_CEGO_F5.md`, no Drive) | o estado intermediário precisa dizer o que vem; a janela da professora mostra a recomendação uma vez só | `nw-card-interaction`; consertos da F5b |
