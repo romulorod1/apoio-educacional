@@ -87,6 +87,11 @@ Detalhe e evidência em `process/EFICIENCIA-2026-12.md`, seção 7. Nada disto m
 | P2.12 | Imagem do runner fixa (`ubuntu-24.04`) para o ambiente entrar na identidade da evidência do nível 3 | P | nada |
 | P2.13 | No PR, pular o motor no evento `labeled` quando a mesma cabeça já o tem verde no mesmo tree (minutos de runner, não tempo) | P | nada |
 | P2.14 | Opção de hardware: memória de 8 para 16 GB, se o aparelho aceitar | gasto | decisão do dono |
+| P1.18 | Prova de navegador do caminho de SUCESSO do IBGE com resposta falsa (salvar e redesenhar, `app.js` perto da linha 16580): antes era exercido por acaso, pela rede real (revisão do #275, achado 5) | P | nada |
+| P2.15 | `testa_sem_ibge` trava por texto: comentário satisfaz e uma chamada libera arquivo com duas páginas; trocar por contagem de páginas abertas (revisão do #275, achado 6) | P | nada |
+| P2.16 | Conferir que o `if` do `arvore-testada` cobre os mesmos eventos dos jobs que ele atesta (revisão do #275, achado 10) | P | nada |
+| P2.17 | Teto de jobs simultâneos: duas baterias de 12 fatias juntas passam de 20 jobs e a fila atrasa guarda e publicação; medir antes de limitar (revisão do #275, achado 9, hipótese) | P | duas baterias juntas |
+| P2.18 | `merge_seguro`: fatia velha "de 8" vermelha na mesma cabeça recusa para sempre; só afeta PR aberto antes do #275 (o #256), que precisa de commit novo de qualquer forma (revisão do #275, achado 8) | P | nada |
 
 ## Decisões abertas (da Nathália e do Rômulo)
 

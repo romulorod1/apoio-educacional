@@ -108,8 +108,9 @@ jobs:
       (github.event.action == 'labeled' && github.event.label.name == 'pronto') ||
       (github.event.action == 'opened' && !contains(github.event.pull_request.labels.*.name, 'pronto')))
     runs-on: ubuntu-latest
-    # 15 min cortava: a main de 03/12 já levava 13m51s, e o PR #273 (a trava dos bônus da Trilha) soma cerca de 2 min
-    timeout-minutes: 20
+    # 15 min cortava: a main de 03/12 já levava 13m51s, e o PR #273 (a trava dos bônus da Trilha) soma cerca de 2 min.
+    # 30 desde 11/12/2026: o #274 mediu de 13,6 a 18,2 min, e o #275 soma duas provas (revisão do #275, achado 4)
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -346,7 +347,7 @@ jobs:
       reaproveita: ${{ steps.arvore.outputs.reaproveita }}
     steps:
       - uses: actions/checkout@v4
-      - name: O tree da main e o da cabeca de um PR com a bateria inteira verde
+      - name: A evidencia do rapido, do motor e da bateria no tree da main
         id: arvore
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

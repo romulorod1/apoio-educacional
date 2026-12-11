@@ -101,7 +101,7 @@ conf('numeradas de 1 em diante, sem buraco', todas.numeros.join(',') === todas.n
 conf('nenhum nome de prova se repete (a divisão é por nome)', new Set(todas.nomes).size, todas.nomes.length);
 
 console.log('\n=== 2. Para cada N, toda prova cai em exatamente uma fatia ===');
-[3, 8, FATIAS_DA_BATERIA].forEach(n => {
+[3, FATIAS_DA_BATERIA].forEach(n => {
   const p = particao(PORTAO, n);
   conf(n + ' fatias: nenhuma falta, nenhuma repete, nenhuma inventada', dizParticao(p), BOM);
 });

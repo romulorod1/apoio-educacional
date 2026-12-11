@@ -25,6 +25,14 @@
  * de teste. O que fica fora dele e a imagem do runner (ubuntu-latest), a mesma
  * familia nas duas rodadas.
  *
+ *   5. a evidencia tem no maximo IDADE_MAXIMA_DIAS dias (o tree nao cobre o Chrome do
+ *      runner, o firebase-tools nem o relogio; evidencia velha roda de novo).
+ *
+ * O check "mais novo" de cada nome: o filter=latest da API devolve um check por
+ * RODADA, e a rodada de um rotulo que nao e o "pronto" deixa um check pulado
+ * (skipped) mais novo que o verde. Pulado nao e evidencia nem contra nem a favor:
+ * descarta-se, e vale o mais novo dos restantes (como o merge_seguro faz).
+ *
  * Tudo certo para todas as EXIGIDAS: reaproveita, e na main o portao-rapido, o
  * motor-memoria-inteiro e as fatias do navegador ficam pulados (a publicacao
  * deixa de esperar por eles). Qualquer evidencia faltando, diferente ou ilegivel,
@@ -43,6 +51,7 @@ const GH = process.env.GH || 'gh';
 const EXIGIDAS = ['portao-rapido', 'motor-memoria-inteiro', 'portao-navegador'];
 const WORKFLOW = '.github/workflows/portao.yml';
 const PREFIXO_ARTEFATO = 'arvore-testada-';
+const IDADE_MAXIMA_DIAS = 7;
 
 /* Pura. Por que esta evidencia nao vale (texto), ou '' quando vale. */
 function defeitoDaEvidencia(ev, treeMain, repo) {
@@ -55,6 +64,8 @@ function defeitoDaEvidencia(ev, treeMain, repo) {
   if (!ev.arvores || !ev.arvores.length) return 'a rodada do check nao guardou o tree que testou (artefato ' + PREFIXO_ARTEFATO + '<tree>)';
   if (ev.arvores.length > 1) return 'a rodada do check guardou mais de um tree testado';
   if (ev.arvores[0] !== treeMain) return 'a rodada do check testou o tree ' + String(ev.arvores[0]).slice(0, 7) + ', nao o da main';
+  if (!(typeof ev.idadeDias === 'number' && isFinite(ev.idadeDias))) return 'nao sei a idade do check';
+  if (ev.idadeDias > IDADE_MAXIMA_DIAS) return 'o check tem ' + Math.floor(ev.idadeDias) + ' dias (maximo ' + IDADE_MAXIMA_DIAS + ')';
   return '';
 }
 
@@ -89,6 +100,17 @@ function decidir(main, prs, opcoes) {
   return { reaproveita: false, pr: null, linhas };
 }
 
+/* Pura. O check que conta, de um nome: descarta os pulados e fica com o mais novo
+ * (pelo started_at) dos restantes; null se nao sobrar nenhum. */
+function maisNovoQueConta(checks, nome) {
+  const t = c => Date.parse(c.started_at || c.completed_at || '') || 0;
+  const r = checks.filter(c => c.name === nome && !(c.status === 'completed' && c.conclusion === 'skipped'))
+    .sort((a, b) => t(b) - t(a));
+  return r[0] || null;
+}
+
+const agora = () => (process.env.AGORA_ARVORE ? Date.parse(process.env.AGORA_ARVORE) : Date.now());
+
 function gh(args) {
   const [bin, pre] = /\.js$/.test(GH) ? [process.execPath, [GH]] : [GH, []];
   return execFileSync(bin, pre.concat(args), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -107,8 +129,9 @@ function leDaApi(repo, sha) {
       const arts = api('repos/' + repo + '/actions/runs/' + id + '/artifacts?per_page=100').artifacts || [];
       rodadas[id] = {
         workflow: r.path, evento: r.event, repo: r.repository && r.repository.full_name,
-        arvores: arts.filter(a => !a.expired && String(a.name).indexOf(PREFIXO_ARTEFATO) === 0)
-          .map(a => a.name.slice(PREFIXO_ARTEFATO.length))
+        // "Re-run all jobs" pode guardar o mesmo artefato de novo: o mesmo tree conta uma vez
+        arvores: Array.from(new Set(arts.filter(a => !a.expired && String(a.name).indexOf(PREFIXO_ARTEFATO) === 0)
+          .map(a => a.name.slice(PREFIXO_ARTEFATO.length))))
       };
     }
     return rodadas[id];
@@ -119,9 +142,11 @@ function leDaApi(repo, sha) {
     const provas = {};
     EXIGIDAS.forEach(nome => {
       const checks = api('repos/' + repo + '/commits/' + headSha + '/check-runs?check_name=' + nome + '&filter=latest');
-      const run = (checks.check_runs || []).filter(c => c.name === nome)[0];
+      const run = maisNovoQueConta(checks.check_runs || [], nome);
       if (!run) { provas[nome] = null; return; }
-      const ev = { conclusao: run.status === 'completed' ? String(run.conclusion) : run.status, app: run.app && run.app.slug };
+      const quando = Date.parse(run.completed_at || run.started_at || '');
+      const ev = { conclusao: run.status === 'completed' ? String(run.conclusion) : run.status, app: run.app && run.app.slug,
+        idadeDias: isFinite(quando) ? (agora() - quando) / 86400000 : NaN };
       if (ev.conclusao === 'success' && ev.app === 'github-actions') {
         // no Actions, o id do check e o id do job; o job diz a rodada
         const job = api('repos/' + repo + '/actions/jobs/' + run.id);
@@ -154,4 +179,4 @@ function principal(argv) {
 }
 
 if (require.main === module) process.exit(principal(process.argv.slice(2)));
-module.exports = { decidir, defeitoDaEvidencia, leDaApi, principal, EXIGIDAS, PREFIXO_ARTEFATO };
+module.exports = { decidir, defeitoDaEvidencia, maisNovoQueConta, leDaApi, principal, EXIGIDAS, PREFIXO_ARTEFATO, IDADE_MAXIMA_DIAS };
