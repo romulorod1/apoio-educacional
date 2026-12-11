@@ -41246,6 +41246,7 @@
         el('button', { type: 'button', class: 'jm-principal', id: 'jm-jogar-de-novo', texto: 'Jogar de novo', aoClick: jogarDeNovoMem }),
         el('button', { type: 'button', class: 'jm-discreto jm-secundario', id: 'jm-ver-resumo', texto: 'Resumo da aula', aoClick: abrirResumoMem })
       ]));
+      acomodarBalaoMem();
     }
   }
   function figuraDaFichaMem(p, jog, papel) {
@@ -41275,6 +41276,28 @@
     if (!b) return;
     b.textContent = texto;
     b.hidden = !texto;
+    acomodarBalaoMem();
+  }
+  /* No fim, a fala do Lume fica e não pode cobrir o título, o placar e os dois
+   * botões (deitado) nem a mesa (em pé). Se a fala não cabe no espaço que
+   * sobra, saem primeiro as fichas (o placar também está no resumo), depois o
+   * título, e por último a letra do balão encolhe. Durante o jogo nada muda. */
+  function acomodarBalaoMem() {
+    var j = jogoMem, b = $('#jm-balao'), fimEl = $('#jm-fim'), fichas = $('#jm-fichas'), tit = $('#jm-fim-titulo'), mesa = $('#jm-mesa');
+    if (!j || !b) return;
+    b.classList.remove('justo');
+    if (fichas) fichas.style.display = '';
+    if (tit) tit.style.display = '';
+    if (b.hidden || !fimEl) return;
+    var lateral = !!(j.L && j.L.balao && j.L.balao.lateral);
+    var cobre = function () {
+      var r = b.getBoundingClientRect();
+      if (lateral) return !!mesa && r.bottom + 4 > mesa.getBoundingClientRect().top;
+      return fimEl.getBoundingClientRect().bottom + 8 > r.top;
+    };
+    var passos = lateral ? [] : [function () { if (fichas) fichas.style.display = 'none'; }, function () { if (tit) tit.style.display = 'none'; }];
+    passos.push(function () { b.classList.add('justo'); });
+    for (var k = 0; k < passos.length && cobre(); k++) passos[k]();
   }
   /* O Lume fala pouco: o balão some sozinho (menos no fim) e o texto vai
    * também para a região viva. */

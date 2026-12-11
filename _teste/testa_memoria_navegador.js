@@ -509,8 +509,20 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await terminar(pag);
   await esperar('o fim', () => existe(pag, '#jm-ver-resumo'), Boolean, 6000);
   conf('12 lanternas acesas', await lanternasAcesas(pag), 12);
+  // a fala do fim fica; com a fala longa e dois jogadores, ela não cobre o título, o placar nem os botões
+  const noFim = await pag.evaluate(() => {
+    const b = document.querySelector('#jm-balao');
+    if (!b || b.hidden) return { fala: 0, cobertos: -1, resumoPorCima: false };
+    const r = b.getBoundingClientRect(), cruza = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
+    const alvos = Array.from(document.querySelectorAll('#jm-lado .jm-fim-tit, #jm-lado .jm-ficha, #jm-lado .jm-fim button')).filter(e => e.getClientRects().length);
+    const bt = document.querySelector('#jm-ver-resumo').getBoundingClientRect(), topo = document.elementFromPoint(bt.left + bt.width / 2, bt.top + bt.height / 2);
+    return { fala: b.textContent.length, cobertos: alvos.filter(e => cruza(r, e.getBoundingClientRect())).map(e => e.id || e.className), resumoPorCima: !!topo && !!topo.closest('#jm-ver-resumo') };
+  });
+  conf('no fim, com a fala longa do Lume, o balão não cobre o título, as fichas nem os botões, e o Resumo da aula recebe o toque',
+    [noFim.fala > 60, noFim.cobertos, noFim.resumoPorCima], [true, [], true]);
   await clicar(pag, '#jm-ver-resumo');
   // dois toques seguidos em "Só na nota minha": entra uma vez só
+  await pag.waitForSelector('#jm-res-nota', { visible: true, timeout: 8000 });
   await pag.evaluate(() => { const b = document.querySelector('#jm-res-nota'); b.click(); b.click(); });
   await esperar('a clareira fechou', () => aberto(pag, 'modal-jogo-memoria'), v => !v, 6000);
   const notaOk = await esperar('a nota só dela gravada', async () => ((await banco(pag)).aulas.find(a => a.id === AULA) || {}).notaPrivada || '', v => /Jogamos a Memória/.test(v), 8000);
