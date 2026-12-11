@@ -281,6 +281,37 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   conf('o fim: todas as lanternas acesas e os dois botões (Jogar de novo e Resumo da aula)', [fimOk.ok, await lanternasAcesas(pag), await texto(pag, '#jm-ver-resumo')], [true, 6, 'Resumo da aula']);
   conf('o momento da criança não mostra tentativas nem nota', await pag.evaluate(() => /tentativa|nota|erro/i.test(document.querySelector('#jogo-memoria').innerText)), false);
   await print(pag, 'm-fim');
+  // o fechamento: o título na coluna da direita, acima do placar, com a fonte de título
+  const titulo = await pag.evaluate(() => {
+    const t = document.querySelector('#jm-lado .jm-fim-tit'), f = document.querySelector('#jm-lado .jm-ficha'), n = document.querySelector('#jm-lado .jm-ficha-nome');
+    if (!t) return null;
+    return { texto: t.textContent, acima: !!f && t.getBoundingClientRect().bottom <= f.getBoundingClientRect().top, fonte: getComputedStyle(t).fontFamily === getComputedStyle(n).fontFamily };
+  });
+  conf('o fim tem o título "Clareira acesa!" acima do placar, com a fonte de título', titulo, { texto: 'Clareira acesa!', acima: true, fonte: true });
+  // o Resumo da aula: secundário legível (contraste de 4,5:1 ou mais, fundo opaco), 48 px ou mais, separado do Jogar de novo
+  const resumoBt = await pag.evaluate(() => {
+    const cor = s => { const m = s.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; };
+    const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+    const b = document.querySelector('#jm-ver-resumo'), cs = getComputedStyle(b), fundo = cor(cs.backgroundColor), letra = cor(cs.color);
+    const l1 = lum(fundo), l2 = lum(letra), r = b.getBoundingClientRect(), j = document.querySelector('#jm-jogar-de-novo').getBoundingClientRect();
+    return { altura: Math.round(r.height), opaco: fundo.a === 1, contraste: Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100, vao: Math.round(r.top - j.bottom), texto: b.textContent };
+  });
+  conf('o "Resumo da aula": 48 px ou mais, fundo opaco com contraste de 4,5:1 ou mais (' + resumoBt.contraste + ':1) e 20 px ou mais abaixo do Jogar de novo (' + resumoBt.vao + ' px)',
+    [resumoBt.altura >= 48, resumoBt.opaco, resumoBt.contraste >= 4.5, resumoBt.vao >= 20, resumoBt.texto], [true, true, true, true, 'Resumo da aula']);
+  // o fim que ensina: tocar numa carta achada acende a parceira, e só ela, e o Lume diz as duas
+  {
+    const pf = await partida(pag), [pa, pb] = paresDe(pf)[0], [qa, qb] = paresDe(pf)[1];
+    const descr = await pag.evaluate((s, ids) => ids.map(id => Memoria.descreverFace(s.estado.tabuleiro.cartas.find(c => c.id === id).face)), pf, [pa, pb, qa, qb]);
+    const acesas = () => pag.evaluate(() => Array.from(document.querySelectorAll('#jm-mesa .jm-carta.acende')).map(b => b.getAttribute('data-carta')));
+    await clicar(pag, '#jm-c-' + pa);
+    const a1 = await acesas(), fala1 = await texto(pag, '#jm-balao');
+    const esperado1 = (descr[0] + ' e ' + descr[1] + ' valem o mesmo.');
+    conf('no fim, tocar numa carta achada acende a parceira e só ela, e o Lume diz as duas', [a1, fala1], [[pb], esperado1.charAt(0).toUpperCase() + esperado1.slice(1)]);
+    await clicar(pag, '#jm-c-' + qb);
+    conf('tocar em outra carta troca o destaque', await acesas(), [qa]);
+    const apagou = await esperar('o destaque apaga sozinho', acesas, v => v.length === 0, 3000);
+    conf('o destaque dura cerca de 1,5 s e apaga sozinho', apagou.ok, true);
+  }
   await clicar(pag, '#jm-ver-resumo');
   p = await partida(pag);
   conf('o resumo: os pares, as tentativas com a referência do acaso, a duração e os temas', [/6 de 6/.test(await texto(pag, '#jm-res-pares')),

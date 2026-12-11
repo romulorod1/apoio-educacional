@@ -40185,7 +40185,7 @@
   /* Os tempos da especificação (seções 7 e 9.2), em ms. */
   var MEM = { vira: 380, volta: 300, segunda: 60, toque: 90, estalo: 140, encontro: 300, voo: 380, acende: 250, livre: 520, assenta: 520,
     pausaErro: 200, lerErro: 2400, lerErroLongo: 3600, halo: 1600, vooDica: 400, festa: 1600, festaMenos: 600, convite: 8000,
-    distribui: 260, entre: 45, entreMuitas: 28, espiada: 2000, onda: 30, troca: 150, mostrarPar: 2000, fala: 4200, feliz: 1200 };
+    distribui: 260, entre: 45, entreMuitas: 28, espiada: 2000, onda: 30, troca: 150, acendeParceira: 1500, fala: 4200, feliz: 1200 };
   var NIVEIS_DA_MEMORIA = [[1, 'Primeiros passos'], [2, 'Do ano'], [3, 'Desafio']];
   var QUEM_JOGA_NA_MEMORIA = [['sozinho', 'Sozinho'], ['professora', 'Com a professora'], ['convidado', 'Com um convidado']];
   var FRASES_DO_PAR = ['Valem o mesmo.', 'Fechou.', 'Essa você guardou bem.', 'Mais uma acesa.'];
@@ -41171,7 +41171,7 @@
       if (ids && ids.indexOf(c.id) < 0) return;
       var b = document.getElementById('jm-c-' + c.id);
       if (!b) return;
-      var extra = (b.classList.contains('mostra') ? ' mostra' : '') + (b.classList.contains('pulsa') ? ' pulsa' : '');
+      var extra = (b.classList.contains('acende') ? ' acende' : '') + (b.classList.contains('pulsa') ? ' pulsa' : '');
       var segura = j.segurar && j.segurar.indexOf(c.id) >= 0;
       b.className = 'jm-carta ' + (segura ? 'virada aberta' : classesDaCarta(e, i)) + extra;
       var selo = b.querySelector('.jm-c-selo');
@@ -41186,6 +41186,8 @@
     var p = j.partida, e = p.estado, fim = e.fase === 'fim' && j.fimMostrado;
     lado.innerHTML = '';
     var mostrarFichas = !(fim && (!j.L.deitado || j.L.H < 720));
+    // o fechamento: um título curto acima do placar, sem troféu e sem quem ganhou
+    if (fim) lado.appendChild(el('h2', { class: 'jm-fim-tit', id: 'jm-fim-titulo', texto: 'Clareira acesa!' }));
     if (mostrarFichas) {
       var fichas = el('div', { class: 'jm-fichas', id: 'jm-fichas' });
       e.jogadores.forEach(function (jog, k) {
@@ -41204,7 +41206,7 @@
     if (fim) {
       lado.appendChild(el('div', { class: 'jm-fim', id: 'jm-fim' }, [
         el('button', { type: 'button', class: 'jm-principal', id: 'jm-jogar-de-novo', texto: 'Jogar de novo', aoClick: jogarDeNovoMem }),
-        el('button', { type: 'button', class: 'jm-discreto', id: 'jm-ver-resumo', texto: 'Resumo da aula', aoClick: abrirResumoMem })
+        el('button', { type: 'button', class: 'jm-discreto jm-secundario', id: 'jm-ver-resumo', texto: 'Resumo da aula', aoClick: abrirResumoMem })
       ]));
     }
   }
@@ -41556,23 +41558,31 @@
       depoisMem(900, function () { lembrou.forEach(function (id) { var b = document.getElementById('jm-c-' + id); if (b) b.classList.remove('pulsa'); }); });
     }
   }
-  /* No fim, tocar numa carta achada faz ela e o par crescerem por 2 s (a conversa). */
+  /* O fim que ensina: tocar numa carta achada acende a parceira (o anel e o
+   * estalo do acerto) por 1,5 s, e o Lume diz as duas ("3/4 e 0,75 valem o
+   * mesmo."). Outro toque troca o destaque; com menos movimento, sem estalo. */
   function mostrarParNoFim(id) {
     var j = jogoMem, e = j.partida.estado;
     var i = e.tabuleiro.cartas.map(function (c) { return c.id; }).indexOf(id);
     if (i < 0) return;
-    var outra = null;
-    e.chaves.forEach(function (k, x) { if (x !== i && k === e.chaves[i]) outra = e.tabuleiro.cartas[x].id; });
-    document.querySelectorAll('#jm-mesa .jm-carta.mostra').forEach(function (b) { b.classList.remove('mostra'); });
+    var outra = -1;
+    e.chaves.forEach(function (k, x) { if (x !== i && k === e.chaves[i]) outra = x; });
+    if (outra < 0) return;
+    var idOutra = e.tabuleiro.cartas[outra].id;
+    document.querySelectorAll('#jm-mesa .jm-carta.acende').forEach(function (b) { b.classList.remove('acende'); });
     clearTimeout(j.mostraTimer);
-    if (j.mostra === id) { j.mostra = null; return; }
-    j.mostra = id;
-    [id, outra].forEach(function (x) { var b = document.getElementById('jm-c-' + x); if (b) b.classList.add('mostra'); });
+    var b = document.getElementById('jm-c-' + idOutra);
+    if (b) { void b.offsetWidth; b.classList.add('acende'); }
+    j.mostra = idOutra;
+    tocarSom('memVira');
+    var nome = function (x) { return Memoria.descreverFace(e.tabuleiro.cartas[x].face); };
+    var frase = nome(i) + ' e ' + nome(outra) + ' valem o mesmo.';
+    falarMem(frase.charAt(0).toUpperCase() + frase.slice(1), true);
     j.mostraTimer = setTimeout(function () {
       if (jogoMem !== j) return;
       j.mostra = null;
-      document.querySelectorAll('#jm-mesa .jm-carta.mostra').forEach(function (b) { b.classList.remove('mostra'); });
-    }, MEM.mostrarPar);
+      document.querySelectorAll('#jm-mesa .jm-carta.acende').forEach(function (x) { x.classList.remove('acende'); });
+    }, MEM.acendeParceira);
   }
   /* A dica é a luz do Lume: o halo sobre a fileira (linha ou coluna, a que
    * tiver menos cartas ocultas) onde está o par. Não vira a carta. */
