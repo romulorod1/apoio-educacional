@@ -40785,7 +40785,10 @@
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
   /* A grade: a maior carta 5:6 que cabe; fileira incompleta só vence com a
-   * carta pelo menos 22% maior (a conta do protótipo, seção 5). */
+   * carta pelo menos 22% maior (a conta do protótipo, seção 5). Escolhida a
+   * grade, a sobra da largura vai para o vão entre as colunas (gx, até meia
+   * carta), para a grade ocupar a largura da mesa; o que ainda sobrar fica
+   * dividido nas duas margens. O vão entre as linhas é g. */
   function gradeDaMemoria(n, w, h) {
     var melhor = null, c, r, g, cw;
     for (c = 1; c <= n; c++) {
@@ -40796,52 +40799,74 @@
       if (!melhor || nota > melhor.nota + .5) melhor = { c: c, r: r, g: g, cw: Math.floor(cw), nota: nota };
     }
     melhor.ch = Math.round(melhor.cw * 6 / 5);
-    melhor.w = melhor.c * melhor.cw + melhor.g * (melhor.c - 1);
+    melhor.gx = melhor.c > 1 ? Math.max(melhor.g, Math.min(Math.floor((w - melhor.c * melhor.cw) / (melhor.c - 1)), Math.round(melhor.cw / 2))) : melhor.g;
+    melhor.w = melhor.c * melhor.cw + melhor.gx * (melhor.c - 1);
     melhor.h = melhor.r * melhor.ch + melhor.g * (melhor.r - 1);
     return melhor;
   }
-  /* O lugar de cada coisa (seção 5.1), recalculado a cada giro. */
+  /* A carta aberta só cresce onde a carta da grade é pequena (menos de 140 px)
+   * e só até o vão: crescendo do centro (e, no erro, inclinada 2 graus), duas
+   * vizinhas abertas nunca se cobrem e nenhuma cobre a vizinha fechada. */
+  var MEM_CRESCE_ATE = 140, MEM_INCLINA = .04;
+  function cresceDaMemoria(G) {
+    if (G.cw >= MEM_CRESCE_ATE) return 1;
+    var s = Math.min(1.6, 150 / G.cw, (G.gx + G.cw) / (G.cw + MEM_INCLINA * G.ch), (G.g + G.ch) / (G.ch + MEM_INCLINA * G.cw));
+    return Math.max(1, Math.floor(s * 1000) / 1000);
+  }
+  /* O lugar de cada coisa (seção 5.1), recalculado a cada giro. A mesa usa o
+   * espaço: deitado, vai da margem esquerda até a coluna da direita com a
+   * mesma folga dos dois lados, logo abaixo das lanternas; em pé, as margens
+   * laterais são iguais à de cima da mesa e a faixa de cima encolhe até o que
+   * ela precisa (o Lume no toco, as fichas ou, no fim, o título e os botões). */
   function layoutDaMemoria(W, H, pares, jogadores) {
     var deitado = W >= H, apertado = Math.min(W, H) < 600, somLargo = W >= 700;
     var L = { W: W, H: H, deitado: deitado, apertado: apertado, somLargo: somLargo, topo: apertado ? 78 : 96 };
     var pw = deitado ? 1280 : 800, ph = deitado ? 800 : 1280, e = Math.max(W / pw, H / ph), ox = (W - pw * e) / 2, oy = (H - ph * e) / 2;
     var ponto = function (x, y) { return { x: Math.round(ox + x * e), y: Math.round(oy + y * e) }; };
-    var m;
-    if (deitado) {
-      var lw = apertado ? 150 : Math.round(Math.max(250, Math.min(320, W * .245)));
-      L.lado = { x: W - lw - 8, y: L.topo, w: lw, h: H - L.topo };
-      m = { x: apertado ? 14 : 30, y: L.topo + (apertado ? 4 : 14) };
-      m.w = L.lado.x - m.x - (apertado ? 8 : 22); m.h = H - m.y - (apertado ? 12 : 28);
-    } else {
-      L.faixa = { y: L.topo, h: apertado ? 132 : 206 };
-      m = { x: apertado ? 12 : 26, y: L.topo + L.faixa.h + 12 };
-      m.w = W - 2 * m.x; m.h = H - m.y - (apertado ? 16 : 30);
-    }
-    var G = gradeDaMemoria(pares * 2, m.w, m.h);
-    L.G = G;
-    L.mesa = { x: Math.round(m.x + (m.w - G.w) / 2), y: Math.round(m.y + (m.h - G.h - 8) / 2), w: G.w, h: G.h };
+    var m, folga;
     L.varal = { x0: apertado ? 84 : 104, x1: W - (somLargo ? 262 : 142), y: 12, barriga: apertado ? 8 : deitado ? 18 : 14 };
     if (apertado && deitado) {
+      var lwA = 150;
+      L.lado = { x: W - lwA - 8, y: L.topo, w: lwA, h: H - L.topo };
       L.fichas = { x: L.lado.x + 4, y: L.topo + 8, w: L.lado.w - 8 };
       L.lume = { x: L.lado.x + L.lado.w / 2 - 44, y: H - 106, w: 88, h: 95 };
       L.balao = { x: L.lado.x + 2, w: L.lado.w - 4, baixo: H - 106 - 8, bico: L.lado.w / 2 - 2 };
+      m = { x: 14, y: L.topo + 4 };
+      m.w = L.lado.x - m.x - 8; m.h = H - m.y - 12;
     } else if (apertado) {
+      L.faixa = { y: L.topo, h: 132 };
       L.fichas = { x: 12, y: L.topo + 10, w: W - 120 };
       L.lume = { x: W - 94, y: L.topo + 44, w: 80, h: 87 };
       L.balao = { x: 12, y: L.topo + 58, w: W - 116, lateral: true };
+      m = { x: 12, y: L.topo + L.faixa.h + 12 };
+      m.w = W - 2 * m.x; m.h = H - m.y - 16;
     } else if (deitado) {
+      var lw = Math.round(Math.max(250, Math.min(320, W * .245)));
+      L.lado = { x: W - lw - 8, y: L.topo, w: lw, h: H - L.topo };
       L.toco = ponto(1130, 716);
       L.fichas = { x: L.lado.x + 14, y: L.topo + 26, w: L.lado.w - 28 };
       L.lume = { x: L.toco.x - 72, y: L.toco.y - 146, w: 144, h: 156 };
       L.balao = { x: L.lado.x + 10, w: L.lado.w - 24, baixo: L.lume.y - 10, bico: L.toco.x - L.lado.x - 10 };
+      // a mesa começa logo abaixo das lanternas (a mais baixa termina perto de y = 79)
+      folga = 24;
+      m = { x: folga, y: 86 };
+      m.w = L.lado.x - 2 * folga; m.h = H - m.y - 16;
     } else {
       L.toco = ponto(692, 270);
-      L.fichas = { x: 26, y: L.topo + 22, w: 300 };
+      L.fichas = { x: 26, y: L.topo + 8, w: 300 };
       L.lume = { x: L.toco.x - 66, y: L.toco.y - 134, w: 132, h: 143 };
-      L.balao = { x: 350, y: L.topo + 50, w: W - 350 - 204, lateral: true };
+      L.balao = { x: 350, y: L.topo + 40, w: W - 350 - 204, lateral: true };
+      // a faixa termina no que for mais baixo: o Lume no toco ou a coluna das fichas (no fim, o título e os dois botões)
+      var fimDaFaixa = Math.max(L.lume.y + L.lume.h, L.fichas.y + 186);
+      L.faixa = { y: L.topo, h: fimDaFaixa - L.topo };
+      folga = 16;
+      m = { x: folga, y: fimDaFaixa + folga };
+      m.w = W - 2 * folga; m.h = H - m.y - 16;
     }
-    // abaixo de 128 px a carta aberta cresce até 150 px (seção 4.3)
-    L.cresce = G.cw < 150 ? Math.min(1.6, 150 / G.cw) : 1;
+    var G = gradeDaMemoria(pares * 2, m.w, m.h);
+    L.G = G;
+    L.mesa = { x: Math.round(m.x + (m.w - G.w) / 2), y: Math.round(m.y + (m.h - G.h - 8) / 2), w: G.w, h: G.h };
+    L.cresce = cresceDaMemoria(G);
     L.compacto = deitado && !apertado && H < 720 && jogadores > 1;
     return L;
   }
@@ -41006,11 +41031,10 @@
     var linhas = [];
     for (var r = 0; r < L.G.r; r++) { var ln = el('div', { class: 'jm-linha', role: 'row' }); linhas.push(ln); mesa.appendChild(ln); }
     e.tabuleiro.cartas.forEach(function (c, i) {
-      var pos = posicaoNaGrade(i, L.G), x = pos.col * (L.G.cw + L.G.g), y = pos.lin * (L.G.ch + L.G.g);
+      var pos = posicaoNaGrade(i, L.G), x = pos.col * (L.G.cw + L.G.gx), y = pos.lin * (L.G.ch + L.G.g);
       var face = faceDaMemoria(c.face, L.G.cw);
       var b = el('button', { type: 'button', class: 'jm-carta', id: 'jm-c-' + c.id, 'data-carta': c.id, 'data-i': i, tabindex: i === 0 ? '0' : '-1',
-        style: 'left:' + x + 'px;top:' + y + 'px;width:' + L.G.cw + 'px;height:' + L.G.ch + 'px;' +
-          'transform-origin:' + (pos.col === 0 ? '0%' : pos.col === L.G.c - 1 ? '100%' : '50%') + ' ' + (pos.lin === 0 ? '0%' : pos.lin === L.G.r - 1 ? '100%' : '50%'),
+        style: 'left:' + x + 'px;top:' + y + 'px;width:' + L.G.cw + 'px;height:' + L.G.ch + 'px',
         aoClick: function () { tocarCartaMem(c.id); } });
       b._rotulo = face.rotulo;
       b.style.setProperty('--jm-cresce', String(L.cresce));
@@ -41563,9 +41587,9 @@
     if (halo) {
       var linha = ocultasLinha <= ocultasColuna;
       var naLinha = Math.ceil((e.cartas.length - pos.lin * L.G.c) / 1);
-      halo.style.left = (linha ? -8 : pos.col * (L.G.cw + L.G.g) - 8) + 'px';
+      halo.style.left = (linha ? -8 : pos.col * (L.G.cw + L.G.gx) - 8) + 'px';
       halo.style.top = (linha ? pos.lin * (L.G.ch + L.G.g) - 8 : -8) + 'px';
-      halo.style.width = (linha ? Math.min(L.G.c, naLinha) * (L.G.cw + L.G.g) - L.G.g + 16 : L.G.cw + 16) + 'px';
+      halo.style.width = (linha ? Math.min(L.G.c, naLinha) * (L.G.cw + L.G.gx) - L.G.gx + 16 : L.G.cw + 16) + 'px';
       halo.style.height = (linha ? L.G.ch + 16 : L.G.r * (L.G.ch + L.G.g) - L.G.g + 16) + 'px';
       halo.hidden = false;
       halo.classList.remove('aceso'); void halo.offsetWidth; halo.classList.add('aceso');
