@@ -353,6 +353,9 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   secao('6. 12 pares até o fim');
   await comecarPeloBloco(pag);
   await clicar(pag, '#mem-usar-recomendacao').catch(() => null);
+  // com problemas curtos (a carta de texto mais longo) entre os temas
+  await clicar(pag, '#mem-limpar');
+  for (const t of ['problemas_5', 'contas_5', 'porcentagem_5', 'fracao_decimal_5']) await clicar(pag, '.jmc-tema[data-familia="' + t + '"]');
   await clicar(pag, '.jmc-tam[data-pares="12"]');
   await clicar(pag, '.jmc-quem[data-quem="professora"]');
   conf('12 pares marcados, com a professora', [await pressionado(pag, '.jmc-tam'), await pressionado(pag, '.jmc-quem')], [['12'], ['professora']]);
@@ -369,46 +372,65 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
     await pag.evaluate(() => document.querySelector('#jm-mesa').click());
     await esperar('o erro escondeu', async () => (await partida(pag)).estado.fase, v => v === 'escolhendo_primeira', 3000);
   }
-  /* A carta aberta ampliada não cobre a vizinha: 12 pares a 1024 x 640 e 800 x 1280, duas vizinhas
-   * abertas no erro (na linha e na coluna); as caixas desenhadas (com a ampliação e a inclinação) não se
-   * cruzam, e nenhuma cobre mais de 10% de outra carta. */
-  for (const [vw, vh] of [[1024, 640], [800, 1280]]) {
+  /* A carta aberta ampliada não cobre nada de outra carta: 12 pares nas três medidas, com uma carta de
+   * problema. Primeiro uma carta aberta sozinha; depois ela e a vizinha (na linha e na coluna) abertas no
+   * erro. A caixa desenhada de cada aberta (com a ampliação e a inclinação) cruza 0 px² com a caixa do
+   * conteúdo (o texto ou a figura) de todas as outras cartas e 0 px² com a outra aberta. */
+  const medirCobertura = ids => pag.evaluate(abertas => {
+    const caixa = r => ({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+    const cruza = (a, b) => { const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.b, b.b) - Math.max(a.t, b.t); return w > 0 && h > 0 ? w * h : 0; };
+    const conteudo = c => {
+      let u = null;
+      c.querySelectorAll('.jm-c-miolo > *').forEach(x => { const r = x.getBoundingClientRect(); if (!r.width) return; u = u ? { l: Math.min(u.l, r.left), t: Math.min(u.t, r.top), r: Math.max(u.r, r.right), b: Math.max(u.b, r.bottom) } : caixa(r); });
+      return u;
+    };
+    const poses = abertas.map(id => caixa(document.getElementById('jm-c-' + id).querySelector('.jm-c-pose').getBoundingClientRect()));
+    let sobreConteudo = 0, conteudos = 0;
+    document.querySelectorAll('#jm-mesa .jm-carta').forEach(c => {
+      if (abertas.indexOf(c.getAttribute('data-carta')) >= 0) return;
+      const k = conteudo(c);
+      if (!k) return;
+      conteudos++;
+      poses.forEach(p => { sobreConteudo += cruza(p, k); });
+    });
+    const b0 = document.getElementById('jm-c-' + abertas[0]).getBoundingClientRect();
+    return { sobreConteudo: Math.round(sobreConteudo), entreAbertas: poses.length > 1 ? Math.round(cruza(poses[0], poses[1])) : 0, conteudos,
+      cw: Math.round(b0.width), aberta: Math.round(poses[0].r - poses[0].l) };
+  }, ids);
+  let comProblema = 0;
+  for (const [vw, vh] of [[1024, 640], [800, 1280], [1280, 800]]) {
     await pag.setViewport({ width: vw, height: vh, hasTouch: true });
-    await esperar('a mesa refeita', () => pag.evaluate(w => window.innerWidth === w && !!document.querySelector('#jm-mesa'), vw), Boolean, 3000);
-    await pausa(300);
+    await esperar('a mesa refeita', () => pag.evaluate(w => window.innerWidth === w, vw), Boolean, 3000);
+    await pausa(450);   // o giro refaz a mesa 120 ms depois do último resize
     for (const dir of ['linha', 'coluna']) {
-      const pv = await partida(pag), ev = pv.estado, cols = await pag.evaluate(() => new Set(Array.from(document.querySelectorAll('#jm-mesa .jm-carta')).map(b => b.style.left)).size);
-      let par2 = null;
-      for (let i = 0; i < ev.cartas.length && !par2; i++) {
+      const ev = (await partida(pag)).estado, cols = await pag.evaluate(() => new Set(Array.from(document.querySelectorAll('#jm-mesa .jm-carta')).map(b => b.style.left)).size);
+      const prob = ev.tabuleiro.cartas.map(c => c.face.k === 'prob');
+      const cand = [];
+      for (let i = 0; i < ev.cartas.length; i++) {
         const k = dir === 'linha' ? i + 1 : i + cols;
         if (k >= ev.cartas.length || (dir === 'linha' && Math.floor(i / cols) !== Math.floor(k / cols))) continue;
         if (ev.cartas[i].estado !== 'oculta' || ev.cartas[k].estado !== 'oculta' || ev.chaves[i] === ev.chaves[k]) continue;
-        par2 = [ev.tabuleiro.cartas[i].id, ev.tabuleiro.cartas[k].id];
+        cand.push({ ids: prob[k] && !prob[i] ? [ev.tabuleiro.cartas[k].id, ev.tabuleiro.cartas[i].id] : [ev.tabuleiro.cartas[i].id, ev.tabuleiro.cartas[k].id], prob: prob[i] || prob[k] });
       }
-      await clicar(pag, '#jm-c-' + par2[0]);
-      await clicar(pag, '#jm-c-' + par2[1]);
+      cand.sort((x, y) => y.prob - x.prob);
+      const par2 = cand[0];
+      if (par2.prob) comProblema++;
+      await clicar(pag, '#jm-c-' + par2.ids[0]);
+      await pausa(300);
+      const uma = await medirCobertura([par2.ids[0]]);
+      await clicar(pag, '#jm-c-' + par2.ids[1]);
       await esperar('as duas vizinhas no erro', () => pag.evaluate(() => document.querySelectorAll('#jm-mesa .jm-carta.erro').length), v => v === 2, 3000);
       await pausa(300);
-      const cobre = await pag.evaluate(ids => {
-        const pose = id => document.getElementById('jm-c-' + id).querySelector('.jm-c-pose').getBoundingClientRect();
-        const cruza = (a, b) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 0.5 && h > 0.5 ? w * h : 0; };
-        const a = pose(ids[0]), b = pose(ids[1]);
-        let pior = 0;
-        document.querySelectorAll('#jm-mesa .jm-carta').forEach(c => {
-          if (ids.indexOf(c.getAttribute('data-carta')) >= 0) return;
-          const r = c.getBoundingClientRect();
-          pior = Math.max(pior, cruza(a, r) / (r.width * r.height), cruza(b, r) / (r.width * r.height));
-        });
-        return { entreElas: Math.round(cruza(a, b)), pior: Math.round(pior * 1000) / 10, cw: Math.round(document.getElementById('jm-c-' + ids[0]).getBoundingClientRect().width) };
-      }, par2);
-      conf('12 pares a ' + vw + 'x' + vh + ' (carta de ' + cobre.cw + ' px), duas vizinhas na ' + dir + ' abertas no erro: não se cobrem e nenhuma cobre mais de 10% de outra (' + cobre.pior + '%)',
-        [cobre.entreElas, cobre.pior <= 10], [0, true]);
+      const duas = await medirCobertura(par2.ids);
+      conf('12 pares a ' + vw + 'x' + vh + ' (carta de ' + uma.cw + ' px, aberta com ' + uma.aberta + ' px' + (par2.prob ? ', com uma carta de problema' : '') + '), na ' + dir +
+        ': a aberta sozinha e as duas abertas no erro cobrem 0 px² do conteúdo das outras ' + duas.conteudos + ' cartas e 0 px² uma da outra',
+        [uma.sobreConteudo, duas.sobreConteudo, duas.entreAbertas, duas.conteudos >= 22], [0, 0, 0, true]);
       await pag.evaluate(() => document.querySelector('#jm-mesa').click());
       await esperar('o erro escondeu', async () => (await partida(pag)).estado.fase, v => v === 'escolhendo_primeira', 3000);
       await pausa(200);
     }
   }
-  await pag.setViewport({ width: 1280, height: 800, hasTouch: true });
+  conf('as medidas da carta aberta passaram por uma carta de problema', comProblema > 0, true);
   await esperar('a mesa refeita deitada', () => pag.evaluate(() => window.innerWidth === 1280 && document.querySelector('#jogo-memoria').getAttribute('data-orient') === 'paisagem'), Boolean, 3000);
   await pausa(300);
   await terminar(pag);
