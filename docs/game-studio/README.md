@@ -17,7 +17,9 @@ Ponto de entrada da documentação dos jogos pedagógicos. Comece pela skill rot
 | o sistema visual dos jogos | `design-system/` (ART_DIRECTION, TOKENS, COMPONENTS, GAME_FEEL, ASSET_MANIFEST) |
 | fontes, referências e skills externas | `knowledge/SOURCES.md`, `references/INDEX.md`, `knowledge/EXTERNAL_SKILLS.md`; as fontes R01 a R37 da pesquisa estão em `research/REPLAYABILITY.md`, seção 2 |
 | as skills próprias | `skills/` (15 skills no formato SKILL.md com frontmatter `name` e `description`; a `nw-replayability` desde 03/12/2026; as seis do Jogo da Memória desde 11/12/2026: `nw-memory-game-design`, `nw-educational-matching`, `nw-math-pair-validation`, `nw-card-interaction`, `nw-card-animation`, `nw-adaptive-difficulty`) |
-| começar um jogo novo, revisar uma tela, testar com a professora | `templates/` |
+| começar um jogo novo com uma frase, planejar frentes, escolher modelo, documentar, medir | `process/PIPELINE.md` (por seção); a medida que o originou em `process/EFICIENCIA-2026-12.md` |
+| começar um jogo novo, revisar uma tela, testar com a professora, escrever um brief | `templates/` (`BRIEF_FECHADO.md` para subagente) |
+| conferir a máquina antes de uma missão longa, medir agentes e CI | `ferramentas/` (`pre_voo.ps1`, `medir_missao.py`, `tempos_do_ci.py`) |
 
 ## Fonte canônica
 

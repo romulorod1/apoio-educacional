@@ -72,6 +72,22 @@ Registrado pela frente de documentação (F7), antes do resultado da revisão in
 
 **Fora do roadmap, de propósito:** motor genérico de tabuleiro, divisão do `app.js` em módulos, desenho de bicho em JSON, barramento de eventos (`architecture/REUSO-MUNDOS-E-PERSONAGENS.md`, seção 6); e os 17 antipadrões vetados de `research/REPLAYABILITY.md`, seção 5.
 
+## Fábrica: eficiência (11/12/2026)
+
+Detalhe e evidência em `process/EFICIENCIA-2026-12.md`, seção 7. Nada disto muda o que a professora vê.
+
+| # | o que é | custo | depende de |
+|---|---|---|---|
+| P1.13 | Revisão conceitual antecipada no próximo jogo (`process/PIPELINE.md`, seção 3), medindo quantos achados ela adianta da revisão final | P | o próximo jogo |
+| P1.14 | Documentação no executor leve com brief fechado, em três contextos pequenos, medida com `ferramentas/medir_missao.py` contra a tabela da Memória | P | o próximo jogo |
+| P1.15 | Remedir `_teste/tempos_do_portao.tsv` depois de três baterias em 12 fatias | P | três rodadas verdes |
+| P1.16 | `guarda-merge` em `pull_request_target` falha na partida (9 de 9 rodadas); o veredito sai pelos outros gatilhos | P | nada |
+| P1.17 | Esperas fixas das provas de navegador trocadas por condição (cerca de 20 na da Memória; junto do P1.11) | M | nada |
+| P2.11 | IBGE recusado também nas páginas abertas direto pelo navegador do `criarAmbiente`; conferência real e não bloqueante da resposta do IBGE | P | nada |
+| P2.12 | Imagem do runner fixa (`ubuntu-24.04`) para o ambiente entrar na identidade da evidência do nível 3 | P | nada |
+| P2.13 | No PR, pular o motor no evento `labeled` quando a mesma cabeça já o tem verde no mesmo tree (minutos de runner, não tempo) | P | nada |
+| P2.14 | Opção de hardware: memória de 8 para 16 GB, se o aparelho aceitar | gasto | decisão do dono |
+
 ## Decisões abertas (da Nathália e do Rômulo)
 
 Cada uma com a recomendação desta consolidação. A decisão é de quem está na coluna "quem".
