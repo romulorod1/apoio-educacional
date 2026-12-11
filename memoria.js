@@ -214,10 +214,21 @@
    * com o bloco retangular de outro par. Mas dois pares de cubinhos convivem: por
    * isso não é leitura (leitura é simétrica). Cada face diz o que TEM e o que EVITA. */
   function marcasDaFace(f) {
-    if (f && f.k === 'fig' && f.fig === 'cubos') return { tem: ['cubinhos'], evita: ['solido-bloco'] };
+    var tem = leiturasDaFace(f).map(function (r) { return 'leitura:' + r; }), evita = [];
+    if (f && f.k === 'fig' && f.fig === 'cubos') { tem.push('cubinhos'); evita.push('solido-bloco'); }
     var x = valorDaFace(f);
-    if (x && x.dim === 'solido' && (x.v === 'cubo' || x.v === 'bloco')) return { tem: ['solido-bloco'], evita: ['cubinhos'] };
-    return { tem: [], evita: [] };
+    if (x && x.dim === 'solido' && (x.v === 'cubo' || x.v === 'bloco')) { tem.push('solido-bloco'); evita.push('cubinhos'); }
+    // os números do enunciado: "16 figurinhas entre 4 amigos" não divide a mesa com "16" nem "4 × 4"
+    // (mas dois problemas que citam o mesmo número convivem)
+    if (f && f.k === 'prob') (String(f.t).match(/\d+(?:\.\d{3})*(?:,\d+)?/g) || []).forEach(function (s) { var v = lerNumero(s); if (v) evita.push('leitura:mag:' + qTexto(v)); });
+    // "50% de 90": o 50% casa com 1/2, 0,5 e 50% de outro par, e o 90 com o 90 (mas dois "50% de" convivem)
+    var pctDe = f && f.k === 'expr' ? /^(\S+)% de (\S+)$/.exec(String(f.t)) : null;
+    if (pctDe) {
+      var pp = lerNumero(pctDe[1]), px = lerNumero(pctDe[2]);
+      if (pp) { evita.push('leitura:n:' + qTexto(qDiv(pp, q(100)))); evita.push('leitura:mag:' + qTexto(pp)); }
+      if (px) evita.push('leitura:mag:' + qTexto(px));
+    }
+    return { tem: tem, evita: evita };
   }
   function chaveDeValor(x) { return x.dim + ':' + (typeof x.v === 'string' ? x.v : qTexto(x.v)); }
   /* A chave canônica da face, ou null se a face não se lê. */
@@ -229,15 +240,16 @@
     var r = [chaveDeValor(x)];
     function mais(l) { if (r.indexOf(l) < 0) r.push(l); }
     // a magnitude ingênua: o número que a criança lê na carta
-    if (x.dim === 'n' && f.k !== 'pct' && f.k !== 'texto') mais('mag:' + qTexto(x.v));
+    if (x.dim === 'n' && f.k !== 'pct') mais('mag:' + qTexto(x.v));   // inclui "Metade", "Um terço" (o número que a palavra diz)
+    // "meia hora", "meio litro", "meio quilo": a criança lê o meio como 1/2
+    if (f.k === 'qtd' && MEDIDAS_EM_PALAVRAS[f.t]) mais('mag:' + qTexto(MEDIDAS_EM_PALAVRAS[f.t][0]));
     if ((f.k === 'pct' || f.k === 'qtd') && x.mostrado) mais('mag:' + qTexto(x.mostrado));
-    // os números do enunciado: "16 figurinhas entre 4 amigos" não divide a mesa com "16" nem "4 × 4"
-    if (f.k === 'prob') (String(f.t).match(/\d+(?:\.\d{3})*(?:,\d+)?/g) || []).forEach(function (s) { var v = lerNumero(s); if (v) mais('mag:' + qTexto(v)); });
     if (x.dim === 'solido' && PARECIDOS[x.v]) mais('solido:' + PARECIDOS[x.v]);
     // a hora do relógio também se lê como duração: 4:00 com "4 h" (ou "240 min") não divide a mesa
     if (x.dim === 'hora') {
       var hm = f.k === 'fig' ? [f.h, f.m] : String(f.t).split(':').map(Number);
       mais('tempo:' + (hm[0] * 60 + hm[1]));
+      if (hm[1] === 0) mais('mag:' + hm[0]);   // o 4:00 com o número 4 de outro par
     }
     // o relógio lido com os ponteiros trocados (3:00 vira 12:15)
     if (f.k === 'fig' && f.fig === 'relogio' && f.m % 5 === 0) mais('hora:' + (((f.m / 5) % 12) * 60 + (f.h % 12) * 5));
@@ -873,7 +885,11 @@
    * semente }. Qualquer subconjunto de famílias, de qualquer ano. É
    * determinístico para a mesma semente. Sem pares válidos suficientes,
    * lança 'poucos_pares' (com `achados` e `pedidos`), nunca um tabuleiro menor. */
-  function montarTabuleiro(pedido) {
+  function montarTabuleiro(pedido) { return montar(pedido, false); }
+  /* O tabuleiro feito só da composição que provou a capacidade (para a prova
+   * conferir que a reserva é válida). */
+  function testemunho(pedido) { return montar(pedido, true); }
+  function montar(pedido, soTestemunho) {
     pedido = pedido || {};
     var n = pedido.pares === undefined ? CONFIG_PADRAO.pares : pedido.pares;
     if (!inteiro(n, PISO_DE_PARES, TETO_DE_PARES)) throw erroDeJogada('tamanho', 'o número de pares vai de ' + PISO_DE_PARES + ' a ' + TETO_DE_PARES);
@@ -887,14 +903,14 @@
     // mão única, como cubinhos e cubo, pode tirar um tema da mesa se a primeira volta azarar)
     var temas = function (sel) { var v = {}; sel.forEach(function (c) { v[c.familia] = 1; }); return Object.keys(v).length; };
     var melhorTemas = 0, temasPossiveis = 0;
-    for (var t = 0; t < TENTATIVAS_DE_MONTAR && (melhor.length < n || melhorTemas < temasPossiveis); t++) {
+    for (var t = 0; !soTestemunho && t < TENTATIVAS_DE_MONTAR && (melhor.length < n || melhorTemas < temasPossiveis); t++) {
       filas = p.familias.map(function (f) { return filaDaFamilia(f, al, p.nivelMax, p.opcoes); });
       todasAsFilas = todasAsFilas.concat(filas);
       temasPossiveis = Math.min(n, filas.filter(function (fila) { return fila.length > 0; }).length);
       var sel = escolherEmVoltas(filas, n, al), st = temas(sel);
       if (sel.length > melhor.length || (sel.length === melhor.length && st > melhorTemas)) { melhor = sel; melhorTemas = st; }
     }
-    if (melhor.length < n) {
+    if (!soTestemunho && melhor.length < n) {
       // as voltas não bastaram: a busca exata sobre os candidatos de TODAS as
       // tentativas (a última sozinha pode ter sorteado só problemas cujos
       // números do enunciado batem com outra carta), famílias intercaladas
@@ -906,6 +922,9 @@
       var achou = buscarConjunto(intercalada, n);
       if (achou.pares.length > melhor.length) melhor = achou.pares;
     }
+    // o sorteio não fechou: a reserva (a composição que provou a capacidade anunciada)
+    var reserva = TESTEMUNHOS[chaveDoPedido(p)] || [];
+    if (melhor.length < n && reserva.length >= n) melhor = soTestemunho ? reserva.slice(0, n) : embaralhar(reserva.slice(), al).slice(0, n);
     if (melhor.length < n) {
       throw Object.assign(erroDeJogada('poucos_pares', 'só cabem ' + melhor.length + ' pares sem ambiguidade, e foram pedidos ' + n), { achados: melhor.length, pedidos: n });
     }
@@ -946,22 +965,26 @@
   /* A conta é uma por seleção (guardada): os candidatos de uma semente fixa,
    * as voltas e, se elas não chegarem a 12, a busca exata. */
   function capacidadeDoPedido(p) {
-    var chave = p.familias.map(function (f) { return f.id; }).sort().join(',') + '|' + p.nivelMax + '|' + (p.opcoes.tabuadas || []).join(',');
+    var chave = chaveDoPedido(p);
     if (CAPACIDADES[chave] !== undefined) return CAPACIDADES[chave];
     var al = gerador('capacidade');
     var filas = p.familias.map(function (f) { return filaDaFamilia(f, al, p.nivelMax, p.opcoes); });
     var todos = [];
     filas.forEach(function (fila) { todos = todos.concat(fila); });
-    var cap = TETO_DE_PARES;
-    if (escolherEmVoltas(filas, TETO_DE_PARES, al).length < TETO_DE_PARES) {
+    var cap = TETO_DE_PARES, testemunho = escolherEmVoltas(filas, TETO_DE_PARES, al);
+    if (testemunho.length < TETO_DE_PARES) {
       var busca = buscarConjunto(todos, TETO_DE_PARES, true);
       cap = busca.pares.length;
+      if (busca.pares.length > testemunho.length) testemunho = busca.pares;
       if (!busca.exata) BUSCAS_CORTADAS.push(chave);   // a busca bateu no limite: a capacidade seria só um piso
     }
+    // a composição que provou a capacidade: um conjunto válido, e todo subconjunto dele também é
+    TESTEMUNHOS[chave] = testemunho;
     CAPACIDADES[chave] = cap;
     return cap;
   }
-  var BUSCAS_CORTADAS = [];
+  var BUSCAS_CORTADAS = [], TESTEMUNHOS = {};
+  function chaveDoPedido(p) { return p.familias.map(function (f) { return f.id; }).sort().join(',') + '|' + p.nivelMax + '|' + (p.opcoes.tabuadas || []).join(','); }
 
   /* A conferência do tabuleiro: a lista de problemas, vazia se ele vale.
    * Cada problema: { codigo, texto, cartas: [ids] }. A chave sai da FACE. */
@@ -1048,7 +1071,7 @@
           var dupla = x.k < y.k ? x.k + '|' + y.k : y.k + '|' + x.k;
           if (vistos[dupla]) return;
           vistos[dupla] = 1;
-          problema('leitura_ambigua', 'as cartas ' + nome(i) + ' e ' + nome(j) + ' se ligam (o bloco de cubinhos também é cubo ou bloco retangular), mas não são par', [nome(i), nome(j)]);
+          problema('leitura_ambigua', 'as cartas ' + nome(i) + ' e ' + nome(j) + ' se ligam (' + (t === 'solido-bloco' || t === 'cubinhos' ? 'o bloco de cubinhos também é cubo ou bloco retangular' : 'o número ou o valor ' + t.replace(/^leitura:(mag|n):/, '')) + '), mas não são par', [nome(i), nome(j)]);
         });
       });
     });
@@ -1328,7 +1351,7 @@
       var nivel = ultima.config && NIVEIS.indexOf(ultima.config.nivelMax) >= 0 ? ultima.config.nivelMax : config.nivelMax;
       // no nível 3, nenhuma sugestão passa de 8 pares (nem para descer de 12 para 10)
       var cabe3 = function (t) { return nivel < 3 || t.pares <= NIVEL_ALTO_ATE; };
-      var acima = TAMANHOS.filter(function (t) { return t.pares > n && cabe3(t); })[0], abaixo = TAMANHOS.filter(function (t) { return t.pares < n && cabe3(t); }).pop();
+      var acima = TAMANHOS.filter(function (t) { return t.pares > n && t.pares <= NIVEL_ALTO_ATE && cabe3(t); })[0], abaixo = TAMANHOS.filter(function (t) { return t.pares < n && cabe3(t); }).pop();
       var tentativas = ultima.tentativas;
       var conta = 'A última partida teve ' + plural(ultima.tentativas, 'tentativa', 'tentativas') + ' para ' + plural(n, 'par', 'pares') +
         '; com memória perfeita, a referência é de cerca de ' + decimal(ref) + '.';
@@ -1343,7 +1366,7 @@
       }
       if (tentativas <= ref * (1 + FOLGA_PARA_SUBIR)) {
         if (acima) sugestao = { tipo: 'subir', pares: acima.pares, nivelMax: nivel, texto: conta + ' Sugestão: subir para ' + acima.pares + ' pares.' };
-        else if (nivel < 3 && n <= NIVEL_ALTO_ATE) sugestao = { tipo: 'nivel', pares: n, nivelMax: nivel + 1, texto: conta + ' Sugestão: subir para o nível ' + (nivel + 1) + '.' };
+        else if (nivel < 3 && (nivel + 1 < 3 || n <= NIVEL_ALTO_ATE)) sugestao = { tipo: 'nivel', pares: n, nivelMax: nivel + 1, texto: conta + ' Sugestão: subir para o nível ' + (nivel + 1) + '.' };
       } else if (tentativas >= ref * (1 + FOLGA_PARA_DESCER) && abaixo) {
         sugestao = { tipo: 'descer', pares: abaixo.pares, nivelMax: nivel, texto: conta + ' Sugestão: descer para ' + abaixo.pares + ' pares.' };
       }
@@ -1358,7 +1381,7 @@
     FASES: FASES, RECOMENDADO: RECOMENDADO, TITULOS_DOS_TOPICOS: TITULOS_DOS_TOPICOS, SOLIDOS: SOLIDOS, PROBLEMAS: PROBLEMAS,
     FAMILIAS: FAMILIAS, familia: function (id) { return REGISTRO[id] || null; }, familiasDoAno: familiasDoAno, nomeDoTamanho: nomeDoTamanho,
     chaveDaFace: chaveDaFace, leiturasDaFace: leiturasDaFace, descreverFace: descreverFace, superficie: superficie, textoDoNumero: textoDoNumero,
-    montarTabuleiro: montarTabuleiro, capacidade: capacidade, paresPossiveis: function (selecao, nivelMax) { return capacidade(selecao, nivelMax); },
+    montarTabuleiro: montarTabuleiro, testemunho: testemunho, capacidade: capacidade, paresPossiveis: function (selecao, nivelMax) { return capacidade(selecao, nivelMax); },
     conferirTabuleiro: conferirTabuleiro,
     novaPartida: novaPartida, jogar: jogar, resumoDaPartida: resumoDaPartida, recomendacao: recomendacao, referenciaDeTentativas: referenciaDeTentativas,
     gerador: gerador, embaralhar: embaralhar,

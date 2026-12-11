@@ -60,7 +60,9 @@ const VENENOS = {
     ['        if ((a.nivel === 3 || b.nivel === 3) && superficie(a.face, b.face)) {', '        if (false) {']],
   '--envenenado-problemas-sem-teto': [['  var MAX_CARTAS_DE_PROBLEMA = 2;', '  var MAX_CARTAS_DE_PROBLEMA = 12;']],
   '--envenenado-memoria-nao-conta': [['      var memoria = !certo && e.cartas[j1].vistas > 0;', '      var memoria = false;']],
-  '--envenenado-capacidade-otimista': [['    if (escolherEmVoltas(filas, TETO_DE_PARES, al).length < TETO_DE_PARES) {', '    if (false) {']],
+  '--envenenado-capacidade-otimista': [['    if (testemunho.length < TETO_DE_PARES) {', '    if (false) {']],
+  '--envenenado-sem-marcas': [['    for (var k = 0; k < c.conflitos.length; k++) if (usado[c.conflitos[k]]) return false;\n', ''],
+    ['        if (!y || x.k === y.k) return;\n        x.marcas.evita', '        if (true) return;\n        x.marcas.evita']],
   '--envenenado-menor-calado': [
     ['    if (n > cap) throw', '    if (false) throw'],
     ["    if (melhor.length < n) {\n      throw Object.assign(erroDeJogada('poucos_pares'", "    if (false) {\n      throw Object.assign(erroDeJogada('poucos_pares'"],
@@ -234,6 +236,37 @@ function numerosDoTexto(t) {
   return (String(t).match(/\d+(?:\.\d{3})*(?:,\d+)?/g) || []).map(s => ({ s, v: rTxt(numero(s)) }));
 }
 
+/* A MATRIZ DE CONFLITOS SEMÂNTICOS, escrita à mão e à parte das leituras do motor.
+ * Conflito semântico NÃO é equivalência: são duas cartas de pares diferentes que
+ * uma criança (ou um professor) poderia razoavelmente juntar. O motor só as
+ * separa; nunca vira par. Fica de fora, de propósito, o que é concepção errada
+ * (contar a parte não pintada, 1/5 lido como 0,5): separar isso tiraria do jogo o
+ * que vale a pena exercitar. E os operandos de conta (o 4 de 32 ÷ 4 com outro 4),
+ * que na tabuada se repetem sempre. Volume com sólido e hora com duração estão logo
+ * acima; números de enunciado, na conferência das cartas de problema. */
+const MEIO_POR_EXTENSO = { 'meia hora': 1, 'meio litro': 1, 'meio quilo': 1 };
+function oQueAPalavraDiz(c) {
+  if (c.face.k === 'texto' && FRACAO_FALADA[c.face.t]) return rTxt(FRACAO_FALADA[c.face.t]);
+  if (c.face.k === 'qtd' && MEIO_POR_EXTENSO[c.face.t]) return '1/2';
+  return null;
+}
+function conflitoSemantico(a, b, vi) {
+  const nb = numeroAVista(b.face), vb = vi.get(b);
+  // a fração dita por palavra (Metade, meia hora, meio litro) com o mesmo número escrito noutro par
+  const pa = oQueAPalavraDiz(a);
+  if (pa && (nb === pa || oQueAPalavraDiz(b) === pa)) return '"' + a.face.t + '" com ' + (b.face.t || JSON.stringify(b.face));
+  // a hora cheia do relógio com o número da hora
+  const hora = a.face.k === 'hora' ? a.face.t.split(':').map(Number) : (a.face.k === 'fig' && a.face.fig === 'relogio' ? [a.face.h, a.face.m] : null);
+  if (hora && hora[1] === 0 && nb === hora[0] + '/1') return 'a hora ' + hora[0] + ':00 com o número ' + hora[0];
+  // a porcentagem de uma quantidade: o p% casa com p/100 de outro par, e os números escritos com o mesmo número
+  const m = a.face.k === 'expr' ? /^(\S+)% de (\S+)$/.exec(a.face.t) : null;
+  if (m) {
+    const pct = rTxt(rDiv(numero(m[1]), R(100))), escritos = [rTxt(numero(m[1])), rTxt(numero(m[2]))];
+    if (vb.dim === 'num' && vb.v === pct) return a.face.t + ' com ' + (b.face.t || JSON.stringify(b.face)) + ' (a porcentagem)';
+    if (escritos.includes(nb)) return a.face.t + ' com ' + (b.face.t || JSON.stringify(b.face)) + ' (o número escrito)';
+  }
+  return null;
+}
 /* O tabuleiro conferido do zero. Devolve a lista de defeitos (vazia se bom). */
 function defeitosDoTabuleiro(tab, pedido) {
   const d = [], cartas = tab.cartas;
@@ -311,6 +344,8 @@ function defeitosDoTabuleiro(tab, pedido) {
     if (ehCubinhos(a) && ehBlocoOuCubo(b)) d.push('cubinhos e um sólido de outro par na mesma mesa (' + vi.get(b).v + ')');
     const h = minutosDaHora(a), t = minutosDaDuracao(b);
     if (h !== null && t !== null && h === t) d.push('a hora ' + (a.face.t || a.face.h + ':' + String(a.face.m).padStart(2, '0')) + ' e a duração de ' + t + ' min em pares diferentes');
+    const conflito = conflitoSemantico(a, b, vi);
+    if (conflito) d.push('conflito semântico entre pares diferentes: ' + conflito);
   }
   return d;
 }
@@ -418,9 +453,29 @@ const duracao = Math.round((Date.now() - inicio) / 1000);
 console.log('        ' + contagem.tabuleiros + ' tabuleiros montados em ' + contagem.combinacoes + ' combinações (família, nível, tamanho), ' + contagem.poucos +
   ' poucos_pares, em ' + duracao + ' s (sozinhas: ' + Math.round(dSozinha / 1000) + ' s)');
 prop('todo tabuleiro montado passa no conferidor e no segundo cálculo (valor, par, faces, textos, números à vista, nível, tópico, problemas, superfície)',
-  defeitos.length === 0, ['--envenenado-sem-leituras', '--envenenado-hora-de-100', '--envenenado-superficie-no-3', '--envenenado-problemas-sem-teto']);
+  defeitos.length === 0, ['--envenenado-sem-leituras', '--envenenado-hora-de-100', '--envenenado-superficie-no-3', '--envenenado-problemas-sem-teto', '--envenenado-sem-marcas']);
 if (defeitos.length) console.log('        ' + defeitos.slice(0, 6).join('\n        '));
 prop('nenhum tabuleiro menor calado: todo tabuleiro tem 2 cartas por par pedido', calados.length === 0, ['--envenenado-menor-calado']);
+{
+  // a reserva do montador: para cada família sozinha e cada dupla, em cada nível, a composição
+  // que provou a capacidade monta um tabuleiro com exatamente a capacidade, e ele passa nos dois cálculos
+  const ruins = [];
+  let vistas = 0;
+  const selecoes = FAMS.map(id => [id]);
+  for (let i = 0; i < FAMS.length; i++) for (let j = i + 1; j < FAMS.length; j++) selecoes.push([FAMS[i], FAMS[j]]);
+  for (const ids of selecoes) for (const nv of [1, 2, 3]) {
+    const cap = M.capacidade({ familias: ids }, nv);
+    if (cap < M.PISO_DE_PARES) continue;
+    let tab;
+    try { tab = M.testemunho({ familias: ids, pares: cap, nivelMax: nv, semente: 'reserva' }); } catch (e) { ruins.push(ids.join('+') + ' n' + nv + ': ' + (e.codigo || e.message)); continue; }
+    vistas++;
+    const d = defeitosDoTabuleiro(tab, { pares: cap, nivelMax: nv, familias: ids });
+    if (tab.cartas.length !== 2 * cap || M.conferirTabuleiro(tab).length || d.length) ruins.push(ids.join('+') + ' n' + nv + ': ' + (d[0] || 'cartas ' + tab.cartas.length));
+  }
+  console.log('        ' + vistas + ' reservas conferidas (famílias sozinhas e em dupla, três níveis)');
+  prop('a reserva (a composição que provou a capacidade) é um tabuleiro válido com a capacidade inteira', vistas > 0 && ruins.length === 0, ['--envenenado-capacidade-otimista', '--envenenado-sem-marcas']);
+  if (ruins.length) console.log('        ' + ruins.slice(0, 6).join('\n        '));
+}
 prop('dentro da capacidade, nenhuma semente cai em poucos_pares nem em outro erro', inesperados.length === 0, ['--envenenado-capacidade-otimista']);
 if (inesperados.length) console.log('        ' + inesperados.slice(0, 6).join('\n        '));
 prop('acima da capacidade, toda semente sai em poucos_pares declarado (' + poucosDeclarados.length + ' combinações)', acimaQueSaiu.length === 0 &&
@@ -479,6 +534,10 @@ const RELOGIO_4 = [{ k: 'fig', fig: 'relogio', h: 4, m: 0 }, { k: 'hora', t: '4:
 const codigos = tab => [...new Set(M.conferirTabuleiro(tab).map(p => p.codigo))].sort();
 conf('controle positivo: o tabuleiro certo feito à mão passa', codigos(tabuleiroDeMao(CERTOS)), []);
 conf('controle positivo: o relógio 4:00 sem 4 h na mesa passa', codigos(tabuleiroDeMao(CERTOS.concat([RELOGIO_4]))), []);
+const MEIA_HORA = [F.qtd('meia hora', 1, 2, 'h'), F.qtd('30 min', 30, 1, 'min'), 'tempo_5', 1];
+const PCT_DE = [F.expr('50% de 90'), F.num('45'), 'porcentagem_6', 1];
+conf('controle positivo: meia hora sem 1/2 nem 0,5 na mesa passa', codigos(tabuleiroDeMao(CERTOS.slice(1).concat([MEIA_HORA]))), []);
+conf('controle positivo: 50% de 90 sem 1/2, 50 nem 90 na mesa passa', codigos(tabuleiroDeMao(CERTOS.slice(1).concat([PCT_DE]))), []);
 conf('controle positivo: Cubo sem cubinhos na mesa passa', codigos(tabuleiroDeMao([CERTOS[0], CERTOS[1], CERTOS[3], CERTOS[4], PAR_CUBO])), []);
 const PROB16 = { k: 'prob', t: '16 figurinhas divididas entre 4 amigos. Quantas para cada um?', conta: '16 ÷ 4' };
 conf('controle positivo: o mesmo problema sem 16 nem 4 × 4 na mesa passa', codigos(tabuleiroDeMao(CERTOS.slice(0, 4).concat([[PROB16, F.num('4'), 'problemas_5', 1], [F.expr('5 × 5'), F.num('25'), 'contas_5', 1]]))), []);
@@ -502,6 +561,9 @@ const venenosDeMao = [
   ['cubo com bloco retangular', tabuleiroDeMao([CERTOS[0], CERTOS[1], CERTOS[3], CERTOS[4], PAR_CUBO, PAR_BLOCO]), ['leitura_ambigua']],
   ['cubinhos 2 × 2 × 2 com Cubo', tabuleiroDeMao(CERTOS.concat([PAR_CUBO])), ['leitura_ambigua']],
   ['cubinhos com Bloco retangular', tabuleiroDeMao(CERTOS.slice(0, 5).concat([PAR_BLOCO])), ['leitura_ambigua']],
+  ['meia hora com 1/2 e 0,5', tabuleiroDeMao(CERTOS.concat([MEIA_HORA])), ['leitura_ambigua']],
+  ['relógio 4:00 com o número 4', tabuleiroDeMao(CERTOS.concat([RELOGIO_4, [F.expr('2 × 2'), F.num('4'), 'contas_5', 1]])), ['leitura_ambigua']],
+  ['50% de 90 com 1/2 e 0,5', tabuleiroDeMao(CERTOS.concat([PCT_DE])), ['leitura_ambigua']],
   ['relógio 4:00 com 4 h', tabuleiroDeMao(CERTOS.concat([RELOGIO_4, [F.qtd('4 h', 4, 1, 'h'), F.qtd('240 min', 240, 1, 'min'), 'tempo_5', 2]])), ['leitura_ambigua']],
   ['o 16 do enunciado com 16 e 4 × 4', tabuleiroDeMao(CERTOS.slice(0, 4).concat([[PROB16, F.num('4'), 'problemas_5', 1], [F.expr('4 × 4'), F.num('16'), 'contas_5', 1]])), ['leitura_ambigua']]
 ];
@@ -667,6 +729,17 @@ secao('5. Resumo e recomendação');
     if (s && s.nivelMax === 3 && s.pares >= 10) altas.push(p + ' pares n' + nv + ' ' + t + ' tentativas');
   }
   conf('a recomendação nunca sugere o nível 3 com 10 ou 12 pares', altas, []);
+  const oito = M.recomendacao({ ano: '05', ultimas: [ult(10, 8, 2)] }).sugestao;
+  conf('em 8 pares com poucas tentativas, a sugestão é subir o nível (não ir a 10 pares)', [oito && oito.tipo, oito && oito.pares, oito && oito.nivelMax], ['nivel', 8, 3]);
+  const grandes = [];
+  for (const p of TAMS) for (const nv of [1, 2, 3]) for (let t = p; t <= 4 * p; t++) {
+    const s = M.recomendacao({ ano: '05', ultimas: [ult(t, p, nv)] }).sugestao;
+    if (s && s.tipo === 'subir' && s.pares > 8) grandes.push(p + ' pares n' + nv + ' ' + t + ' tentativas: ' + s.pares);
+  }
+  conf('a sugestão nunca sobe para 10 ou 12 pares (só por escolha da professora)', grandes, []);
+  const dupla = M.recomendacao({ ano: '05', ultimas: [Object.assign(ult(10, 6, 2), { jogadores: 2, crianca: { pares: 2, tentativas: 8 } })] }).sugestao;
+  conf('com dois jogadores, a sugestão olha o ritmo da criança (2 pares em 8 tentativas = 24 para 6 pares: descer), não as 10 da mesa (que diriam subir)',
+    [dupla && dupla.tipo, dupla && /^Na última partida, a criança achou 2 pares em 8 tentativas/.test(dupla.texto)], ['descer', true]);
   conf('a configuração inicial de nenhum ano é nível 3 com 10 ou 12 pares', Object.values(M.RECOMENDADO).filter(r => r.nivelMax === 3 && r.pares >= 10), []);
   conf('montarTabuleiro aceita o nível 3 com 12 pares quando pedido', M.montarTabuleiro({ ano: '05', pares: 12, nivelMax: 3, semente: 1 }).cartas.length, 24);
   // o relato nunca vira nota
