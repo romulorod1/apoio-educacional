@@ -673,6 +673,11 @@
   <div class="fundo-modal jt-fundo" id="modal-jogo-trilha">
     <div class="jt" id="jogo-trilha" role="dialog" aria-label="Trilha de Cartas"></div>
   </div>
+  <!-- O Jogo da Memória (F4): a Clareira dos Vagalumes em tela cheia, o fim e o
+       resumo da professora. O conteúdo é do app.js (montarMemoria). -->
+  <div class="fundo-modal jt-fundo" id="modal-jogo-memoria">
+    <div class="jm" id="jogo-memoria" role="dialog" aria-label="Jogo da Memória"></div>
+  </div>
   <div class="fundo-modal" id="modal-jogo-fim">
     <div class="modal jf-modal">
       <div class="modal-cabecalho">
@@ -1043,6 +1048,9 @@
   <!-- Os jogos (J1): o motor puro (conferidor, correção, monte, partida).
        Antes do app.js, e na lista ARQUIVOS do sw.js. -->
   <script src="jogos.js"></script>
+  <!-- O Jogo da Memória (F1 e F4): o motor puro dos pares. Depois do jogos.js,
+       antes do app.js, e na lista ARQUIVOS do sw.js. -->
+  <script src="memoria.js"></script>
   <script src="app.js"></script>
 </body>
 

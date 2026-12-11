@@ -419,6 +419,13 @@ roda "jogos --envenenado-hash-fixo"               node _teste/testa_jogos.js --e
 roda "jogos --envenenado-pares-subconjunto"       node _teste/testa_jogos.js --envenenado-pares-subconjunto
 roda "jogos --envenenado-sem-embaralhar"          node _teste/testa_jogos.js --envenenado-sem-embaralhar
 roda "jogos --envenenado-id-nao-texto"           node _teste/testa_jogos.js --envenenado-id-nao-texto
+# O Jogo da Memoria (F1): o motor puro dos pares (memoria.js): as familias certas pelo
+# segundo calculo, os tabuleiros sem ambiguidade em todos os tamanhos, poucos_pares
+# declarado acima da capacidade, a partida, o resumo e a recomendacao; e cada veneno do
+# codigo em processo proprio, que TEM de ser visto. No portao vai o modo --rapido (poucas
+# sementes, segundos): a prova inteira passa de 10 minutos e os venenos levam 260 s nesta
+# maquina (medido em 11/12/2026); rodar os dois a mao quando o memoria.js mudar.
+roda "memoria (F1, motor, --rapido)"              node _teste/testa_memoria.js --rapido
 # J2: as casas de estrela com a carta surpresa fixa (avancar 1, mais uma carta) e a ultima volta
 roda "jogos --envenenado-surpresa-sem-efeito"    node _teste/testa_jogos.js --envenenado-surpresa-sem-efeito
 roda "jogos --envenenado-partida-dobra"          node _teste/testa_jogos.js --envenenado-partida-dobra
@@ -1142,6 +1149,13 @@ roda "jogos --envenenado-relato-sem-a-aula"     node "_teste/testa_jogos_trilha_
 roda "jogos --envenenado-partida-dobra (J2)"            node "_teste/testa_jogos_trilha_navegador.js" --envenenado-partida-dobra
 roda "jogos --envenenado-republicada-fica"              node "_teste/testa_jogos_trilha_navegador.js" --envenenado-republicada-fica
 roda "jogos --envenenado-texto-some-no-conflito"        node "_teste/testa_jogos_trilha_navegador.js" --envenenado-texto-some-no-conflito
+# O Jogo da Memoria (F4), a Clareira no tablet, sem nuvem, com alunos sinteticos e sem
+# baralho: o bloco Jogar (a Memoria sem baralho), a janela de comecar (a recomendacao
+# marcada, so tabuada, misto, o aviso de capacidade), a partida de 6 pares com erros e
+# acertos (o toque no erro so esconde, nunca 3 viradas), sair e voltar, girar no meio,
+# o som, o fim da crianca e o resumo (relato e nota so dela), 4 e 12 pares, Jogar de
+# novo e o recomeco no meio da animacao, e o modo teste que nao grava. Porta 9201.
+roda "memoria (F4, a Clareira)"                   node "_teste/testa_memoria_navegador.js"
 # Os jogos (J3), sem nuvem, com tres alunos sinteticos (5o ano, 7o ano e 2o do medio): o boneco
 # montado no atelie grava em jogo:avatar:<alunoId>; o do convidado vale so na partida e nao grava;
 # o visual pelo ano (ludico, do meio, sobrio), a troca que grava, a Pipa so no ludico, o primeiro

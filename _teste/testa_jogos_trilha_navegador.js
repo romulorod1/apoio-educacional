@@ -404,8 +404,9 @@ async function iniciar(pag) {
   // ====================================================================
   secao('1. O bloco Jogar na janela da aula');
   conf('a aula do Leo abriu', await abrirAula(pag, 'aula-leo'), true);
-  conf('o Leo não tem baralho: nada de Jogar, e o lugar fica vazio', [await existe(pag, '#aula-jogar'),
-    await pag.evaluate(() => { const l = document.querySelector('#aula-jogar-lugar'); return l ? l.children.length + ':' + l.getBoundingClientRect().height : 'sem lugar'; })], [false, '0:0']);
+  // F4 da Memória: sem baralho, o bloco mostra só o Jogo da Memória (o motor tem conteúdo para o ano); a Trilha não aparece
+  conf('o Leo não tem baralho: nada da Trilha no bloco Jogar, só o Jogo da Memória', [await existe(pag, '#aula-jogar-botao'), await existe(pag, '#aula-jogar-conta'),
+    await existe(pag, '#aula-jogar #aula-memoria-botao')], [false, false, true]);
   await fecharAula(pag);
   conf('a aula da Ana abriu', await abrirAula(pag, AULA), true);
   conf('o bloco Jogar aparece na coluna Preparar, com as cartas prontas', [await existe(pag, '#janela-aula-preparar #aula-jogar'), await texto(pag, '#aula-jogar-conta'),

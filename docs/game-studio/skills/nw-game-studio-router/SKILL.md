@@ -1,6 +1,6 @@
 ---
 name: nw-game-studio-router
-description: Ponto de entrada para qualquer tarefa nos jogos pedagógicos do NW Apoio Educacional (Trilha de Cartas e jogos futuros). Use quando a tarefa for criar, revisar, corrigir ou testar um jogo, tabuleiro, carta, peão, painel de jogo, visual por idade, rejogabilidade ou família de jogo nova; ele escolhe as poucas skills e documentos a carregar.
+description: Ponto de entrada para qualquer tarefa nos jogos pedagógicos do NW Apoio Educacional (Trilha de Cartas, Jogo da Memória e jogos futuros). Use quando a tarefa for criar, revisar, corrigir ou testar um jogo, tabuleiro, carta, par, peão, painel de jogo, visual por idade, rejogabilidade ou família de jogo nova; ele escolhe as poucas skills e documentos a carregar.
 ---
 
 # Roteador do estúdio de jogos do NW
@@ -9,7 +9,7 @@ description: Ponto de entrada para qualquer tarefa nos jogos pedagógicos do NW 
 Primeira leitura de qualquer sessão que vai mexer em jogo do NW. Não carregue as outras skills todas: este roteador diz quais.
 
 ## Primeiro, o estado real
-1. `git fetch` e `git log origin/main`: o que já entrou (J1 a J6 em 02/12/2026; depois a revisão do tabuleiro #264, o ritmo #265, o mundo em aquarela #266, o game polish #267, a integridade pedagógica #268 e a carta-surpresa com a auditoria #269).
+1. `git fetch` e `git log origin/main`: o que já entrou (J1 a J6 em 02/12/2026; depois a revisão do tabuleiro #264, o ritmo #265, o mundo em aquarela #266, o game polish #267, a integridade pedagógica #268 e a carta-surpresa com a auditoria #269). O Jogo da Memória (Clareira dos Vagalumes) veio no PR #274 (ramo `jogos/memoria-pares`) (motor `memoria.js`, a tela no `app.js`; estado em `games/jogo-da-memoria/README.md`).
 2. `docs/game-studio/WORK_STATUS.md` (onde parou) e `docs/game-studio/ROADMAP.md` (o que vem, P0 a P3, e as decisões abertas).
 3. A coordenação do projeto, fora do repositório: `00-LEIA-PRIMEIRO.md`, `design\PRINCIPIOS.md`, `design\jogos\` (no Drive H: do dono). Ela manda mais que estas skills.
 
@@ -26,6 +26,12 @@ Primeira leitura de qualquer sessão que vai mexer em jogo do NW. Não carregue 
 | antes e depois, aprovar uma tela, sobreposição | `nw-game-visual-review` | `templates/VISUAL_REVIEW.md`, `quality-benchmarks/trilha-de-cartas/BASELINE.md` |
 | testar com a professora, bancada de validação | `nw-game-playtesting` | `templates/PLAYTEST.md`, `games/<jogo>/08-*`, `games/trilha-de-cartas/14-CHECKLIST-ANDROID.md` |
 | mexer no código do mundo, segundo mundo, reuso, outra família | (nenhuma skill: arquitetura) | `architecture/DIAGNOSTICO.md`, `architecture/REUSO-MUNDOS-E-PERSONAGENS.md`, `architecture/REUSO-OUTRAS-FAMILIAS.md`, `research/FAMILIAS-DE-JOGOS.md` |
+| jogo da memória ou outro jogo de pares: tamanho, eixos de dificuldade, espiada, fim da criança e resumo | `nw-memory-game-design` | `games/jogo-da-memoria/README.md`, `research/MEMORIA-E-ASSOCIACAO.md` |
+| o que forma par (representações, superfície, associação conceitual), família nova de pares | `nw-educational-matching` | `games/jogo-da-memoria/MOTOR.md` |
+| par ambíguo, gerador, conferidor, capacidade, `poucos_pares`, prova do motor de pares | `nw-math-pair-validation` | `games/jogo-da-memoria/MOTOR.md`, `games/jogo-da-memoria/06-TESTES-E-EVIDENCIAS.md` |
+| toque na carta: toque duplo, toque durante o erro, pausa, Voltar, retomar | `nw-card-interaction` | `games/jogo-da-memoria/05-IMPLEMENTACAO.md` |
+| virada de carta, acerto, erro, carta ampliada, menos movimento | `nw-card-animation`, `nw-game-feel` | `games/jogo-da-memoria/04-ESPECIFICACAO.md` (seções 7 e 9.2) |
+| sugestão da próxima partida (tamanho, nível), recomendação por ano | `nw-adaptive-difficulty` | `games/jogo-da-memoria/MOTOR.md` |
 | jogo novo | todas, nesta ordem: pedagogia, rejogabilidade, layout, arte, UX, feel, revisão | `templates/GAME_BRIEF.md`, `research/FAMILIAS-DE-JOGOS.md` |
 
 ## Regras do projeto que vencem qualquer skill

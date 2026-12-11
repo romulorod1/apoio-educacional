@@ -1629,6 +1629,12 @@
       try { pausarTrilha(); } catch (e) { /* a pausa falhou: a Trilha continua aberta */ }
       return;
     }
+    if (topo.id === 'modal-jogo-memoria' && jogoMem && !jogoMem.pausa) {
+      // a Memória: o Voltar fecha o resumo ou abre a pausa; o segundo Voltar fecha (a partida fica guardada)
+      history.pushState({ apoioModal: topo.token }, '');
+      try { if (jogoMem.resumo) fecharResumoMem(); else pausarMemoria(); } catch (e) { /* a clareira continua aberta */ }
+      return;
+    }
     if (topo.id === 'modal-jogos' && jogosNav.baralhoId) {
       // os jogos (J1): o Voltar no baralho aberto volta à lista dos baralhos, e a janela fica
       history.pushState({ apoioModal: topo.token }, '');
@@ -2072,6 +2078,8 @@
     'modal-jogo-boneco': true,
     // os jogos (J5): o álbum de figurinhas, por cima do começar, da ficha ou do resultado
     'modal-jogo-album': true,
+    // os jogos (F4 da Memória): a clareira (o Voltar pausa; com a pausa aberta, fecha e guarda)
+    'modal-jogo-memoria': true,
     // F5: o Voltar do aparelho fecha só o painel de assunto, e a aula atrás continua aberta
     'modal-tema': true
   };
@@ -2160,7 +2168,8 @@
     if (id === 'modal-assistente') pararAssistente();
     // os jogos (J2): a Trilha fechada por qualquer caminho guarda a partida no aparelho
     if (id === 'modal-jogo-trilha' && $('#' + id).classList.contains('aberto')) { try { trilhaFechou(); } catch (e) { jogoTrilha = null; } }
-    if (id === 'modal-jogo-comecar') jogoComecar = null;
+    if (id === 'modal-jogo-memoria' && $('#' + id).classList.contains('aberto')) { try { memoriaFechou(); } catch (e) { jogoMem = null; } }
+    if (id === 'modal-jogo-comecar') { jogoComecar = null; memComecar = null; $('#modal-jogo-comecar').removeAttribute('data-jogo'); }
     if (id === 'modal-jogo-boneco') jogoAtelie = null;
     if (id === 'modal-jogo-album') albumAberto = null;
     var e = $('#' + id);
@@ -35841,6 +35850,11 @@
           rodape.appendChild(el('button', { type: 'button', class: 'btn jg-testar', id: 'jogos-testar',
             aoClick: function () { abrirComecarJogoTeste(); } }, [iconeDoJogo('dado'), 'Testar jogo']));
         }
+        // o Jogo da Memória não precisa de baralho: o teste dele fica sempre à mão (nada grava)
+        if (podeJogarAqui() && temMemoria()) {
+          rodape.appendChild(el('button', { type: 'button', class: 'btn jg-testar', id: 'jogos-testar-memoria',
+            aoClick: function () { abrirComecarMemoriaTeste(); } }, [desenhoDaMemoria('jg-desenho-memoria'), 'Jogo da Memória']));
+        }
       }
       rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'jogos-fechar', texto: 'Fechar',
         aoClick: function () { fecharModal('modal-jogos'); } }));
@@ -36498,7 +36512,10 @@
     if (!aula || !aluno || !podeJogarAqui()) return null;
     var guardada = lerPartidaGuardada(aula.id);
     var prontos = baralhosProntosDoAluno(aluno.id);
-    if (!guardada && !prontos.length) return null;
+    // a Memória aparece também sem baralho, se o motor tem conteúdo para o ano do aluno
+    var memoria = cartaoDaMemoria(aula, aluno);
+    if (!guardada && !prontos.length) return memoria ? el('div', { class: 'ja-bloco', id: 'aula-jogar' }, [
+      el('div', { class: 'ja-topo' }, [el('span', { class: 'ja-rotulo', texto: 'Jogar' })]), el('div', { class: 'ja-cartoes' }, [memoria])]) : null;
     var cartas = prontos.reduce(function (s, b) { return s + b.contas.aprovada; }, 0);
     var sub, rotulo, acao;
     if (guardada && guardada.semBaralho) {
@@ -36526,11 +36543,11 @@
         prontos.length ? el('span', { class: 'ja-conta', id: 'aula-jogar-conta' }, [icone('copiar'),
           plural(cartas, 'carta pronta', 'cartas prontas') + (prontos.length > 1 ? ' em ' + prontos.length + ' baralhos' : '')]) : null
       ]),
-      el('div', { class: 'ja-cartao' }, [
+      el('div', { class: 'ja-cartoes' }, [el('div', { class: 'ja-cartao', 'data-jogo': 'trilha' }, [
         desenhoDaTrilha('ja-desenho'),
         el('div', { class: 'ja-texto' }, [el('span', { class: 'ja-titulo', texto: 'Trilha de Cartas' }), el('span', { class: 'ja-sub', texto: sub })]),
         el('button', { type: 'button', class: 'btn principal ja-jogar', id: 'aula-jogar-botao', texto: rotulo, aoClick: acao })
-      ])
+      ]), memoria])
     ]);
   }
   function atualizarBlocoJogar() {
@@ -40138,6 +40155,1789 @@
       apagarPartidaGuardada(p.aulaId);
       atualizarBlocoJogar();
       avisar('O baralho desta partida saiu do aparelho. As respostas que já tinham sido dadas ficaram no histórico.');
+    });
+  }
+
+  // ================= jogos (memória): a Clareira dos Vagalumes =================
+  /* O Jogo da Memória pedagógico (F4: a tela). O motor é o memoria.js
+   * (self.Memoria, F1): o tabuleiro, a regra, o resumo e a recomendação. Aqui
+   * mora só a tela, que segue a especificação da F3 (Clareira dos Vagalumes):
+   * a pintura em aquarela com o véu, o varal de lanternas que é o progresso,
+   * o Lume no toco, as fichas dos jogadores, a grade 5:6 refeita ao girar.
+   *
+   *   modal-jogo-comecar   a mesma janela de começar da Trilha, com outro
+   *                        desenho (temas, tamanho, nível, quem joga, ajudas);
+   *   modal-jogo-memoria   a partida em tela cheia, o momento da criança no
+   *                        fim e, por cima, a folha do resumo da professora.
+   *
+   * Nada sobe para a nuvem: a partida fica em 'jogo-memoria:<aulaId>', a
+   * última escolha em 'jogo-memoria-escolha:<alunoId>' e as últimas partidas
+   * (para a recomendação) em 'jogo-memoria-ultimas:<alunoId>', todos no
+   * localStorage do aparelho. O que vai para a aula é só o texto que ela
+   * manda, pelo caminho do salvar sozinho (porTextoNaAula). O modo teste da
+   * Biblioteca não grava nada.
+   * Movimento: só transform e opacidade; um toque pula a animação, nunca a
+   * leitura; com menos movimento (do aparelho ou do jogo) nada se desloca e
+   * nada gira, e a face troca por opacidade. */
+  var PREFIXO_MEMORIA = 'jogo-memoria:', PREFIXO_ESCOLHA_MEMORIA = 'jogo-memoria-escolha:', PREFIXO_ULTIMAS_MEMORIA = 'jogo-memoria-ultimas:';
+  var CHAVE_MEMORIA_VISTA = 'jogo-memoria-visto';
+  var ANO_PADRAO_DA_MEMORIA = '05';
+  /* Os tempos da especificação (seções 7 e 9.2), em ms. */
+  var MEM = { vira: 300, volta: 300, segunda: 60, toque: 90, estalo: 140, encontro: 300, voo: 380, acende: 250, livre: 520, assenta: 520,
+    pausaErro: 200, lerErro: 2400, lerErroLongo: 3600, halo: 1600, vooDica: 400, festa: 1600, festaMenos: 600, convite: 8000,
+    distribui: 260, entre: 45, entreMuitas: 28, espiada: 2000, onda: 30, troca: 150, acendeParceira: 1500, fala: 4200, feliz: 1200,
+    // a virada é de 300 ms (a regra da pesquisa, de 250 a 350); a trava do toque no acerto encolhe na mesma proporção (520 x 300 / 380)
+    travaPar: 410 };
+  var NIVEIS_DA_MEMORIA = [[1, 'Primeiros passos'], [2, 'Do ano'], [3, 'Desafio']];
+  var QUEM_JOGA_NA_MEMORIA = [['sozinho', 'Sozinho'], ['professora', 'Com a professora'], ['convidado', 'Com um convidado']];
+  var FRASES_DO_PAR = ['Valem o mesmo.', 'Fechou.', 'Essa você guardou bem.', 'Mais uma acesa.'];
+  /* O par errado: as duas informações em toda frase (não é par; guarde onde estão), sem explicar a conta, porque na memória errar o par é acaso. */
+  var FRASES_DO_ERRO = ['Não é par. Guarde onde elas estão.', 'Não é par. Lembre onde cada uma ficou.', 'Não é par desta vez. Guarde onde elas estão.'];
+  var memComecar = null;   // a janela de começar da Memória
+  var jogoMem = null;      // a partida aberta
+  /* Os sons da Memória (seção 7.11): curtos, sintetizados, todos abaixo do
+   * acerto; o "ainda não" é um tom só, neutro e baixo, nunca dois descendo. */
+  SONS_DO_JOGO.memVira = function (ctx) { nota(ctx, 988, 0, .05, 'sine', .028); nota(ctx, 1319, .035, .06, 'sine', .02); };
+  SONS_DO_JOGO.memVolta = function (ctx) { nota(ctx, 740, 0, .06, 'sine', .022); };
+  SONS_DO_JOGO.memDistribui = function (ctx, n) { for (var i = 0; i < (n || 6); i++) nota(ctx, 700 + (i % 3) * 60, i * .07, .04, 'sine', .018); };
+  SONS_DO_JOGO.memLanterna = function (ctx) { [784, 1047, 1319].forEach(function (f, i) { nota(ctx, f, i * .06, .14, 'triangle', .05); }); };
+  SONS_DO_JOGO.memAinda = function (ctx) { nota(ctx, 440, 0, .28, 'sine', .035); };
+  SONS_DO_JOGO.memDica = function (ctx) { nota(ctx, 1319, 0, .16, 'sine', .028); nota(ctx, 1760, .08, .2, 'sine', .02); };
+
+  function temMemoria() { return typeof Memoria !== 'undefined' && !!Memoria.montarTabuleiro; }
+  /* O ano do aluno para a Memória: o do cadastro, se o motor tem conteúdo
+   * para ele; sem ano (ou "Outro"), o 5º; com ano sem conteúdo, null. */
+  function anoDaMemoria(aluno) {
+    if (!temMemoria()) return null;
+    var ano = aluno ? String(anoEscolarCadastrado(aluno).ano || '') : '';
+    if (!ano || ano === 'outro') return ANO_PADRAO_DA_MEMORIA;
+    if (!/^0[1-9]$/.test(ano)) return null;
+    return Memoria.familiasDoAno(ano).length ? ano : null;
+  }
+  function rotuloDoAnoDaMemoria(ano) { return (Core.ANOS_ESCOLARES && Core.ANOS_ESCOLARES[ano]) || (Number(ano) + 'º ano'); }
+
+  // ---------- o que o aparelho guarda ----------
+  function lerPartidaMemoria(aulaId) {
+    try {
+      var p = JSON.parse(localStorage.getItem(PREFIXO_MEMORIA + aulaId) || 'null');
+      if (!p || p.jogo !== 'memoria' || !p.estado || !p.estado.tabuleiro || !Array.isArray(p.estado.cartas) || !Array.isArray(p.estado.jogadores)) return null;
+      return p;
+    } catch (e) { return null; }
+  }
+  function guardarPartidaMemoria(p) {
+    if (!p || p.teste) return false;
+    try { localStorage.setItem(PREFIXO_MEMORIA + p.aulaId, JSON.stringify(p)); return true; } catch (e) { return false; }
+  }
+  function apagarPartidaMemoria(aulaId) { try { localStorage.removeItem(PREFIXO_MEMORIA + aulaId); } catch (e) { /* sem armazenamento */ } }
+  /* As partidas acabadas da aula cujo resumo ainda não foi para a aula: nada
+   * some sem a professora escolher. "Jogar de novo" (ou outra partida) guarda a
+   * acabada aqui; o "Resumo da aula" mostra todas, cada uma com as suas saídas;
+   * a que já foi posta fica marcada (posta: 'relato' ou 'nota') e nunca é
+   * posta de novo. Lista em 'jogo-memoria-pendentes:<aulaId>', no aparelho. */
+  var PREFIXO_PENDENTES_MEMORIA = 'jogo-memoria-pendentes:';
+  function lerPendentesMem(aulaId) {
+    try { var l = JSON.parse(localStorage.getItem(PREFIXO_PENDENTES_MEMORIA + aulaId) || '[]'); return Array.isArray(l) ? l.filter(function (x) { return x && x.estado && x.id; }) : []; } catch (e) { return []; }
+  }
+  function guardarPendentesMem(aulaId, l) {
+    try {
+      if (l.length) localStorage.setItem(PREFIXO_PENDENTES_MEMORIA + aulaId, JSON.stringify(l));
+      else localStorage.removeItem(PREFIXO_PENDENTES_MEMORIA + aulaId);
+      return true;
+    } catch (e) { return false; }
+  }
+  /* Antes de outra partida ocupar a vaga da aula: a acabada que está lá, se o
+   * resumo dela não foi para a aula, vai para a lista (uma vez só, pelo id). */
+  function arquivarAcabadaMem(aulaId, novoId) {
+    var velha = lerPartidaMemoria(aulaId);
+    if (!velha || velha.teste || velha.id === novoId || velha.estado.fase !== 'fim' || velha.posta) return;
+    var l = lerPendentesMem(aulaId);
+    if (!l.some(function (x) { return x.id === velha.id; })) { l.push(velha); guardarPendentesMem(aulaId, l); }
+  }
+  /* Sem partida na vaga e com resumo pendente: o mais recente volta para a vaga
+   * (o bloco da aula diz "Ver o resumo"); os já resolvidos saem da lista. */
+  function promoverPendenteMem(aulaId) {
+    if (lerPartidaMemoria(aulaId)) return;
+    var l = lerPendentesMem(aulaId).filter(function (x) { return !x.posta; });
+    var proxima = l.pop();
+    if (proxima) { try { localStorage.setItem(PREFIXO_MEMORIA + aulaId, JSON.stringify(proxima)); } catch (e) { return; } }
+    guardarPendentesMem(aulaId, l);
+  }
+  function lerEscolhaMemoria(alunoId) {
+    try { var x = JSON.parse(localStorage.getItem(PREFIXO_ESCOLHA_MEMORIA + alunoId) || 'null'); return x && Array.isArray(x.familias) ? x : null; } catch (e) { return null; }
+  }
+  function guardarEscolhaMemoria(alunoId, c) {
+    if (!alunoId || alunoId === ALUNO_DO_TESTE) return;
+    try {
+      localStorage.setItem(PREFIXO_ESCOLHA_MEMORIA + alunoId, JSON.stringify({ familias: c.familias, tabuadas: c.tabuadas, pares: c.pares, nivelMax: c.nivelMax,
+        quem: c.quem, espiada: c.espiada, espiadaTocada: !!c.espiadaTocada, dicas: c.dicas }));
+    } catch (e) { /* sem armazenamento: vale só agora */ }
+  }
+  function lerUltimasMemoria(alunoId) {
+    try { var l = JSON.parse(localStorage.getItem(PREFIXO_ULTIMAS_MEMORIA + alunoId) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+  }
+  /* O que a recomendação lê de uma partida: com dois jogadores, o ritmo da
+   * criança (os pares e as tentativas do aluno) vai à parte, para a sugestão
+   * não usar a soma da mesa. */
+  function ultimaDaPartidaMem(p, r) {
+    var aluno = p.alunoId;
+    return { id: p.id, completa: r.completa, tentativas: r.tentativas, paresNoTabuleiro: r.paresNoTabuleiro, config: { nivelMax: r.config.nivelMax },
+      jogadores: p.estado.jogadores.length,
+      crianca: { pares: (r.paresPorJogador && r.paresPorJogador[aluno]) || 0, tentativas: (r.tentativasPorJogador && r.tentativasPorJogador[aluno]) || 0 } };
+  }
+  /* As últimas partidas (até 5, a mais recente primeiro), uma vez por partida. */
+  function registrarUltimaMemoria(p) {
+    if (!p || p.teste || p.registrada) return;
+    try {
+      var r = Memoria.resumoDaPartida(p.estado);
+      var l = lerUltimasMemoria(p.alunoId).filter(function (x) { return x.id !== p.id; });
+      l.unshift(ultimaDaPartidaMem(p, r));
+      localStorage.setItem(PREFIXO_ULTIMAS_MEMORIA + p.alunoId, JSON.stringify(l.slice(0, 5)));
+      p.registrada = true;
+    } catch (e) { /* sem armazenamento: a recomendação fica com a do ano */ }
+  }
+
+  // ---------- os desenhos (portados do protótipo da F3, prototipo/temas.js e figuras.js) ----------
+  var MEM_COR_PAPEL = { aluno: '#FF7A59', professora: '#8B6CF0', convidado: '#3E9BE9' };
+  function svgMem(vb, miolo, extra) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" aria-hidden="true" focusable="false"' + (extra || '') + '>' + miolo + '</svg>'; }
+  function escMem(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  /* A forma do papel (a da Trilha): redondo para o aluno, losango para a professora, quadrado para o convidado. */
+  function formaDoPapelMem(papel, r, extra) {
+    var cor = MEM_COR_PAPEL[papel] || MEM_COR_PAPEL.aluno, e = extra || '';
+    if (papel === 'professora') return '<path d="M0-' + r + 'L' + r + ' 0 0 ' + r + '-' + r + ' 0Z" fill="' + cor + '" ' + e + '/>';
+    if (papel === 'convidado') return '<rect x="-' + n1(r * .82) + '" y="-' + n1(r * .82) + '" width="' + n1(r * 1.64) + '" height="' + n1(r * 1.64) + '" rx="' + n1(r * .25) + '" fill="' + cor + '" ' + e + '/>';
+    return '<circle r="' + n1(r * .9) + '" fill="' + cor + '" ' + e + '/>';
+  }
+  function seloMem(papel) {
+    return svgMem('-14 -14 28 28', formaDoPapelMem(papel, 12.5, 'stroke="#5A4433" stroke-width="2" stroke-linejoin="round"') +
+      '<path d="M-5 .5 -1.5 4 5.5-3.5" fill="none" stroke="#2A1C3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
+  }
+  var MEM_T = '#3B2A4A';
+  var MEM_OLHOS = '<circle fill="' + MEM_T + '" cx="-8.5" cy="-3" r="3.5"/><circle fill="' + MEM_T + '" cx="8.5" cy="-3" r="3.5"/><circle cx="-7.4" cy="-4.2" r="1.1" fill="#fff"/><circle cx="9.6" cy="-4.2" r="1.1" fill="#fff"/>';
+  var MEM_TR = 'stroke="' + MEM_T + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
+  var MEM_BICHO = {
+    raposa: '<path ' + MEM_TR + ' fill="#F28A3C" d="M-21-9-19-33-5-20Z"/><path ' + MEM_TR + ' fill="#F28A3C" d="M21-9 19-33 5-20Z"/><path fill="#5A3A2A" d="M-17-14-16.5-26-9-19Z"/><path fill="#5A3A2A" d="M17-14 16.5-26 9-19Z"/>' +
+      '<ellipse ' + MEM_TR + ' fill="#F28A3C" rx="23" ry="19.5"/><path fill="#FFF4E2" d="M-22 3Q-11 4-6-4Q0 4 6-4Q11 4 22 3Q16 19 0 19.5Q-16 19-22 3Z"/>' + MEM_OLHOS +
+      '<ellipse cx="0" cy="6" rx="3.3" ry="2.5" fill="' + MEM_T + '"/><path fill="none" stroke="' + MEM_T + '" stroke-width="2.6" stroke-linecap="round" d="M-5 11q5 4 10 0"/>',
+    coruja: '<ellipse ' + MEM_TR + ' fill="#9A7658" rx="23.5" ry="21.5"/><path fill="#7A5A44" d="M-22-8Q-12-26 0-14Q12-26 22-8Q10-18 0-9Q-10-18-22-8Z"/>' +
+      '<circle cx="-9" cy="-3" r="9.5" fill="#FFF4E2"/><circle cx="9" cy="-3" r="9.5" fill="#FFF4E2"/><path fill="#E6CFA8" d="M-12 12q12 9 24 0q-12 4-24 0Z"/>' + MEM_OLHOS +
+      '<path ' + MEM_TR + ' fill="#FFB300" d="M-4 4h8l-4 7Z"/>'
+  };
+  /* O bicho da Trilha no pedestal do papel (raposa para aluno e convidado, coruja para a professora). */
+  function bustoMem(papel) {
+    var cor = MEM_COR_PAPEL[papel] || MEM_COR_PAPEL.aluno;
+    var ped = papel === 'professora' ? '<path d="M-27 0 0-12 27 0 0 12Z" fill="' + cor + '" stroke="' + MEM_T + '" stroke-width="2.6" stroke-linejoin="round"/>' :
+      papel === 'convidado' ? '<rect x="-24" y="-10" width="48" height="20" rx="5" fill="' + cor + '" stroke="' + MEM_T + '" stroke-width="2.6"/>' :
+      '<ellipse rx="25" ry="10.5" fill="' + cor + '" stroke="' + MEM_T + '" stroke-width="2.6"/>';
+    return svgMem('-30 -60 60 74', ped + '<path d="M-15-6q15 9 30 0l-2 7q-13 6-26 0Z" fill="' + cor + '" stroke="' + MEM_T + '" stroke-width="2"/>' +
+      '<g transform="translate(0 -25)">' + MEM_BICHO[papel === 'professora' ? 'coruja' : 'raposa'] + '</g>');
+  }
+  /* O verso: um desenho só, o mesmo em todas as cartas, simétrico em meia-volta. */
+  var VERSO_DA_MEMORIA = (function () {
+    var s = '<rect x="6.5" y="6.5" width="87" height="107" rx="9" fill="none" stroke="#6B3F14" stroke-width="1.8"/>', i, j;
+    for (i = 0; i < 5; i++) for (j = 0; j < 6; j++) {
+      var x = 18 + i * 16, y = 20 + j * 16;
+      if (Math.abs(x - 50) < 22 && Math.abs(y - 60) < 22) continue;
+      s += '<path d="M' + x + ' ' + (y - 4.5) + 'q4.5 4.5 0 9q-4.5-4.5 0-9Z" fill="#C97F1E"/>';
+    }
+    s += '<circle cx="50" cy="60" r="21" fill="#FFD95A" opacity=".55"/><circle cx="50" cy="60" r="14.5" fill="#6B3F14"/>' +
+      '<path d="M50 49.5 52.6 57.4 60.5 60 52.6 62.6 50 70.5 47.4 62.6 39.5 60 47.4 57.4Z" fill="#FFE9A8"/>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + s + '</svg>';
+  })();
+  /* O Lume, o vagalume: espera, pensa, feliz e curioso (nunca triste). */
+  function lumeMem(expr) {
+    var t = '#241733', inclina = expr === 'curioso' ? -9 : 0, s = '';
+    s += '<circle class="jm-lume-luz" cx="0" cy="36" r="' + (expr === 'feliz' ? 58 : 46) + '" fill="url(#jm-lu-b)"/>';
+    s += '<g transform="rotate(' + inclina + ')"><g class="jm-lume-corpo">';
+    s += '<ellipse cx="-27" cy="4" rx="13" ry="27" transform="rotate(-30 -27 4)" fill="#CFE9FF" opacity=".55" stroke="' + t + '" stroke-width="2"/><ellipse cx="27" cy="4" rx="13" ry="27" transform="rotate(30 27 4)" fill="#CFE9FF" opacity=".55" stroke="' + t + '" stroke-width="2"/>';
+    s += '<ellipse cx="0" cy="34" rx="19" ry="25" fill="#FFD95A" stroke="' + t + '" stroke-width="2.8"/><path d="M-17 28q17 7 34 0M-18 40q18 7 36 0" fill="none" stroke="#C98A12" stroke-width="2" stroke-linecap="round"/><ellipse cx="-6" cy="44" rx="5" ry="8" fill="#FFF7D6" opacity=".8"/>';
+    s += '<path d="M-10-36q-6-14-16-14M10-36q6-14 16-14" fill="none" stroke="' + t + '" stroke-width="2.6" stroke-linecap="round"/><circle cx="-27" cy="-50" r="3.6" fill="#FFD95A" stroke="' + t + '" stroke-width="2"/><circle cx="27" cy="-50" r="3.6" fill="#FFD95A" stroke="' + t + '" stroke-width="2"/>';
+    s += '<circle cx="0" cy="-12" r="27" fill="#5B4A8A" stroke="' + t + '" stroke-width="2.8"/><path d="M-24-2Q0 22 24-2Q14 16 0 16Q-14 16-24-2Z" fill="#7C69B0"/>';
+    if (expr === 'feliz') {
+      s += '<path d="M-17-13q6-9 12 0M5-13q6-9 12 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M-8 1h16q-1 9-8 9t-8-9Z" fill="' + t + '"/>';
+    } else {
+      var dx = expr === 'curioso' ? -2.2 : expr === 'pensa' ? 2 : 0, dy = expr === 'pensa' ? -2.4 : 0;
+      s += '<g class="jm-lume-olhos"><circle cx="-11" cy="-14" r="9" fill="#fff"/><circle cx="11" cy="-14" r="9" fill="#fff"/><circle cx="' + (-11 + dx) + '" cy="' + (-13 + dy) + '" r="4.6" fill="' + t + '"/><circle cx="' + (11 + dx) + '" cy="' + (-13 + dy) + '" r="4.6" fill="' + t + '"/>' +
+        '<circle cx="' + (-9.4 + dx) + '" cy="' + (-15 + dy) + '" r="1.5" fill="#fff"/><circle cx="' + (12.6 + dx) + '" cy="' + (-15 + dy) + '" r="1.5" fill="#fff"/></g>';
+      if (expr === 'curioso') s += '<ellipse cx="2" cy="4" rx="3" ry="2.6" fill="' + t + '"/><path d="M4-27q7-4 13 0" fill="none" stroke="' + t + '" stroke-width="2.4" stroke-linecap="round"/>';
+      else if (expr === 'pensa') s += '<path d="M-5 4h10" stroke="' + t + '" stroke-width="2.6" stroke-linecap="round"/>';
+      else s += '<path d="M-6 2q6 5 12 0" fill="none" stroke="' + t + '" stroke-width="2.6" stroke-linecap="round"/>';
+    }
+    s += '</g></g>';
+    return svgMem('-60 -62 120 130', '<defs><radialGradient id="jm-lu-b"><stop offset="0" stop-color="#FFE27A" stop-opacity=".8"/><stop offset=".5" stop-color="#FFD24A" stop-opacity=".25"/><stop offset="1" stop-color="#FFD24A" stop-opacity="0"/></radialGradient></defs>' + s);
+  }
+  /* Uma lanterna do varal: a apagada (papel cinza-azulado com frisos) e, por
+   * cima, a acesa na forma e na cor do papel de quem achou o par. */
+  function lanternaMem(x, y, acesa, papel, i) {
+    var s = '<g class="jm-lanterna' + (acesa ? ' acesa' : '') + '" data-i="' + i + '">';
+    s += '<path d="M' + x + ' ' + (y - 26) + 'V' + (y - 15) + '" stroke="#0E1F2B" stroke-width="2.2"/>';
+    s += '<g class="jm-lt-apagada"><ellipse cx="' + x + '" cy="' + y + '" rx="14.5" ry="17.5" fill="#3C5A63" stroke="#0E1F2B" stroke-width="2.6"/>' +
+      '<path d="M' + (x - 13) + ' ' + y + 'h26M' + (x - 10) + ' ' + (y - 8) + 'h20M' + (x - 10) + ' ' + (y + 8) + 'h20" stroke="#0E1F2B" stroke-width="1.3" opacity=".55"/>' +
+      '<rect x="' + (x - 7) + '" y="' + (y - 21) + '" width="14" height="6" rx="2" fill="#22373F" stroke="#0E1F2B" stroke-width="2"/></g>';
+    s += '<g class="jm-lt-acesa" style="transform-origin:' + x + 'px ' + y + 'px">' + corpoDaLanternaAcesa(x, y, papel) + '</g>';
+    return s + '</g>';
+  }
+  function corpoDaLanternaAcesa(x, y, papel) {
+    var s = '<circle cx="' + x + '" cy="' + y + '" r="46" fill="url(#jm-brilho)"/>', corpo = '#FFD95A', borda = '#6B3F14';
+    if (papel === 'professora') s += '<path d="M' + x + ' ' + (y - 19) + 'l16 19-16 19-16-19Z" fill="' + corpo + '" stroke="' + borda + '" stroke-width="2.6" stroke-linejoin="round"/>';
+    else if (papel === 'convidado') s += '<rect x="' + (x - 15) + '" y="' + (y - 16) + '" width="30" height="33" rx="6" fill="' + corpo + '" stroke="' + borda + '" stroke-width="2.6"/>';
+    else s += '<ellipse cx="' + x + '" cy="' + y + '" rx="14.5" ry="17.5" fill="' + corpo + '" stroke="' + borda + '" stroke-width="2.6"/>';
+    s += '<ellipse cx="' + x + '" cy="' + (y + 2) + '" rx="6" ry="8" fill="#FFF7D6"/>';
+    s += '<rect x="' + (x - 7) + '" y="' + (y - 21) + '" width="14" height="6" rx="2" fill="' + (MEM_COR_PAPEL[papel] || MEM_COR_PAPEL.aluno) + '" stroke="' + borda + '" stroke-width="2"/>';
+    return s;
+  }
+  /* As figuras: um traço só, no máximo três tons, sem degradê. Cada desenho tem
+   * a caixa justa (o viewBox abraça o desenho e meio traço), para a figura
+   * ocupar a largura útil da carta; o traço que separa fatias e partes é o
+   * mais grosso (jm-f-sep), para contar de longe. Uma figura muito alta ganha
+   * folga dos lados (no máximo 1,2 de altura por largura), para caber na carta. */
+  var MEM_FIG_ALTURA_MAX = 1.2;
+  function caixaDaFigura(x, y, w, h, folga) {
+    var f = folga === undefined ? 2.4 : folga;
+    x -= f; y -= f; w += 2 * f; h += 2 * f;
+    if (h / w > MEM_FIG_ALTURA_MAX) { var nw = h / MEM_FIG_ALTURA_MAX; x -= (nw - w) / 2; w = nw; }
+    return n1(x) + ' ' + n1(y) + ' ' + n1(w) + ' ' + n1(h);
+  }
+  function pizzaMem(n, d) {
+    var s = '<circle class="jm-f-tr" cx="50" cy="50" r="46" fill="#F3E3C0"/>', i, a0, a1, r = 40;
+    for (i = 0; i < d; i++) {
+      a0 = -Math.PI / 2 + i * 2 * Math.PI / d; a1 = a0 + 2 * Math.PI / d;
+      s += '<path class="jm-f-sep" d="M50 50L' + n1(50 + r * Math.cos(a0)) + ' ' + n1(50 + r * Math.sin(a0)) + 'A' + r + ' ' + r + ' 0 0 1 ' + n1(50 + r * Math.cos(a1)) + ' ' + n1(50 + r * Math.sin(a1)) + 'Z" fill="' + (i < n ? '#E4572E' : '#FFFBF0') + '"/>';
+    }
+    return svgMem(caixaDaFigura(4, 4, 92, 92), s);
+  }
+  function barraMem(n, d) {
+    var s = '', i, w = 92 / d;
+    for (i = 0; i < d; i++) s += '<rect class="jm-f-sep" x="' + n1(4 + i * w) + '" y="32" width="' + n1(w) + '" height="36" fill="' + (i < n ? '#E4572E' : '#FFFBF0') + '"/>';
+    return svgMem(caixaDaFigura(4, 32, 92, 36, 2.6), s);
+  }
+  function cubosMem(a0, b0, c0) {
+    // o bloco deitado (a menor aresta em pé): o volume é o mesmo e o desenho cabe largo na carta, sem bloco alto e fino
+    var arestas = [a0, b0, c0].sort(function (x, y) { return y - x; }), a = arestas[0], b = arestas[1], c = arestas[2];
+    var u = 100 / ((a + b) * 0.866 + 0.6), ux = 0.866 * u, uy = 0.5 * u, uz = u;
+    var larg = (a + b) * ux, alt = (a + b) * uy + c * uz, esc = Math.min(1, 96 / alt, 96 / larg);
+    ux *= esc; uy *= esc; uz *= esc; alt *= esc; larg *= esc;
+    var ox = 50 + (b - a) * ux / 2, oy = (100 - alt) / 2 + c * uz;
+    function p(i, j, k) { return n1(ox + (i - j) * ux) + ' ' + n1(oy + (i + j) * uy - k * uz); }
+    var s = '', i, j, k;
+    for (i = 0; i < a; i++) for (j = 0; j < b; j++) s += '<path class="jm-f-tr" fill="#BFE6FF" d="M' + p(i, j, c) + 'L' + p(i + 1, j, c) + 'L' + p(i + 1, j + 1, c) + 'L' + p(i, j + 1, c) + 'Z"/>';
+    for (i = 0; i < a; i++) for (k = 0; k < c; k++) s += '<path class="jm-f-tr" fill="#5AA9E6" d="M' + p(i, b, k) + 'L' + p(i + 1, b, k) + 'L' + p(i + 1, b, k + 1) + 'L' + p(i, b, k + 1) + 'Z"/>';
+    for (j = 0; j < b; j++) for (k = 0; k < c; k++) s += '<path class="jm-f-tr" fill="#2F6FB5" d="M' + p(a, j, k) + 'L' + p(a, j + 1, k) + 'L' + p(a, j + 1, k + 1) + 'L' + p(a, j, k + 1) + 'Z"/>';
+    return svgMem(caixaDaFigura(ox - b * ux, oy - c * uz, larg, alt), s);
+  }
+  /* Os sólidos em verde-menta (aresta escondida em tracejado fino): os cinco do
+   * protótipo e, no mesmo traço, o bloco retangular e o prisma de base triangular.
+   * [desenho, caixa justa x, y, largura, altura]. */
+  var SOLIDOS_DA_MEMORIA = {
+    cilindro: ['<path class="jm-f-tr" fill="#5CC9A7" d="M12 26V74A38 12 0 0 0 88 74V26Z"/><ellipse class="jm-f-tr" fill="#C9F2E3" cx="50" cy="26" rx="38" ry="12"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M12 74A38 12 0 0 1 88 74"/>', 12, 14, 76, 72],
+    cubo: ['<path class="jm-f-tr" fill="#C9F2E3" d="M50 10 86 28 50 46 14 28Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M14 28 50 46V90L14 72Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M86 28 50 46V90L86 72Z"/>', 14, 10, 72, 80],
+    bloco: ['<path class="jm-f-tr" fill="#C9F2E3" d="M8 34 58 18 92 32 42 48Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M8 34 42 48V80L8 66Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M92 32 42 48V80L92 64Z"/>', 8, 18, 84, 62],
+    cone: ['<path class="jm-f-tr" fill="#5CC9A7" d="M50 8 12 76A38 12 0 0 0 88 76Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M12 76A38 12 0 0 1 88 76"/>', 12, 8, 76, 80],
+    piramide: ['<path class="jm-f-tr" fill="#5CC9A7" d="M50 8 12 70 44 90Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M50 8 44 90 88 66Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M12 70 58 52 88 66M58 52 50 8"/>', 12, 8, 76, 82],
+    prisma: ['<path class="jm-f-tr" fill="#2E9C7C" d="M30 40 70 18 92 62 52 84Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M30 40 70 18 48 62 8 84Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M48 62 92 62"/><path class="jm-f-tr" fill="#C9F2E3" d="M8 84 52 84 30 40Z"/>', 8, 18, 84, 66],
+    esfera: ['<circle class="jm-f-tr" fill="#5CC9A7" cx="50" cy="50" r="40"/><path class="jm-f-fio" d="M10 50A40 13 0 0 0 90 50"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M10 50A40 13 0 0 1 90 50"/><path fill="#C9F2E3" d="M30 26q10-10 22-8q-14 4-18 16Z"/>', 10, 10, 80, 80]
+  };
+  function solidoMem(nome) { var x = SOLIDOS_DA_MEMORIA[nome] || SOLIDOS_DA_MEMORIA.cubo; return svgMem(caixaDaFigura(x[1], x[2], x[3], x[4]), x[0]); }
+  /* As planificações, faces em menta clara com uma destacada. */
+  function planificacaoMem(nome) {
+    var C = '#C9F2E3', D = '#5CC9A7', s = '', cx;
+    function ret(x, y, w, h, cor) { return '<rect class="jm-f-tr" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + cor + '"/>'; }
+    function tri(p, cor) { return '<path class="jm-f-tr" fill="' + cor + '" d="M' + p + 'Z"/>'; }
+    if (nome === 'bloco') {
+      s = ret(26, 20, 24, 18, C) + ret(8, 38, 18, 24, C) + ret(26, 38, 24, 24, D) + ret(50, 38, 18, 24, C) + ret(68, 38, 24, 24, C) + ret(26, 62, 24, 18, C);
+      cx = [8, 20, 84, 60];
+    } else if (nome === 'piramide') {
+      s = ret(35, 35, 30, 30, D) + tri('35 35 65 35 50 8', C) + tri('35 65 65 65 50 92', C) + tri('35 35 35 65 8 50', C) + tri('65 35 65 65 92 50', C);
+      cx = [8, 8, 84, 84];
+    } else if (nome === 'prisma') {
+      // três faces de 26 de largo e as duas bases (triângulos de lado 26) na face do meio
+      s = ret(11, 30, 26, 40, C) + ret(37, 30, 26, 40, D) + ret(63, 30, 26, 40, C) + tri('37 30 63 30 50 7.5', C) + tri('37 70 63 70 50 92.5', C);
+      cx = [11, 7.5, 78, 85];
+    } else if (nome === 'cilindro') {
+      // a face de lado tem a largura da volta da base (2 x pi x 13, cerca de 80)
+      s = ret(10, 37, 80, 26, D) + '<circle class="jm-f-tr" cx="50" cy="24" r="13" fill="' + C + '"/><circle class="jm-f-tr" cx="50" cy="76" r="13" fill="' + C + '"/>';
+      cx = [10, 11, 80, 78];
+    } else if (nome === 'cone') {
+      s = '<path class="jm-f-tr" fill="' + D + '" d="M50 6 88 50A58.1 58.1 0 0 1 12 50Z"/><circle class="jm-f-tr" cx="50" cy="76.1" r="12" fill="' + C + '"/>';
+      cx = [12, 6, 76, 82.1];
+    } else {
+      [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2]].forEach(function (q, i) { s += ret(4 + q[0] * 23, 15.5 + q[1] * 23, 23, 23, i === 2 ? D : C); });
+      cx = [4, 15.5, 92, 69];
+    }
+    return svgMem(caixaDaFigura(cx[0], cx[1], cx[2], cx[3]), s);
+  }
+  function relogioMem(h, m) {
+    var s = '<circle class="jm-f-tr" cx="50" cy="50" r="44" fill="#FFFBF0"/>', i, a;
+    for (i = 0; i < 12; i++) { a = i * Math.PI / 6; s += '<path class="jm-f-marca" stroke-width="' + (i % 3 ? 1.6 : 3) + '" d="M' + n1(50 + 37 * Math.sin(a)) + ' ' + n1(50 - 37 * Math.cos(a)) + 'L' + n1(50 + 41 * Math.sin(a)) + ' ' + n1(50 - 41 * Math.cos(a)) + '"/>'; }
+    a = (h % 12 + m / 60) * Math.PI / 6;
+    s += '<path class="jm-f-tr" stroke-width="5" d="M50 50L' + n1(50 + 22 * Math.sin(a)) + ' ' + n1(50 - 22 * Math.cos(a)) + '"/>';
+    a = m * Math.PI / 30;
+    s += '<path class="jm-f-ponteiro" d="M50 50L' + n1(50 + 33 * Math.sin(a)) + ' ' + n1(50 - 33 * Math.cos(a)) + '"/><circle cx="50" cy="50" r="3.6" fill="#3B2A4A"/>';
+    return svgMem(caixaDaFigura(6, 6, 88, 88), s);
+  }
+
+  /* A face da carta (o que o motor descreve, desenhado): { html, rotulo }. A
+   * letra da matemática é medida pela largura da carta (cw), nunca pela letra
+   * do aparelho, e vai no estilo do elemento (a escala do jogo fica para o
+   * resto da tela). Sinais de verdade: × ÷ + −. */
+  var UNIDADES_POR_EXTENSO = { min: ['minuto', 'minutos'], h: ['hora', 'horas'], s: ['segundo', 'segundos'], dia: ['dia', 'dias'], dias: ['dia', 'dias'],
+    km: ['quilômetro', 'quilômetros'], m: ['metro', 'metros'], cm: ['centímetro', 'centímetros'], mm: ['milímetro', 'milímetros'],
+    kg: ['quilo', 'quilos'], g: ['grama', 'gramas'], L: ['litro', 'litros'], mL: ['mililitro', 'mililitros'], cubinhos: ['cubinho', 'cubinhos'] };
+  function numeroFalado(t) { return String(t).replace(/(\d+)\/(\d+)/, '$1 sobre $2').replace(/\./g, '').replace(',', ' vírgula '); }
+  function contaFalada(t) { return String(t).replace(/×/g, 'vezes').replace(/÷/g, 'dividido por').replace(/\+/g, 'mais').replace(/−/g, 'menos').replace(/%/g, ' por cento').replace(/\s+/g, ' ').trim(); }
+  function px1(v) { return 'font-size:' + n1(v) + 'px'; }
+  function fracaoMem(n, d, tam) { return '<span class="jm-fr" style="' + px1(tam) + '"><i>' + escMem(n) + '</i><i>' + escMem(d) + '</i></span>'; }
+  function faceDaMemoria(f, cw) {
+    var html = '', rotulo = '', m;
+    if (!f) return { html: '', rotulo: '' };
+    if (f.k === 'frac') return { html: fracaoMem(f.n, f.d, .29 * cw), rotulo: f.n + ' sobre ' + f.d };
+    if (f.k === 'expr') {
+      var tamC = Math.min(.30, 1.75 / f.t.length) * cw;
+      html = '<span class="jm-m" style="' + px1(tamC) + '">' + escMem(f.t).replace(/\s*([×÷+−])\s*/g, '<span class="jm-op">$1</span>') + '</span>';
+      return { html: html, rotulo: contaFalada(f.t) };
+    }
+    if (f.k === 'num' || f.k === 'dec' || f.k === 'pct' || f.k === 'hora') {
+      var tamN = Math.min(.30, 1.9 / f.t.length) * cw;
+      rotulo = f.k === 'pct' ? numeroFalado(f.t.replace('%', '')) + ' por cento' : f.k === 'hora' ? horaFalada(f.t) : numeroFalado(f.t);
+      return { html: '<span class="jm-m" style="' + px1(tamN) + '">' + escMem(f.t) + '</span>', rotulo: rotulo };
+    }
+    if (f.k === 'qtd') {
+      m = /^(\S+) (.+)$/.exec(f.t);
+      if (!m) return { html: '<span class="jm-m" style="' + px1(.235 * cw) + '">' + escMem(f.t) + '</span>', rotulo: f.t };
+      var num = m[1], un = m[2], ext = UNIDADES_POR_EXTENSO[un], fr = /^(\d+)\/(\d+)$/.exec(num);
+      var umSo = !fr && /^1(,0+)?$/.test(num);
+      rotulo = numeroFalado(num) + ' ' + (ext ? ext[umSo ? 0 : 1] : un);
+      if (un.length > 4) {
+        var tamG = fr ? .29 * cw : Math.min(.30, 1.9 / num.length) * cw;
+        html = (fr ? fracaoMem(fr[1], fr[2], tamG) : '<span class="jm-m" style="' + px1(tamG) + '">' + escMem(num) + '</span>') +
+          '<span class="jm-m jm-un-baixo" style="' + px1(.17 * cw) + '">' + escMem(un) + '</span>';
+      } else {
+        var tamQ = fr ? .26 * cw : Math.min(.30, 1.9 / f.t.length) * cw;
+        html = '<span class="jm-m jm-qtd">' + (fr ? fracaoMem(fr[1], fr[2], tamQ) : '<span style="' + px1(tamQ) + '">' + escMem(num) + '</span>') +
+          '<span class="jm-un" style="' + px1(tamQ * .62) + '">' + escMem(un) + '</span></span>';
+      }
+      return { html: html, rotulo: rotulo };
+    }
+    if (f.k === 'texto') {
+      var longo = f.t.length > 9;
+      return { html: '<span class="jm-m' + (longo ? ' jm-m-p' : '') + '" style="' + px1((longo ? .17 : .235) * cw) + '">' + escMem(f.t) + '</span>', rotulo: f.t };
+    }
+    if (f.k === 'prob') return { html: '<span class="jm-m jm-m-p" style="' + px1(.125 * cw) + '">' + escMem(f.t) + '</span>', rotulo: f.t };
+    if (f.k === 'fig') {
+      var d = f.fig === 'pizza' ? pizzaMem(f.n, f.d) : f.fig === 'barra' ? barraMem(f.n, f.d) : f.fig === 'cubos' ? cubosMem(f.a, f.b, f.c) :
+        f.fig === 'relogio' ? relogioMem(f.h, f.m) : f.fig === 'planificacao' ? planificacaoMem(f.nome) : solidoMem(f.nome);
+      rotulo = f.fig === 'pizza' ? 'Pizza com ' + f.n + ' de ' + f.d + ' fatias pintadas' : f.fig === 'barra' ? 'Barra com ' + f.n + ' de ' + f.d + ' partes pintadas' :
+        f.fig === 'cubos' ? 'Bloco de cubinhos: ' + f.a + ' por ' + f.b + ' por ' + f.c : '';
+      // o relógio, o sólido e a planificação dizem o que mostram (a descrição do motor), como as outras figuras
+      if (!rotulo) { rotulo = Memoria.descreverFace(f) || (f.fig === 'relogio' ? 'relógio de ponteiros' : 'desenho de um sólido'); rotulo = rotulo.charAt(0).toUpperCase() + rotulo.slice(1); }
+      return { html: '<span class="jm-figura">' + d + '</span>', rotulo: rotulo, figura: true };
+    }
+    return { html: '<span class="jm-m" style="' + px1(.2 * cw) + '">' + escMem(f.t || '') + '</span>', rotulo: String(f.t || '') };
+  }
+  function horaFalada(t) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(t));
+    if (!m) return String(t);
+    var h = Number(m[1]), mi = Number(m[2]);
+    return h + (h === 1 ? ' hora' : ' horas') + (mi ? ' e ' + mi + ' minutos' : '');
+  }
+  /* O desenho do Jogo da Memória (o do bloco Jogar e o da janela de começar):
+   * uma carta de verso e uma virada com a pizza. */
+  function desenhoDaMemoria(classe) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', classe || 'ja-desenho');
+    s.setAttribute('viewBox', '0 0 48 48');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<rect width="48" height="48" rx="12" fill="#17404D"/>' +
+      '<rect x="6" y="9" width="19" height="25" rx="4" fill="#F2B04A" stroke="#6B3F14" stroke-width="1.6" transform="rotate(-6 15 21)"/>' +
+      '<circle cx="15" cy="21" r="4.5" fill="#6B3F14" transform="rotate(-6 15 21)"/>' +
+      '<rect x="22" y="14" width="19" height="25" rx="4" fill="#FFFBF0" stroke="#5A4433" stroke-width="1.6" transform="rotate(5 31 26)"/>' +
+      '<circle cx="31" cy="26" r="6" fill="#FFFBF0" stroke="#3B2A4A" stroke-width="1.4"/><path d="M31 26V20A6 6 0 0 1 37 26Z" fill="#E4572E" stroke="#3B2A4A" stroke-width="1.2"/>' +
+      '<circle cx="40" cy="8" r="3" fill="#FFD95A"/>';
+    return s;
+  }
+
+  // ---------- 1. o cartão da Memória no bloco Jogar da aula ----------
+  function cartaoDaMemoria(aula, aluno) {
+    if (!temMemoria() || anoDaMemoria(aluno) === null) return null;
+    promoverPendenteMem(aula.id);
+    var g = lerPartidaMemoria(aula.id), sub, rotulo, acao;
+    if (g && g.estado.fase === 'fim') {
+      sub = 'A partida acabou: falta ver o resumo.';
+      rotulo = 'Ver o resumo';
+    } else if (g) {
+      var achados = g.estado.cartas.filter(function (c) { return c.estado === 'achada'; }).length / 2, total = g.estado.cartas.length / 2;
+      sub = 'Partida pela metade: ' + achados + ' de ' + total + ' lanternas acesas.';
+      rotulo = 'Continuar';
+    } else {
+      sub = 'Pares de cartas que valem a mesma coisa';
+      rotulo = 'Jogar';
+    }
+    acao = g ? function () { abrirMemoria(lerPartidaMemoria(aula.id)); } : function () { abrirComecarMemoria(aula, aluno); };
+    return el('div', { class: 'ja-cartao', id: 'aula-memoria', 'data-jogo': 'memoria' }, [
+      desenhoDaMemoria('ja-desenho'),
+      el('div', { class: 'ja-texto' }, [el('span', { class: 'ja-titulo', texto: 'Jogo da Memória' }), el('span', { class: 'ja-sub', id: 'aula-memoria-sub', texto: sub })]),
+      el('button', { type: 'button', class: 'btn principal ja-jogar', id: 'aula-memoria-botao', texto: rotulo, aoClick: acao })
+    ]);
+  }
+
+  // ---------- 2. a janela de começar ----------
+  function familiasValidas(ids) { return (ids || []).filter(function (id) { return !!Memoria.familia(id); }); }
+  function familiasDaRecomendacao(rec, ano) {
+    var tops = rec && rec.config && rec.config.topicos;
+    if (!tops) return Memoria.familiasDoAno(ano).slice(0, 3).map(function (f) { return f.id; });
+    return Memoria.FAMILIAS.filter(function (f) { return tops.indexOf(f.topico) >= 0 && f.anos.indexOf(ano) >= 0; }).map(function (f) { return f.id; });
+  }
+  function abrirComecarMemoria(aula, aluno) {
+    if (!temMemoria()) return;
+    var ano = anoDaMemoria(aluno) || ANO_PADRAO_DA_MEMORIA;
+    var c = novaEscolhaMemoria(false, aula.id, aluno.id, primeiroNome(aluno.nome), ano, !anoEscolarCadastrado(aluno).ano);
+    abrirJanelaDeComecarMemoria(c);
+  }
+  function abrirComecarMemoriaTeste() {
+    if (!temMemoria()) return;
+    abrirJanelaDeComecarMemoria(novaEscolhaMemoria(true, AULA_DO_TESTE, ALUNO_DO_TESTE, 'Teste', ANO_PADRAO_DA_MEMORIA, true));
+  }
+  function novaEscolhaMemoria(teste, aulaId, alunoId, nome, ano, semAno) {
+    var rec = Memoria.recomendacao({ ano: ano, ultimas: teste ? [] : lerUltimasMemoria(alunoId) });
+    var c = { teste: teste, aulaId: aulaId, alunoId: alunoId, nome: nome, ano: ano, semAno: semAno, rec: rec, recFamilias: familiasDaRecomendacao(rec, ano),
+      familias: [], tabuadas: [], pares: rec.config.pares, nivelMax: rec.config.nivelMax, quem: 'sozinho', espiada: rec.config.pares <= 4, espiadaTocada: false,
+      dicas: true, outrosAbertos: false, ajudasAbertas: false, daUltima: false, aceitou: null, aviso: null };
+    c.familias = c.recFamilias.slice();
+    var g = teste ? null : lerEscolhaMemoria(alunoId);
+    if (g && familiasValidas(g.familias).length) {
+      c.familias = familiasValidas(g.familias);
+      c.tabuadas = (g.tabuadas || []).filter(function (t) { return t >= 2 && t <= 10; });
+      if (Memoria.TAMANHOS.some(function (t) { return t.pares === g.pares; })) c.pares = g.pares;
+      if ([1, 2, 3].indexOf(g.nivelMax) >= 0) c.nivelMax = g.nivelMax;
+      if (['sozinho', 'professora', 'convidado'].indexOf(g.quem) >= 0) c.quem = g.quem;
+      if (g.espiadaTocada && typeof g.espiada === 'boolean') { c.espiada = g.espiada; c.espiadaTocada = true; }
+      if (typeof g.dicas === 'boolean') c.dicas = g.dicas;
+      c.daUltima = true;
+    }
+    return c;
+  }
+  function abrirJanelaDeComecarMemoria(c) {
+    jogoComecar = null;
+    memComecar = c;
+    desenharComecarMemoria();
+    abrirModal('modal-jogo-comecar');
+  }
+  function capacidadeDaEscolha(c) {
+    if (!c.familias.length) return 0;
+    try { return Memoria.capacidade({ familias: c.familias, tabuadas: c.tabuadas.length ? c.tabuadas : undefined, nivelMax: c.nivelMax }); } catch (e) { return 0; }
+  }
+  /* O tamanho pode? (cabe na capacidade; e o nível 3 vai só até 8 pares,
+   * regra 4 da pesquisa: os dois eixos de dificuldade não somam no máximo.) */
+  function motivoDoTamanho(c, pares, cap) {
+    if (pares > cap) return 'Com estes temas cabem no máximo ' + cap + ' pares.';
+    if (c.nivelMax === 3 && pares > Memoria.NIVEL_ALTO_ATE) return 'No nível Desafio, até ' + Memoria.NIVEL_ALTO_ATE + ' pares.';
+    return null;
+  }
+  function nomesDosTemas(ids) {
+    var nomes = ids.map(function (id) { var f = Memoria.familia(id); return f ? f.tema : id; });
+    return nomes.filter(function (n, i) { return nomes.indexOf(n) === i; });
+  }
+  function juntarComEMem(l) { return l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
+  function mesmaEscolha(a, b) { return a.slice().sort().join(',') === b.slice().sort().join(','); }
+  function desenharComecarMemoria() {
+    var c = memComecar, corpo = $('#corpo-modal-jogo-comecar'), rodape = $('#rodape-modal-jogo-comecar');
+    if (!c || !corpo) return;
+    var rolagem = corpo.scrollTop;
+    $('#modal-jogo-comecar').setAttribute('data-jogo', 'memoria');
+    $('#titulo-modal-jogo-comecar').textContent = c.teste ? 'Jogo da Memória: teste' : 'Jogo da Memória com ' + c.nome;
+    corpo.innerHTML = '';
+    rodape.innerHTML = '';
+    var cap = capacidadeDaEscolha(c);
+    // o tamanho que não pode vai para o maior que pode (dito na tela)
+    var podem = Memoria.TAMANHOS.filter(function (t) { return !motivoDoTamanho(c, t.pares, cap); });
+    c.aviso = null;
+    if (podem.length && !podem.some(function (t) { return t.pares === c.pares; })) {
+      var menor = podem.filter(function (t) { return t.pares < c.pares; }).pop() || podem[0];
+      c.aviso = 'O tamanho mudou para ' + menor.pares + ' pares: ' + motivoDoTamanho(c, c.pares, cap).charAt(0).toLowerCase() + motivoDoTamanho(c, c.pares, cap).slice(1);
+      c.pares = menor.pares;
+    }
+    if (!c.espiadaTocada) c.espiada = c.pares <= 4;
+    if (c.teste) corpo.appendChild(el('p', { class: 'jc-aviso-teste', id: 'mem-aviso-teste', role: 'status', texto: 'Modo teste: experimente os temas e os tamanhos à vontade. Nada fica salvo no histórico nem em aula.' }));
+    var esq = el('div', { class: 'jc-col' }), dir = el('div', { class: 'jc-col' });
+    // o jogo e a recomendação (marcada ao abrir; ela muda tudo com um toque)
+    var anoTexto = c.semAno ? 'Sem ano no cadastro: vale o do ' + rotuloDoAnoDaMemoria(c.ano) + '.' : 'Para o ' + rotuloDoAnoDaMemoria(c.ano) + '.';
+    // sem repetir os temas (a linha dos temas marcados e as fichas já dizem quais): só o ano e o que vem marcado
+    var naRec = mesmaEscolha(c.familias, c.recFamilias) && !c.tabuadas.length && c.pares === c.rec.config.pares && c.nivelMax === c.rec.config.nivelMax;
+    var filhosJogo = [desenhoDaMemoria('jc-desenho'), el('div', { class: 'jc-texto' }, [
+      el('span', { class: 'jc-forte', texto: 'Jogo da Memória' }),
+      el('span', { class: 'jc-apoio', texto: 'Vire duas cartas. Se valem a mesma coisa, o par fica achado e acende uma lanterna.' }),
+      el('span', { class: 'jc-apoio jmc-rec', id: 'mem-recomendacao', texto: anoTexto + (c.daUltima ? ' Está marcada a última escolha de ' + c.nome + '.' : naRec ? ' Já vem marcado o recomendado.' : '') })])];
+    if (!naRec) filhosJogo.push(el('button', { type: 'button', class: 'btn jc-trocar', id: 'mem-usar-recomendacao', texto: 'Usar a recomendação', aoClick: function () {
+      c.familias = c.recFamilias.slice(); c.tabuadas = []; c.pares = c.rec.config.pares; c.nivelMax = c.rec.config.nivelMax; c.daUltima = false; c.espiadaTocada = false;
+      desenharComecarMemoria();
+    } }));
+    var blocoJogo = [el('div', { class: 'jc-jogo', id: 'mem-jogo' }, filhosJogo)];
+    if (c.rec.sugestao && !c.aceitou) {
+      blocoJogo.push(el('div', { class: 'jmc-sugestao', id: 'mem-sugestao' }, [el('span', { texto: c.rec.sugestao.texto }),
+        el('button', { type: 'button', class: 'btn', id: 'mem-aceitar-sugestao', texto: c.rec.sugestao.tipo === 'nivel' ? 'Usar o nível ' + c.rec.sugestao.nivelMax : 'Usar ' + c.rec.sugestao.pares + ' pares',
+          aoClick: function () { c.pares = c.rec.sugestao.pares; c.nivelMax = c.rec.sugestao.nivelMax; c.aceitou = true; desenharComecarMemoria(); } })]));
+    }
+    esq.appendChild(blocoDaEscolha('Jogo', blocoJogo));
+    esq.appendChild(blocoDaEscolha('Temas', temasDoComecar(c)));
+    dir.appendChild(blocoDaEscolha('Tamanho', tamanhoDoComecar(c, cap)));
+    dir.appendChild(blocoDaEscolha('Nível da matemática', [el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Nível da matemática', id: 'mem-nivel' },
+      NIVEIS_DA_MEMORIA.map(function (n) {
+        return el('button', { type: 'button', class: 'opcao-seg' + (c.nivelMax === n[0] ? ' ativa' : ''), 'data-nivel': n[0], 'aria-pressed': c.nivelMax === n[0] ? 'true' : 'false',
+          texto: n[0] + ': ' + n[1], aoClick: function () { c.nivelMax = n[0]; desenharComecarMemoria(); } });
+      })), el('p', { class: 'jc-frase', texto: 'O nível muda a matemática das cartas; o tamanho muda quantas cartas há na mesa.' })]));
+    dir.appendChild(blocoDaEscolha('Quem joga', [el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Quem joga', id: 'mem-quem' },
+      QUEM_JOGA_NA_MEMORIA.map(function (q) {
+        var b = el('button', { type: 'button', class: 'opcao-seg jmc-quem' + (c.quem === q[0] ? ' ativa' : ''), 'data-quem': q[0], 'aria-pressed': c.quem === q[0] ? 'true' : 'false',
+          aoClick: function () { c.quem = q[0]; desenharComecarMemoria(); } });
+        var fig = el('span', { class: 'jmc-bicho', 'aria-hidden': 'true' });
+        fig.innerHTML = bustoMem(q[0] === 'sozinho' ? 'aluno' : q[0]);
+        b.appendChild(fig);
+        b.appendChild(document.createTextNode(q[1]));
+        return b;
+      }))]));
+    dir.appendChild(blocoDaEscolha('Ajudas', ajudasDoComecar(c)));
+    corpo.appendChild(el('div', { class: 'jc-grade' }, [esq, dir]));
+    corpo.scrollTop = rolagem;
+    var podeJogar = c.familias.length && cap >= Memoria.TAMANHOS[0].pares && !motivoDoTamanho(c, c.pares, cap);
+    rodape.appendChild(el('span', { class: 'jc-nota esquerda jmc-ia', id: 'mem-aviso-ia', texto: 'Cenário ilustrado com ajuda de IA.' }));
+    rodape.appendChild(el('button', { type: 'button', class: 'btn principal', id: 'mem-jogar', texto: c.teste ? 'Jogar o teste' : 'Jogar', disabled: !podeJogar, aoClick: comecarMemoria }));
+  }
+  function temasDoComecar(c) {
+    var doAno = Memoria.familiasDoAno(c.ano), filhos = [];
+    var marcar = function (id, sim) {
+      var i = c.familias.indexOf(id);
+      if (sim && i < 0) c.familias.push(id);
+      if (!sim && i >= 0) c.familias.splice(i, 1);
+      c.daUltima = false;
+    };
+    var chip = function (f) {
+      var on = c.familias.indexOf(f.id) >= 0;
+      return el('button', { type: 'button', class: 'chip-filtro jc-chip jmc-tema' + (on ? ' ativo' : ''), 'data-familia': f.id, 'aria-pressed': on ? 'true' : 'false',
+        title: f.titulo, aoClick: function () { marcar(f.id, !on); desenharComecarMemoria(); } }, [on ? icone('check') : icone('plus'), f.tema]);
+    };
+    filhos.push(el('div', { class: 'jmc-temas-topo' }, [
+      el('span', { class: 'jc-apoio', id: 'mem-temas-conta', texto: c.familias.length ? plural(c.familias.length, 'tema marcado', 'temas marcados') + ': ' + juntarComEMem(nomesDosTemas(c.familias)) + '.' : 'Nenhum tema marcado.' }),
+      el('button', { type: 'button', class: 'btn pequeno', id: 'mem-limpar', texto: 'Limpar', disabled: !c.familias.length, aoClick: function () { c.familias = []; c.tabuadas = []; c.daUltima = false; desenharComecarMemoria(); } })
+    ]));
+    Memoria.GRUPOS.forEach(function (g) {
+      var fams = doAno.filter(function (f) { return f.grupo === g; });
+      if (!fams.length) return;
+      var todos = fams.every(function (f) { return c.familias.indexOf(f.id) >= 0; });
+      filhos.push(el('div', { class: 'jmc-grupo', 'data-grupo': g }, [
+        el('div', { class: 'jmc-grupo-topo' }, [el('span', { class: 'jmc-grupo-nome', texto: g }),
+          el('button', { type: 'button', class: 'jmc-link', 'data-todos': g, texto: todos ? 'Tirar o grupo' : 'Todos do grupo',
+            aoClick: function () { fams.forEach(function (f) { marcar(f.id, !todos); }); desenharComecarMemoria(); } })]),
+        el('div', { class: 'jmc-chips' }, fams.map(chip))
+      ]));
+    });
+    if (c.familias.indexOf('tabuada') >= 0) {
+      filhos.push(el('div', { class: 'jmc-tabuadas', id: 'mem-tabuadas' }, [el('span', { class: 'jmc-grupo-nome', texto: 'Quais tabuadas' }),
+        el('div', { class: 'jmc-chips' }, [2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (t) {
+          var on = c.tabuadas.indexOf(t) >= 0;
+          return el('button', { type: 'button', class: 'chip-filtro jc-chip jmc-tab' + (on ? ' ativo' : ''), 'data-tabuada': t, 'aria-pressed': on ? 'true' : 'false', 'aria-label': 'Tabuada do ' + t,
+            texto: String(t), aoClick: function () {
+              if (on) c.tabuadas.splice(c.tabuadas.indexOf(t), 1); else c.tabuadas.push(t);
+              c.tabuadas.sort(function (a, b) { return a - b; });
+              desenharComecarMemoria();
+            } });
+        })),
+        el('p', { class: 'jc-frase', texto: c.tabuadas.length ? 'Só as tabuadas do ' + juntarComEMem(c.tabuadas.map(String)) + '.' : 'Nenhuma marcada: a tabuada vem pelo nível.' })]));
+    }
+    // os outros anos: recolhidos, sem bloquear
+    var outros = Memoria.FAMILIAS.filter(function (f) { return doAno.indexOf(f) < 0; });
+    if (outros.length) {
+      var marcadasFora = outros.filter(function (f) { return c.familias.indexOf(f.id) >= 0; }).length;
+      filhos.push(el('button', { type: 'button', class: 'jmc-outros', id: 'mem-outros-anos', 'aria-expanded': c.outrosAbertos ? 'true' : 'false',
+        aoClick: function () { c.outrosAbertos = !c.outrosAbertos; desenharComecarMemoria(); } },
+        [icone(c.outrosAbertos ? 'chd' : 'chr'), 'Outros anos' + (marcadasFora ? ' (' + plural(marcadasFora, 'marcado', 'marcados') + ')' : '')]));
+      if (c.outrosAbertos) {
+        var anos = [];
+        outros.forEach(function (f) { if (anos.indexOf(f.anos[0]) < 0) anos.push(f.anos[0]); });
+        anos.sort().forEach(function (a) {
+          var fams = outros.filter(function (f) { return f.anos[0] === a; });
+          filhos.push(el('div', { class: 'jmc-grupo', 'data-ano': a }, [el('div', { class: 'jmc-grupo-topo' }, [el('span', { class: 'jmc-grupo-nome', texto: rotuloDoAnoDaMemoria(a) })]),
+            el('div', { class: 'jmc-chips' }, fams.map(chip))]));
+        });
+      }
+    }
+    return filhos;
+  }
+  function tamanhoDoComecar(c, cap) {
+    var seg = el('div', { class: 'segmentado jc-seg', role: 'group', 'aria-label': 'Tamanho', id: 'mem-tamanho' });
+    Memoria.TAMANHOS.forEach(function (t) {
+      var motivo = motivoDoTamanho(c, t.pares, cap);
+      seg.appendChild(el('button', { type: 'button', class: 'opcao-seg jmc-tam' + (c.pares === t.pares ? ' ativa' : ''), 'data-pares': t.pares, 'aria-pressed': c.pares === t.pares ? 'true' : 'false',
+        disabled: !!motivo, title: motivo || null, 'aria-label': t.nome + ', ' + t.pares + ' pares' + (motivo ? '. ' + motivo : ''),
+        aoClick: function () { c.pares = t.pares; desenharComecarMemoria(); } }, [el('b', { texto: t.pares + ' pares' }), el('span', { class: 'jmc-tam-nome', texto: t.nome })]));
+    });
+    var linhas = [seg];
+    var frase;
+    if (!c.familias.length) frase = 'Marque ao menos um tema.';
+    else if (cap < Memoria.TAMANHOS[0].pares) frase = 'Com ' + (c.familias.length === 1 ? 'só ' + nomesDosTemas(c.familias)[0] : 'estes temas') + ' cabem só ' + plural(cap, 'par', 'pares') + ': marque mais um tema.';
+    else if (cap < Memoria.TETO_DE_PARES) frase = 'Com ' + (c.familias.length === 1 ? 'só ' + nomesDosTemas(c.familias)[0] : 'estes temas') + ' cabem no máximo ' + cap + ' pares.';
+    else frase = 'Com estes temas cabem até ' + Memoria.TETO_DE_PARES + ' pares.';
+    if (c.nivelMax === 3) frase += ' No nível Desafio, até ' + Memoria.NIVEL_ALTO_ATE + ' pares.';
+    linhas.push(el('p', { class: 'jc-frase jmc-capacidade', id: 'mem-capacidade', role: 'status', texto: frase }));
+    if (c.aviso) linhas.push(el('p', { class: 'jc-frase jmc-aviso', id: 'mem-tamanho-aviso', texto: c.aviso }));
+    return linhas;
+  }
+  function ajudasDoComecar(c) {
+    var resumo = 'Espiada no começo ' + (c.espiada ? 'ligada' : 'desligada') + ', dicas do Lume ' + (c.dicas ? 'ligadas' : 'desligadas') + '.';
+    var linhas = [el('button', { type: 'button', class: 'jmc-outros', id: 'mem-ajudas', 'aria-expanded': c.ajudasAbertas ? 'true' : 'false',
+      aoClick: function () { c.ajudasAbertas = !c.ajudasAbertas; desenharComecarMemoria(); } }, [icone(c.ajudasAbertas ? 'chd' : 'chr'), resumo])];
+    if (c.ajudasAbertas) {
+      linhas.push(chaveDaMemoria('mem-espiada', c.espiada, 'Espiada no começo', 'As cartas aparecem viradas por um instante antes de começar. Ajuda nos tabuleiros pequenos; de 6 pares em diante, ela vem desligada.',
+        function () { c.espiada = !c.espiada; c.espiadaTocada = true; desenharComecarMemoria(); }));
+      linhas.push(chaveDaMemoria('mem-dicas', c.dicas, 'Dicas do Lume', 'Com uma carta virada, tocar no Lume mostra a fileira onde está o par. A dica não vira a carta e aparece no resumo.',
+        function () { c.dicas = !c.dicas; desenharComecarMemoria(); }));
+    }
+    return linhas;
+  }
+  function chaveDaMemoria(id, ligada, titulo, apoio, aoClick) {
+    return el('button', { type: 'button', class: 'jc-opcao-atras jmc-chave', id: id, role: 'switch', 'aria-checked': ligada ? 'true' : 'false', aoClick: aoClick },
+      [el('span', { class: 'jc-chave', 'aria-hidden': 'true' }, [el('i')]), el('span', { class: 'jmc-chave-texto' }, [el('b', { texto: titulo }), el('span', { class: 'jc-apoio', texto: apoio })])]);
+  }
+  /* A partida nova: o tabuleiro do motor (semente nova a cada partida) e os jogadores. */
+  function partidaDaMemoria(base, config) {
+    var id = 'm:' + base.aulaId + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var tab = Memoria.montarTabuleiro({ familias: config.familias, tabuadas: config.tabuadas && config.tabuadas.length ? config.tabuadas : undefined,
+      pares: config.pares, nivelMax: config.nivelMax, semente: id + '|' + Math.random().toString(36).slice(2) });
+    var jogadores = [{ id: base.alunoId, nome: base.nome, papel: 'aluno' }], papeis = {};
+    papeis[base.alunoId] = 'aluno';
+    if (config.quem === 'professora') { jogadores.push({ id: 'professora', nome: NOME_DA_PROFESSORA, papel: 'professora' }); papeis.professora = 'professora'; }
+    if (config.quem === 'convidado') { jogadores.push({ id: 'convidado', nome: 'Convidado', papel: 'aluno' }); papeis.convidado = 'convidado'; }
+    var estado = Memoria.novaPartida({ tabuleiro: tab, jogadores: jogadores, dicas: config.dicas ? 99 : 0, espiadaMs: MEM.lerErro, inicio: new Date().toISOString() });
+    return { versao: 1, jogo: 'memoria', id: id, teste: !!base.teste, aulaId: base.aulaId, alunoId: base.alunoId, nome: base.nome, papeis: papeis,
+      config: { familias: config.familias.slice(), tabuadas: (config.tabuadas || []).slice(), pares: config.pares, nivelMax: config.nivelMax, quem: config.quem,
+        espiada: !!config.espiada, dicas: !!config.dicas },
+      estado: estado, menosMovimento: base.menosMovimento || false, falas: { luz: 0, convite: {}, ultimaFrase: null }, texto: null, novo: true };
+  }
+  function comecarMemoria() {
+    var c = memComecar;
+    if (!c) return;
+    var partida;
+    try { partida = partidaDaMemoria(c, c); } catch (e) {
+      avisar(e && e.codigo === 'poucos_pares' ? 'Com estes temas não cabem ' + c.pares + ' pares. Escolha um tamanho menor ou mais temas.' : 'O tabuleiro não pôde ser montado. Escolha outros temas.');
+      return;
+    }
+    if (!c.teste) { guardarEscolhaMemoria(c.alunoId, c); arquivarAcabadaMem(c.aulaId, partida.id); }
+    guardarPartidaMemoria(partida);
+    memComecar = null;
+    fecharModal('modal-jogo-comecar', function () { atualizarBlocoJogar(); abrirMemoria(partida); });
+  }
+
+  // ---------- 3. a partida ----------
+  function menosMovimentoMem() {
+    if (jogoMem && jogoMem.partida.menosMovimento) return true;
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  /* A grade: a maior carta 5:6 que cabe; fileira incompleta só vence com a
+   * carta pelo menos 22% maior (a conta do protótipo, seção 5). Escolhida a
+   * grade, a sobra da largura vai para o vão entre as colunas (gx, até meia
+   * carta), para a grade ocupar a largura da mesa; o que ainda sobrar fica
+   * dividido nas duas margens. O vão entre as linhas é g. */
+  function gradeDaMemoria(n, w, h) {
+    var melhor = null, c, r, g, cw;
+    for (c = 1; c <= n; c++) {
+      r = Math.ceil(n / c);
+      g = Math.max(10, Math.min(20, Math.round(Math.min(w / c, h / r) * .085)));
+      cw = Math.min((w - g * (c - 1)) / c, ((h - g * (r - 1) - 8) / r) * 5 / 6);
+      var nota = cw * (n % c === 0 ? 1.22 : 1);
+      if (!melhor || nota > melhor.nota + .5) melhor = { c: c, r: r, g: g, cw: Math.floor(cw), nota: nota };
+    }
+    melhor.ch = Math.round(melhor.cw * 6 / 5);
+    melhor.gx = melhor.c > 1 ? Math.max(melhor.g, Math.min(Math.floor((w - melhor.c * melhor.cw) / (melhor.c - 1)), Math.round(melhor.cw / 2))) : melhor.g;
+    melhor.w = melhor.c * melhor.cw + melhor.gx * (melhor.c - 1);
+    melhor.h = melhor.r * melhor.ch + melhor.g * (melhor.r - 1);
+    return melhor;
+  }
+  /* A carta aberta só cresce onde a carta da grade é pequena (menos de 140 px)
+   * e só até o vão: crescendo do centro (e, no erro, inclinada 2 graus), duas
+   * vizinhas abertas nunca se cobrem e nenhuma cobre a vizinha fechada. */
+  var MEM_CRESCE_ATE = 140, MEM_INCLINA = .04;
+  function cresceDaMemoria(G) {
+    if (G.cw >= MEM_CRESCE_ATE) return 1;
+    var s = Math.min(1.6, 150 / G.cw, (G.gx + G.cw) / (G.cw + MEM_INCLINA * G.ch), (G.g + G.ch) / (G.ch + MEM_INCLINA * G.cw));
+    return Math.max(1, Math.floor(s * 1000) / 1000);
+  }
+  /* O lugar de cada coisa (seção 5.1), recalculado a cada giro. A mesa usa o
+   * espaço: deitado, vai da margem esquerda até a coluna da direita com a
+   * mesma folga dos dois lados, logo abaixo das lanternas; em pé, as margens
+   * laterais são iguais à de cima da mesa e a faixa de cima encolhe até o que
+   * ela precisa (o Lume no toco, as fichas ou, no fim, o título e os botões). */
+  function layoutDaMemoria(W, H, pares, jogadores) {
+    var deitado = W >= H, apertado = Math.min(W, H) < 600, somLargo = W >= 700;
+    var L = { W: W, H: H, deitado: deitado, apertado: apertado, somLargo: somLargo, topo: apertado ? 78 : 96 };
+    var pw = deitado ? 1280 : 800, ph = deitado ? 800 : 1280, e = Math.max(W / pw, H / ph), ox = (W - pw * e) / 2, oy = (H - ph * e) / 2;
+    var ponto = function (x, y) { return { x: Math.round(ox + x * e), y: Math.round(oy + y * e) }; };
+    var m, folga;
+    L.varal = { x0: apertado ? 84 : 104, x1: W - (somLargo ? 262 : 142), y: 12, barriga: apertado ? 8 : deitado ? 18 : 14 };
+    if (apertado && deitado) {
+      var lwA = 150;
+      L.lado = { x: W - lwA - 8, y: L.topo, w: lwA, h: H - L.topo };
+      L.fichas = { x: L.lado.x + 4, y: L.topo + 8, w: L.lado.w - 8 };
+      L.lume = { x: L.lado.x + L.lado.w / 2 - 44, y: H - 106, w: 88, h: 95 };
+      L.balao = { x: L.lado.x + 2, w: L.lado.w - 4, baixo: H - 106 - 8, bico: L.lado.w / 2 - 2 };
+      m = { x: 14, y: L.topo + 4 };
+      m.w = L.lado.x - m.x - 8; m.h = H - m.y - 12;
+    } else if (apertado) {
+      L.faixa = { y: L.topo, h: 132 };
+      L.fichas = { x: 12, y: L.topo + 10, w: W - 120 };
+      L.lume = { x: W - 94, y: L.topo + 44, w: 80, h: 87 };
+      L.balao = { x: 12, y: L.topo + 58, w: W - 116, lateral: true };
+      m = { x: 12, y: L.topo + L.faixa.h + 12 };
+      m.w = W - 2 * m.x; m.h = H - m.y - 16;
+    } else if (deitado) {
+      var lw = Math.round(Math.max(250, Math.min(320, W * .245)));
+      L.lado = { x: W - lw - 8, y: L.topo, w: lw, h: H - L.topo };
+      L.toco = ponto(1130, 716);
+      L.fichas = { x: L.lado.x + 14, y: L.topo + 26, w: L.lado.w - 28 };
+      L.lume = { x: L.toco.x - 72, y: L.toco.y - 146, w: 144, h: 156 };
+      L.balao = { x: L.lado.x + 10, w: L.lado.w - 24, baixo: L.lume.y - 10, bico: L.toco.x - L.lado.x - 10 };
+      // a mesa começa logo abaixo das lanternas (a mais baixa termina perto de y = 79)
+      folga = 24;
+      m = { x: folga, y: 86 };
+      m.w = L.lado.x - 2 * folga; m.h = H - m.y - 16;
+    } else {
+      L.toco = ponto(692, 270);
+      L.fichas = { x: 26, y: L.topo + 8, w: 300 };
+      L.lume = { x: L.toco.x - 66, y: L.toco.y - 134, w: 132, h: 143 };
+      L.balao = { x: 350, y: L.topo + 40, w: W - 350 - 204, lateral: true };
+      // a faixa termina no que for mais baixo: o Lume no toco ou a coluna das fichas (no fim, o título e os dois botões)
+      var fimDaFaixa = Math.max(L.lume.y + L.lume.h, L.fichas.y + 186);
+      L.faixa = { y: L.topo, h: fimDaFaixa - L.topo };
+      folga = 16;
+      m = { x: folga, y: fimDaFaixa + folga };
+      m.w = W - 2 * folga; m.h = H - m.y - 16;
+    }
+    var G = gradeDaMemoria(pares * 2, m.w, m.h);
+    L.G = G;
+    L.mesa = { x: Math.round(m.x + (m.w - G.w) / 2), y: Math.round(m.y + (m.h - G.h - 8) / 2), w: G.w, h: G.h };
+    L.cresce = cresceDaMemoria(G);
+    L.compacto = deitado && !apertado && H < 720 && jogadores > 1;
+    return L;
+  }
+  function posicaoNaGrade(i, G) { return { lin: Math.floor(i / G.c), col: i % G.c }; }
+  function papelNaMemoria(p, id) { return (p.papeis && p.papeis[id]) || (id === 'professora' ? 'professora' : 'aluno'); }
+  function nomeDoJogadorMem(p, id) { var j = p.estado.jogadores.filter(function (x) { return x.id === id; })[0]; return j ? j.nome : ''; }
+  /* A ordem em que os pares foram achados: o papel de quem achou cada um (a lanterna). */
+  function papeisDosAchados(p) {
+    return p.estado.registros.filter(function (r) { return r.certo; }).map(function (r) { return papelNaMemoria(p, r.jogadorId); });
+  }
+  function errosDaCarta(e, id) { return e.registros.filter(function (r) { return !r.certo && r.cartas.indexOf(id) >= 0; }).length; }
+
+  function abrirMemoria(partida) {
+    if (!partida || !temMemoria()) { avisar('Não achei a partida neste aparelho.'); atualizarBlocoJogar(); return; }
+    var novo = !!partida.novo;
+    delete partida.novo;
+    if (jogoMem) { jogoMem.trocada = true; memoriaFechou(true); }
+    if (!partida.teste) arquivarAcabadaMem(partida.aulaId, partida.id);   // a acabada sem resumo posto não some
+    guardarPartidaMemoria(partida);
+    jogoMem = { partida: partida, timers: [], travaAte: 0, pausa: false, resumo: false, expr: 'normal', fala: null, falaFixa: false, festa: null, fimMostrado: partida.estado.fase === 'fim',
+      espiando: false, distribuindo: false, conviteTimer: null, erroTimer: null, erroDesde: 0, mostra: null, haloTimer: null, L: null };
+    ligarMemoria();
+    montarMemoria();
+    abrirModal('modal-jogo-memoria');
+    var e = partida.estado;
+    if (e.fase === 'fim') { mostrarFimMemoria(true); return; }
+    if (novo) { distribuirCartas(); return; }
+    // retomada: na mesma fase; o par errado volta como erro, e a leitura recomeça
+    falarMem('Continuando de onde paramos.');
+    if (e.fase === 'mostrando_erro') { jogoMem.erroDesde = Date.now(); mudarExpressao('curioso'); armarEsconderErro(); }
+    else if (e.fase === 'escolhendo_segunda') mudarExpressao('pensa');
+    armarConvite();
+  }
+  function memoriaFechou(semAtualizar) {
+    var j = jogoMem;
+    if (!j) return;
+    limparTempos(j);
+    clearTimeout(j.erroTimer); clearTimeout(j.conviteTimer); clearTimeout(j.haloTimer); clearTimeout(j.falaTimer);
+    if (!j.trocada && !j.apagada) guardarPartidaMemoria(j.partida);
+    jogoMem = null;
+    if (!semAtualizar) setTimeout(atualizarBlocoJogar, 0);
+  }
+  /* O que a tela está fazendo sozinha (a distribuição, a espiada, a festa): um
+   * toque aí pula a animação e não vale como jogada. Fica no data-ocupado da
+   * raiz, para quem lê a tela (e as provas) saber quando a mesa está livre. */
+  function ocupadoMem() {
+    var j = jogoMem, raiz = $('#jogo-memoria');
+    if (raiz) raiz.setAttribute('data-ocupado', j && (j.distribuindo || j.espiando || j.festa) ? 'sim' : 'nao');
+  }
+  function limparTempos(j) { j.timers.forEach(clearTimeout); j.timers = []; }
+  function depoisMem(ms, fn) { var j = jogoMem; var t = setTimeout(function () { if (jogoMem === j) fn(); }, ms); j.timers.push(t); return t; }
+  function sairDaMemoria() {
+    var j = jogoMem;
+    if (!j) return;
+    var p = j.partida, teste = !!p.teste;
+    tocarSom('toque');
+    fecharModal('modal-jogo-memoria', function () {
+      if (teste) { avisar('Partida de teste encerrada.'); return; }
+      avisar('Partida guardada.', 'Voltar ao jogo', function () { abrirMemoria(lerPartidaMemoria(p.aulaId)); });
+    });
+  }
+  function ligarMemoria() {
+    var raiz = $('#jogo-memoria');
+    if (!raiz || raiz._ligada) return;
+    raiz._ligada = true;
+    raiz.addEventListener('pointerdown', function (ev) {
+      acordarSom();
+      var j = jogoMem;
+      if (!j) return;
+      var t = ev.target;
+      // um toque pula a animação (a distribuição, a espiada, a festa), e não vale como clique
+      if ((j.distribuindo || j.espiando || j.festa) && !(t.closest && t.closest('.jm-bt'))) {
+        j.engolir = Date.now();
+        pularAnimacaoMem();
+        return;
+      }
+      var carta = t.closest && t.closest('.jm-carta');
+      if (carta && !carta.classList.contains('virada') && j.partida.estado.fase !== 'mostrando_erro' && Date.now() >= j.travaAte) {
+        carta.classList.add('tocada');
+        depoisMem(MEM.toque, function () { carta.classList.remove('tocada'); });
+      }
+    }, true);
+    raiz.addEventListener('click', function (ev) {
+      var j = jogoMem;
+      if (j && j.engolir && Date.now() - j.engolir < 700) { ev.stopPropagation(); ev.preventDefault(); }
+      if (j) j.engolir = false;
+    }, true);
+    document.addEventListener('visibilitychange', function () {
+      var r = $('#jogo-memoria');
+      if (r) r.classList.toggle('jm-parado', !!document.hidden || !!(jogoMem && (jogoMem.pausa || jogoMem.partida.estado.fase === 'mostrando_erro')));
+    });
+    var espera = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(espera);
+      espera = setTimeout(function () {
+        if (!jogoMem || !$('#modal-jogo-memoria').classList.contains('aberto')) return;
+        var L = jogoMem.L;
+        if (L && L.W === window.innerWidth && L.H === window.innerHeight) return;
+        // girou: a mesa é refeita na hora, a partida não muda
+        pularAnimacaoMem();
+        montarMemoria();
+      }, 120);
+    });
+  }
+  /* Termina na hora o que está animando: a tela fica igual ao estado. */
+  function pularAnimacaoMem() {
+    var j = jogoMem;
+    if (!j) return;
+    limparTempos(j);
+    var raiz = $('#jogo-memoria');
+    if (raiz) {
+      raiz.querySelectorAll('.jm-luz, .jm-sobe').forEach(function (x) { x.remove(); });
+      raiz.querySelectorAll('.jm-carta').forEach(function (c) { if (c.getAnimations) c.getAnimations().forEach(function (a) { try { a.finish(); } catch (x) { /* acabou */ } }); });
+    }
+    var festa = j.festa;
+    j.segurar = null;
+    j.distribuindo = false; ocupadoMem(); j.espiando = false; ocupadoMem(); j.festa = null; ocupadoMem();
+    sincronizarCartas();
+    desenharVaral();
+    desenharLado();
+    var fase = j.partida.estado.fase;
+    // o lance cortado no meio termina igual ao estado: o último par abre o fim, o par errado volta a ser lido
+    if (festa || (fase === 'fim' && !j.fimMostrado)) { mostrarFimMemoria(false); return; }
+    if (fase === 'fim') return;
+    if (j.depoisDaAbertura) { var f = j.depoisDaAbertura; j.depoisDaAbertura = null; f(); return; }
+    var raiz2 = $('#jogo-memoria');
+    if (fase === 'mostrando_erro') {
+      if (raiz2) raiz2.classList.add('jm-parado');
+      mudarExpressao('curioso');
+      if (!j.pausa && !j.resumo) armarEsconderErro();
+    } else mudarExpressao(fase === 'escolhendo_segunda' ? 'pensa' : 'normal');
+    j.travaAte = 0;
+  }
+
+  /* A tela inteira, a partir do estado (abrir, girar, jogar de novo). */
+  function montarMemoria() {
+    var j = jogoMem, raiz = $('#jogo-memoria');
+    if (!j || !raiz) return;
+    var p = j.partida, e = p.estado, W = window.innerWidth || 1280, H = window.innerHeight || 800;
+    var L = j.L = layoutDaMemoria(W, H, e.cartas.length / 2, e.jogadores.length);
+    raiz.innerHTML = '';
+    raiz.className = 'jm' + (menosMovimentoMem() ? ' jm-menos' : '') + (L.apertado ? ' jm-apertado' : '') + (L.compacto ? ' jm-compacto' : '') +
+      (e.fase === 'mostrando_erro' || j.pausa ? ' jm-parado' : '');
+    raiz.setAttribute('data-orient', L.deitado ? 'paisagem' : 'retrato');
+    ocupadoMem();
+    raiz.style.setProperty('--jm-cw', L.G.cw + 'px');
+    // a pintura e o véu (o véu tem o raio da grade e o centro na mesa)
+    var cena = el('div', { class: 'jm-cena', 'aria-hidden': 'true' });
+    cena.style.setProperty('--jm-vx', Math.round(L.mesa.x + L.mesa.w / 2) + 'px');
+    cena.style.setProperty('--jm-vy', Math.round(L.mesa.y + L.mesa.h / 2) + 'px');
+    cena.style.setProperty('--jm-vw', Math.round(L.mesa.w) + 'px');
+    cena.style.setProperty('--jm-vh', Math.round(L.mesa.h) + 'px');
+    raiz.appendChild(cena);
+    raiz.appendChild(el('div', { class: 'jm-varal', id: 'jm-varal' }));
+    raiz.appendChild(vagalumesDoAmbiente(L));
+    // a mesa: uma grade (role grid), cada carta um botão com a posição no rótulo
+    var mesa = el('div', { class: 'jm-mesa', id: 'jm-mesa', role: 'grid', 'aria-label': 'Mesa com ' + e.cartas.length + ' cartas',
+      style: 'left:' + L.mesa.x + 'px;top:' + L.mesa.y + 'px;width:' + L.mesa.w + 'px;height:' + L.mesa.h + 'px' });
+    mesa.addEventListener('click', function (ev) {
+      if (ev.target === mesa && jogoMem && jogoMem.partida.estado.fase === 'mostrando_erro') esconderErroPeloToque();
+    });
+    mesa.addEventListener('keydown', teclaNaMesa);
+    var linhas = [];
+    for (var r = 0; r < L.G.r; r++) { var ln = el('div', { class: 'jm-linha', role: 'row' }); linhas.push(ln); mesa.appendChild(ln); }
+    e.tabuleiro.cartas.forEach(function (c, i) {
+      var pos = posicaoNaGrade(i, L.G), x = pos.col * (L.G.cw + L.G.gx), y = pos.lin * (L.G.ch + L.G.g);
+      var face = faceDaMemoria(c.face, L.G.cw);
+      var b = el('button', { type: 'button', class: 'jm-carta', id: 'jm-c-' + c.id, 'data-carta': c.id, 'data-i': i, tabindex: i === 0 ? '0' : '-1',
+        style: 'left:' + x + 'px;top:' + y + 'px;width:' + L.G.cw + 'px;height:' + L.G.ch + 'px',
+        aoClick: function () { tocarCartaMem(c.id); } });
+      b._rotulo = face.rotulo;
+      b.style.setProperty('--jm-cresce', String(L.cresce));
+      b.innerHTML = '<span class="jm-c-chao"></span><span class="jm-c-pose"><span class="jm-c-anel"></span><span class="jm-c-salto"><span class="jm-c-in">' +
+        '<span class="jm-c-lado jm-c-verso">' + VERSO_DA_MEMORIA + '</span><span class="jm-c-lado jm-c-frente"><span class="jm-c-miolo' + (face.figura ? ' jm-c-miolo-fig' : '') + '">' + face.html + '</span><span class="jm-c-selo"></span></span>' +
+        '</span></span></span>';
+      var cel = el('div', { class: 'jm-cel', role: 'gridcell' }, [b]);
+      linhas[pos.lin].appendChild(cel);
+    });
+    mesa.appendChild(el('div', { class: 'jm-halo', id: 'jm-halo', hidden: 'hidden', 'aria-hidden': 'true' }));
+    raiz.appendChild(mesa);
+    // a barra do alto: sair, som, pausa (sem título: o varal é a marca da tela)
+    var sair = el('button', { type: 'button', class: 'jm-bt jm-sair', id: 'jm-sair', 'aria-label': 'Sair do jogo', style: 'left:22px;top:' + (L.apertado ? 13 : 14) + 'px', aoClick: sairDaMemoria });
+    sair.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    raiz.appendChild(sair);
+    var pausa = el('button', { type: 'button', class: 'jm-bt jm-pausar', id: 'jm-pausar', 'aria-label': 'Pausar', style: 'right:22px;top:' + (L.apertado ? 13 : 14) + 'px', aoClick: pausarMemoria });
+    pausa.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/></svg>';
+    raiz.appendChild(pausa);
+    raiz.appendChild(botaoDoSomMem(L));
+    raiz.appendChild(el('div', { class: 'jm-lado', id: 'jm-lado', style: 'left:' + L.fichas.x + 'px;top:' + L.fichas.y + 'px;width:' + L.fichas.w + 'px' }));
+    var balao = el('div', { class: 'jm-balao' + (L.balao.lateral ? ' lateral' : ''), id: 'jm-balao', hidden: 'hidden' });
+    balao.style.left = L.balao.x + 'px';
+    balao.style.width = L.balao.w + 'px';
+    if (L.balao.baixo !== undefined) { balao.style.bottom = (H - L.balao.baixo) + 'px'; balao.style.setProperty('--jm-bico', L.balao.bico + 'px'); }
+    else balao.style.top = L.balao.y + 'px';
+    raiz.appendChild(balao);
+    var dicas = e.dicas && e.dicas.limite > 0;
+    var lume = el(dicas ? 'button' : 'div', { class: 'jm-lume' + (L.toco ? '' : ' sem-toco'), id: 'jm-lume', type: dicas ? 'button' : null, 'aria-label': dicas ? 'Pedir uma luz ao Lume' : null,
+      'aria-hidden': dicas ? null : 'true', style: 'left:' + L.lume.x + 'px;top:' + L.lume.y + 'px;width:' + L.lume.w + 'px;height:' + L.lume.h + 'px', aoClick: dicas ? pedirDicaMem : null });
+    raiz.appendChild(lume);
+    raiz.appendChild(el('div', { class: 'jm-so-leitor', id: 'jm-anuncio', 'aria-live': 'polite', role: 'status' }));
+    desenharVaral();
+    sincronizarCartas();
+    desenharLado();
+    mudarExpressao(j.expr, true);
+    if (j.fala) mostrarBalao(j.fala);
+    if (j.pausa) desenharPausaMem();
+    if (j.resumo) desenharResumoMem();
+  }
+  function botaoDoSomMem(L) {
+    var on = somLigado();
+    var b = el('button', { type: 'button', class: 'jm-bt jm-som' + (on ? ' ligado' : '') + (L.somLargo ? '' : ' so-icone'), id: 'jm-som', 'aria-pressed': on ? 'true' : 'false',
+      'aria-label': on ? 'Som ligado. Toque para desligar.' : 'Som desligado. Toque para ligar.', style: 'right:' + (22 + 52 + 10) + 'px;top:' + (L.apertado ? 13 : 14) + 'px',
+      aoClick: function () {
+        somDoJogo.ligado = !somLigado();
+        try { localStorage.setItem(CHAVE_DO_SOM, somDoJogo.ligado ? 'ligado' : 'desligado'); } catch (e) { /* vale só agora */ }
+        if (somDoJogo.ligado) { acordarSom(); tocarSom('toque'); }
+        var velho = $('#jm-som');
+        if (velho && jogoMem) velho.replaceWith(botaoDoSomMem(jogoMem.L));
+      } });
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (on ? '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M15.5 9a4.5 4.5 0 010 6M18 6.5a8 8 0 010 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' :
+      '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>') + '</svg>';
+    if (L.somLargo) b.appendChild(el('span', { texto: on ? 'Som ligado' : 'Som desligado' }));
+    return b;
+  }
+  /* O varal de lanternas: uma por par, acesas da esquerda para a direita na forma
+   * de quem achou; a luz de cada acesa no chão (seções 2 e 6.2). */
+  function pontosDoVaral(L, pares) {
+    var pts = [], i, t;
+    for (i = 0; i < pares; i++) { t = (i + .5) / pares; pts.push([n1(L.varal.x0 + (L.varal.x1 - L.varal.x0) * t), n1(L.varal.y + L.varal.barriga * 4 * t * (1 - t) + 30)]); }
+    return pts;
+  }
+  function desenharVaral() {
+    var j = jogoMem, lugar = $('#jm-varal');
+    if (!j || !lugar) return;
+    var L = j.L, p = j.partida, pares = p.estado.cartas.length / 2, achados = papeisDosAchados(p), pts = pontosDoVaral(L, pares), s = '', i;
+    s += '<defs><radialGradient id="jm-brilho"><stop offset="0" stop-color="#FFE27A" stop-opacity=".75"/><stop offset=".45" stop-color="#FFD24A" stop-opacity=".22"/><stop offset="1" stop-color="#FFD24A" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="jm-poca"><stop offset="0" stop-color="#FFE9A0" stop-opacity=".30"/><stop offset="1" stop-color="#FFE9A0" stop-opacity="0"/></radialGradient></defs>';
+    for (i = 0; i < pares; i++) s += '<ellipse class="jm-poca' + (i < achados.length ? ' acesa' : '') + '" data-i="' + i + '" cx="' + pts[i][0] + '" cy="' + n1(pts[i][1] + 110) + '" rx="150" ry="120" fill="url(#jm-poca)"/>';
+    s += '<path d="M' + L.varal.x0 + ' ' + L.varal.y + 'Q' + n1((L.varal.x0 + L.varal.x1) / 2) + ' ' + n1(L.varal.y + L.varal.barriga * 2) + ' ' + L.varal.x1 + ' ' + L.varal.y + '" fill="none" stroke="#0E1F2B" stroke-width="3" stroke-linecap="round"/>';
+    var esc = Math.max(.5, Math.min(1, (L.varal.x1 - L.varal.x0) / pares / 40));
+    for (i = 0; i < pares; i++) {
+      s += '<g transform="translate(' + pts[i][0] + ' ' + (pts[i][1] - 30) + ') scale(' + n1(esc) + ') translate(' + (-pts[i][0]) + ' ' + (30 - pts[i][1]) + ')">' +
+        lanternaMem(pts[i][0], pts[i][1], i < achados.length, achados[i] || 'aluno', i) + '</g>';
+    }
+    lugar.innerHTML = '<svg class="jm-varal-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" width="' + L.W + '" height="' + L.H + '" role="img" aria-label="' +
+      achados.length + ' de ' + pares + ' lanternas acesas">' + s + '</svg>';
+  }
+  /* Acende a lanterna i na forma de quem achou (com o estalo), e a luz no chão. */
+  function acenderLanterna(i, papel) {
+    var g = document.querySelector('#jm-varal .jm-lanterna[data-i="' + i + '"]'), poca = document.querySelector('#jm-varal .jm-poca[data-i="' + i + '"]');
+    if (!g) return;
+    var acesa = g.querySelector('.jm-lt-acesa'), pts = pontosDoVaral(jogoMem.L, jogoMem.partida.estado.cartas.length / 2)[i];
+    if (acesa && pts) acesa.innerHTML = corpoDaLanternaAcesa(pts[0], pts[1], papel);
+    g.classList.add('acesa');
+    if (!menosMovimentoMem()) { g.classList.add('estalo'); depoisMem(400, function () { g.classList.remove('estalo'); }); }
+    if (poca) poca.classList.add('acesa');
+    var svg = document.querySelector('#jm-varal svg'), e = jogoMem.partida.estado;
+    if (svg) svg.setAttribute('aria-label', (i + 1) + ' de ' + (e.cartas.length / 2) + ' lanternas acesas');
+  }
+  /* Os vagalumes do ambiente: no máximo 6, só fora da mesa. */
+  function vagalumesDoAmbiente(L) {
+    var caixa = el('div', { class: 'jm-vagalumes', 'aria-hidden': 'true' }), s = 7, n = 0, k;
+    var sorte = function () { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+    for (k = 0; k < 40 && n < 6; k++) {
+      var x = sorte() * L.W, y = L.topo + 30 + sorte() * (L.H - L.topo - 60);
+      if (x > L.mesa.x - 30 && x < L.mesa.x + L.mesa.w + 30 && y > L.mesa.y - 30 && y < L.mesa.y + L.mesa.h + 30) continue;
+      if (x > L.lume.x - 20 && x < L.lume.x + L.lume.w + 20 && y > L.lume.y - 20 && y < L.lume.y + L.lume.h + 20) continue;
+      caixa.appendChild(el('span', { class: 'jm-vagalume', style: 'left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px;animation-duration:' + (7 + Math.round(sorte() * 4)) + 's;animation-delay:-' + Math.round(sorte() * 6) + 's' }));
+      n++;
+    }
+    return caixa;
+  }
+  function classesDaCarta(e, i) {
+    var c = e.cartas[i];
+    if (c.estado === 'achada') return 'virada achada';
+    if (c.estado === 'virada') {
+      if (e.fase === 'mostrando_erro') return 'virada erro ' + (e.viradas.indexOf(c.id) === 0 ? 'e1' : 'e2');
+      return 'virada aberta';
+    }
+    return '';
+  }
+  function rotuloDaCarta(p, i, b) {
+    var e = p.estado, c = e.cartas[i], pos = posicaoNaGrade(i, jogoMem.L.G);
+    if (c.estado === 'achada') return 'Par achado por ' + nomeDoJogadorMem(p, c.achadaPor) + ': ' + b._rotulo + '.';
+    if (c.estado === 'virada') return 'Carta virada: ' + b._rotulo + '.';
+    return 'Carta para baixo, linha ' + (pos.lin + 1) + ', coluna ' + (pos.col + 1) + '.';
+  }
+  /* A carta igual ao estado (ou só as dos ids pedidos). */
+  function sincronizarCartas(ids) {
+    var j = jogoMem;
+    if (!j) return;
+    var p = j.partida, e = p.estado;
+    e.cartas.forEach(function (c, i) {
+      if (ids && ids.indexOf(c.id) < 0) return;
+      var b = document.getElementById('jm-c-' + c.id);
+      if (!b) return;
+      var extra = (b.classList.contains('acende') ? ' acende' : '') + (b.classList.contains('pulsa') ? ' pulsa' : '');
+      var segura = j.segurar && j.segurar.indexOf(c.id) >= 0;
+      b.className = 'jm-carta ' + (segura ? 'virada aberta' : classesDaCarta(e, i)) + extra;
+      var selo = b.querySelector('.jm-c-selo');
+      if (selo) selo.innerHTML = c.estado === 'achada' ? seloMem(papelNaMemoria(p, c.achadaPor)) : '';
+      b.setAttribute('aria-label', rotuloDaCarta(p, i, b));
+    });
+  }
+  /* As fichas dos jogadores e, no fim, os botões do momento da criança. */
+  function desenharLado() {
+    var j = jogoMem, lado = $('#jm-lado');
+    if (!j || !lado) return;
+    var p = j.partida, e = p.estado, fim = e.fase === 'fim' && j.fimMostrado;
+    lado.innerHTML = '';
+    var mostrarFichas = !(fim && (!j.L.deitado || j.L.H < 720));
+    // o fechamento: um título curto acima do placar, sem troféu e sem quem ganhou
+    if (fim) lado.appendChild(el('h2', { class: 'jm-fim-tit', id: 'jm-fim-titulo', texto: 'Clareira acesa!' }));
+    if (mostrarFichas) {
+      var fichas = el('div', { class: 'jm-fichas', id: 'jm-fichas' });
+      // durante o erro o Lume já diz "Agora é a vez de" quem joga a seguir; a ficha diz o mesmo
+      // (no motor a vez só passa no esconder; aqui é só o que se mostra)
+      var vezMostrada = e.fase === 'mostrando_erro' && e.jogadores.length > 1 ? (e.vez + 1) % e.jogadores.length : e.vez;
+      e.jogadores.forEach(function (jog, k) {
+        var papel = papelNaMemoria(p, jog.id), daVez = !fim && e.fase !== 'fim' && vezMostrada === k, n = e.pares[jog.id] || 0;
+        var sub = fim ? 'acendeu ' + plural(n, 'lanterna', 'lanternas') : daVez ? 'é a sua vez' : 'espera a vez';
+        var fig = el('span', { class: 'jm-ficha-fig', 'aria-hidden': 'true' });
+        fig.innerHTML = figuraDaFichaMem(p, jog, papel);
+        fichas.appendChild(el('div', { class: 'jm-ficha' + (daVez || (fim && e.jogadores.length === 1) ? ' agora' : ''), 'data-jogador': jog.id, 'data-papel': papel }, [
+          fig,
+          el('span', { class: 'jm-ficha-texto' }, [el('span', { class: 'jm-ficha-nome', texto: jog.nome }), el('span', { class: 'jm-ficha-sub', texto: sub })]),
+          el('span', { class: 'jm-ficha-pares', 'aria-label': plural(n, 'par achado', 'pares achados'), texto: String(n) })
+        ]));
+      });
+      lado.appendChild(fichas);
+    }
+    if (fim) {
+      lado.appendChild(el('div', { class: 'jm-fim', id: 'jm-fim' }, [
+        el('button', { type: 'button', class: 'jm-principal', id: 'jm-jogar-de-novo', texto: 'Jogar de novo', aoClick: jogarDeNovoMem }),
+        el('button', { type: 'button', class: 'jm-discreto jm-secundario', id: 'jm-ver-resumo', texto: 'Resumo da aula', aoClick: abrirResumoMem })
+      ]));
+      acomodarBalaoMem();
+    }
+  }
+  function figuraDaFichaMem(p, jog, papel) {
+    var av = null;
+    try { if (!p.teste && (jog.id === p.alunoId || jog.id === 'professora')) av = avatarDoAluno(jog.id); } catch (x) { av = null; }
+    if (av && av.boneco) {
+      var cor = MEM_COR_PAPEL[papel] || MEM_COR_PAPEL.aluno;
+      return '<span class="jm-ficha-boneco" style="border-color:' + cor + '">' + Jogos.desenharBoneco(av.boneco, { classe: 'jb-av' }) + '</span>';
+    }
+    return bustoMem(papel);
+  }
+  function mudarExpressao(expr, forcar) {
+    var j = jogoMem, lume = $('#jm-lume');
+    if (!j) return;
+    if (j.expr === expr && !forcar && lume && lume.firstChild) return;
+    j.expr = expr;
+    if (lume) { lume.innerHTML = lumeMem(expr); lume.setAttribute('data-expr', expr); }
+  }
+  function anunciarMem(texto) {
+    var a = $('#jm-anuncio');
+    if (!a) return;
+    a.textContent = '';
+    setTimeout(function () { if (a) a.textContent = texto; }, 30);
+  }
+  function mostrarBalao(texto) {
+    var b = $('#jm-balao');
+    if (!b) return;
+    b.textContent = texto;
+    b.hidden = !texto;
+    acomodarBalaoMem();
+  }
+  /* No fim, a fala do Lume fica e não pode cobrir o título, o placar e os dois
+   * botões (deitado) nem a mesa (em pé). Se a fala não cabe no espaço que
+   * sobra, saem primeiro as fichas (o placar também está no resumo), depois o
+   * título, e por último a letra do balão encolhe. Durante o jogo nada muda. */
+  function acomodarBalaoMem() {
+    var j = jogoMem, b = $('#jm-balao'), fimEl = $('#jm-fim'), fichas = $('#jm-fichas'), tit = $('#jm-fim-titulo'), mesa = $('#jm-mesa');
+    if (!j || !b) return;
+    b.classList.remove('justo');
+    if (fichas) fichas.style.display = '';
+    if (tit) tit.style.display = '';
+    if (b.hidden || !fimEl) return;
+    var lateral = !!(j.L && j.L.balao && j.L.balao.lateral);
+    var cobre = function () {
+      var r = b.getBoundingClientRect();
+      if (lateral) return !!mesa && r.bottom + 4 > mesa.getBoundingClientRect().top;
+      return fimEl.getBoundingClientRect().bottom + 8 > r.top;
+    };
+    var passos = lateral ? [] : [function () { if (fichas) fichas.style.display = 'none'; }, function () { if (tit) tit.style.display = 'none'; }];
+    passos.push(function () { b.classList.add('justo'); });
+    for (var k = 0; k < passos.length && cobre(); k++) passos[k]();
+  }
+  /* O Lume fala pouco: o balão some sozinho (menos no fim) e o texto vai
+   * também para a região viva. */
+  function falarMem(texto, fixa) {
+    var j = jogoMem;
+    if (!j || !texto) return;
+    j.fala = texto;
+    j.falaFixa = !!fixa;
+    j.partida.falas.ultimaFrase = texto;
+    mostrarBalao(texto);
+    anunciarMem(texto);
+    clearTimeout(j.falaTimer);
+    if (!fixa) j.falaTimer = setTimeout(function () { if (jogoMem === j && j.fala === texto) { j.fala = null; mostrarBalao(''); } }, MEM.fala);
+  }
+  function calarMem() { var j = jogoMem; if (!j || j.falaFixa) return; j.fala = null; clearTimeout(j.falaTimer); mostrarBalao(''); }
+
+  /* 7.1: as cartas saem do toco do Lume até o lugar de cada uma. */
+  function distribuirCartas() {
+    var j = jogoMem;
+    if (!j) return;
+    var cartas = Array.prototype.slice.call(document.querySelectorAll('#jm-mesa .jm-carta')), L = j.L, n = cartas.length;
+    var menos = menosMovimentoMem();
+    j.distribuindo = true; ocupadoMem();
+    var entre = n > 16 ? MEM.entreMuitas : MEM.entre;
+    entre = Math.min(entre, n > 1 ? (1000 - MEM.distribui) / (n - 1) : entre);
+    var ox = L.lume.x + L.lume.w / 2 - L.mesa.x, oy = L.lume.y + L.lume.h * .7 - L.mesa.y, total;
+    if (menos || !cartas[0] || !cartas[0].animate) {
+      cartas.forEach(function (c) { if (c.animate) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'backwards' }); });
+      total = 200;
+    } else {
+      cartas.forEach(function (c, i) {
+        var x = parseFloat(c.style.left) + L.G.cw / 2, y = parseFloat(c.style.top) + L.G.ch / 2;
+        c.animate([{ transform: 'translate(' + Math.round(ox - x) + 'px,' + Math.round(oy - y) + 'px) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+          { duration: MEM.distribui, delay: Math.round(i * entre), easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
+      });
+      total = Math.round(MEM.distribui + (n - 1) * entre);
+    }
+    tocarSom('memDistribui', Math.min(6, n));
+    j.depoisDaAbertura = depoisDaDistribuicao;
+    depoisMem(total + 40, function () { j.distribuindo = false; ocupadoMem(); var f = j.depoisDaAbertura; j.depoisDaAbertura = null; if (f) f(); });
+  }
+  function depoisDaDistribuicao() {
+    var j = jogoMem;
+    if (!j) return;
+    j.distribuindo = false; ocupadoMem();
+    if (j.partida.config.espiada && !j.espiou) { espiarCartas(); return; }
+    comecarAVez();
+  }
+  /* 7.2: a espiada inicial (se ela ligou): as cartas viram em onda e voltam. */
+  function espiarCartas() {
+    var j = jogoMem, cartas = Array.prototype.slice.call(document.querySelectorAll('#jm-mesa .jm-carta'));
+    j.espiou = true;
+    j.espiando = true; ocupadoMem();
+    var onda = menosMovimentoMem() ? 0 : MEM.onda;
+    tocarSom('memVira');
+    cartas.forEach(function (c, i) { depoisMem(i * onda, function () { c.classList.add('virada', 'espiada'); }); });
+    var ida = cartas.length * onda + MEM.vira;
+    j.depoisDaAbertura = function () { j.espiando = false; ocupadoMem(); sincronizarCartas(); comecarAVez(); };
+    depoisMem(ida + MEM.espiada, function () {
+      tocarSom('memVolta');
+      cartas.forEach(function (c, i) { depoisMem(i * onda, function () { c.classList.remove('virada', 'espiada'); }); });
+      depoisMem(cartas.length * onda + MEM.volta, function () { var f = j.depoisDaAbertura; j.depoisDaAbertura = null; if (f) f(); });
+    });
+  }
+  function comecarAVez() {
+    var j = jogoMem;
+    if (!j) return;
+    var vista = true;
+    try { vista = localStorage.getItem(CHAVE_MEMORIA_VISTA) === 'sim'; } catch (x) { vista = true; }
+    if (!vista && !j.partida.teste) {
+      falarMem('Ache as duas cartas que valem a mesma coisa.');
+      try { localStorage.setItem(CHAVE_MEMORIA_VISTA, 'sim'); } catch (x) { /* vale só agora */ }
+    } else if (!vista) falarMem('Ache as duas cartas que valem a mesma coisa.');
+    armarConvite();
+  }
+  /* O convite: na vez de um aluno, depois de 8 s sem toque, uma vez por vez. */
+  function armarConvite() {
+    var j = jogoMem;
+    if (!j) return;
+    clearTimeout(j.conviteTimer);
+    var e = j.partida.estado;
+    if (e.fase !== 'escolhendo_primeira') return;
+    var jog = e.jogadores[e.vez], marca = e.jogadores.length > 1 ? String(e.tentativas) : 'partida';
+    if (papelNaMemoria(j.partida, jog.id) === 'professora' || j.partida.falas.convite[marca]) return;
+    j.conviteTimer = setTimeout(function () {
+      if (!jogoMem || jogoMem !== j || j.pausa || j.resumo || j.partida.estado.fase !== 'escolhendo_primeira') return;
+      j.partida.falas.convite[marca] = true;
+      guardarPartidaMemoria(j.partida);
+      falarMem(e.jogadores.length > 1 ? 'Sua vez, ' + jog.nome + '. Pode virar qualquer uma.' : 'Sua vez. Pode virar qualquer uma.');
+    }, MEM.convite);
+  }
+
+  /* O toque numa carta: a tela chama o motor e anima o lance. Toque durante a
+   * animação de um lance nunca vira uma terceira carta; toque durante o erro só
+   * esconde (regra 10 da pesquisa). */
+  function tocarCartaMem(id) {
+    var j = jogoMem;
+    if (!j || j.pausa || j.resumo || j.distribuindo || j.espiando || j.festa) return;
+    var e = j.partida.estado;
+    if (e.fase === 'fim') { mostrarParNoFim(id); return; }
+    if (Date.now() < j.travaAte) return;
+    if (e.fase === 'mostrando_erro') { esconderErroPeloToque(); return; }
+    var novo;
+    try { novo = Memoria.jogar(e, { tipo: 'virar', carta: id, em: new Date().toISOString() }); } catch (x) { return; }
+    j.partida.estado = novo;
+    guardarPartidaMemoria(j.partida);
+    clearTimeout(j.conviteTimer);
+    var l = novo.lance;
+    if (l.tipo === 'virou') { virouUma(l); return; }
+    if (l.tipo === 'errou') { errou(l); return; }
+    if (l.tipo === 'par' || l.tipo === 'fim') achouPar(l);
+  }
+  function girarCarta(id) {
+    var b = document.getElementById('jm-c-' + id);
+    if (!b) return;
+    sincronizarCartas([id]);
+    tocarSom('memVira');
+    if (menosMovimentoMem()) return;
+    var salto = b.querySelector('.jm-c-salto');
+    if (salto) { salto.classList.remove('gira'); void salto.offsetWidth; salto.classList.add('gira'); depoisMem(MEM.vira, function () { salto.classList.remove('gira'); }); }
+  }
+  function virouUma(l) {
+    var j = jogoMem;
+    j.travaAte = 0;
+    girarCarta(l.carta);
+    calarMem();
+    mudarExpressao('pensa');
+  }
+  function tempoDeLeitura(l) {
+    var j = jogoMem, e = j.partida.estado, base = e.espiadaMs || MEM.lerErro;
+    var longo = j.L.G.cw < 128 || l.cartas.some(function (id) { var c = e.tabuleiro.cartas.filter(function (x) { return x.id === id; })[0]; return c && c.face.k === 'prob'; });
+    return longo ? Math.max(base, Math.round(base * MEM.lerErroLongo / MEM.lerErro)) : base;
+  }
+  /* 7.5: o "ainda não". As duas ficam à vista para ler, a borda vira tracejada
+   * lilás e cada uma inclina 2 graus; o Lume fica curioso. Sem vermelho. */
+  function errou(l) {
+    var j = jogoMem, menos = menosMovimentoMem(), espera = (menos ? MEM.troca : MEM.vira) + MEM.pausaErro;
+    j.segurar = l.cartas.slice();
+    girarCarta(l.cartas[1]);
+    j.travaAte = Date.now() + espera;
+    calarMem();
+    depoisMem(espera, function () {
+      j.segurar = null;
+      sincronizarCartas(l.cartas);
+      $('#jogo-memoria').classList.add('jm-parado');
+      mudarExpressao('curioso');
+      tocarSom('memAinda');
+      j.erroDesde = Date.now();
+      var e = j.partida.estado, faces = l.cartas.map(function (id) { var b = document.getElementById('jm-c-' + id); return b ? b._rotulo : ''; });
+      anunciarMem('Não combinou: ' + faces.join(' e ') + '. As cartas voltam.');
+      var erros = e.registros.filter(function (r) { return !r.certo; }).length;
+      var jog = l.jogadorId, seguidos = 0;
+      for (var k = e.registros.length - 1; k >= 0; k--) { var r = e.registros[k]; if (r.jogadorId !== jog) continue; if (r.certo) break; seguidos++; }
+      // a frase diz o que aconteceu e o que vem: não é par, guarde onde estão e, com dois ou mais, de quem é a vez
+      var frase = FRASES_DO_ERRO[(erros - 1) % FRASES_DO_ERRO.length];
+      if (e.jogadores.length > 1) frase += ' Agora é a vez de ' + e.jogadores[(e.vez + 1) % e.jogadores.length].nome + '.';
+      else if (e.dicas.limite > 0 && seguidos >= 3 && seguidos % 3 === 0 && j.partida.falas.luz < 2) { frase += ' Quer uma luz? Toque em mim.'; j.partida.falas.luz++; }
+      desenharLado();   // a ficha passa a mostrar a vez de quem joga a seguir, como o Lume diz
+      falarMem(frase);
+      setTimeout(function () { if (jogoMem === j) anunciarMem('Não combinou: ' + faces.join(' e ') + '. As cartas voltam. ' + frase); }, 60);
+      guardarPartidaMemoria(j.partida);
+      armarEsconderErro(l);
+    });
+  }
+  function armarEsconderErro(l) {
+    var j = jogoMem;
+    if (!j) return;
+    clearTimeout(j.erroTimer);
+    var e = j.partida.estado;
+    if (e.fase !== 'mostrando_erro') return;
+    var tempo = tempoDeLeitura(l || { cartas: e.viradas });
+    j.erroTimer = setTimeout(function () { if (jogoMem === j && !j.pausa && !j.resumo) esconderErro(); }, tempo);
+  }
+  function esconderErroPeloToque() {
+    var j = jogoMem;
+    if (!j || Date.now() < j.travaAte) return;
+    esconderErro();
+    j.travaAte = Date.now() + MEM.troca;   // o toque que esconde nunca vira outra carta
+  }
+  function esconderErro() {
+    var j = jogoMem;
+    if (!j) return;
+    clearTimeout(j.erroTimer);
+    var e = j.partida.estado;
+    if (e.fase !== 'mostrando_erro') return;
+    var novo;
+    try { novo = Memoria.jogar(e, { tipo: 'esconder' }); } catch (x) { return; }
+    j.partida.estado = novo;
+    guardarPartidaMemoria(j.partida);
+    var ids = novo.lance.cartas, menos = menosMovimentoMem();
+    sincronizarCartas([ids[0]]);
+    if (menos) sincronizarCartas([ids[1]]); else depoisMem(MEM.segunda, function () { sincronizarCartas([ids[1]]); });
+    tocarSom('memVolta');
+    $('#jogo-memoria').classList.remove('jm-parado');
+    mudarExpressao('normal');
+    desenharLado();
+    if (novo.lance.passouAVez) anunciarMem('Vez de ' + nomeDoJogadorMem(j.partida, novo.lance.vez) + '.');
+    armarConvite();
+  }
+  /* 7.4: o acerto. As duas dão um estalo, uma luz sai de cada uma e as duas se
+   * encontram, voam até a próxima lanterna e ela acende. A partir de 520 ms a
+   * próxima carta já pode ser tocada. */
+  function achouPar(l) {
+    var j = jogoMem, p = j.partida, e = p.estado, menos = menosMovimentoMem();
+    var indice = papeisDosAchados(p).length - 1, papel = papelNaMemoria(p, l.jogadorId);
+    var ida = menos ? MEM.troca : MEM.vira;
+    j.segurar = l.cartas.slice();
+    girarCarta(l.cartas[1]);
+    j.travaAte = Date.now() + (menos ? 200 : MEM.travaPar);
+    calarMem();
+    var fala = falaDoPar(l);
+    if (menos) {
+      depoisMem(ida + 50, function () {
+        j.segurar = null;
+        sincronizarCartas(l.cartas); tocarSom('acerto'); acenderLanterna(indice, papel); tocarSom('memLanterna'); desenharLado();
+        depoisDoPar(l, fala);
+      });
+      return;
+    }
+    depoisMem(ida, function () {
+      tocarSom('acerto');
+      l.cartas.forEach(function (id) {
+        var b = document.getElementById('jm-c-' + id), salto = b && b.querySelector('.jm-c-salto');
+        if (salto) { salto.classList.remove('estalo'); void salto.offsetWidth; salto.classList.add('estalo'); }
+      });
+      vooDaLuz(l.cartas, indice);
+    });
+    depoisMem(ida + MEM.livre, function () { j.segurar = null; sincronizarCartas(l.cartas); desenharLado(); });
+    depoisMem(ida + MEM.livre + MEM.voo, function () { acenderLanterna(indice, papel); tocarSom('memLanterna'); });
+    depoisMem(ida + MEM.livre + MEM.voo + MEM.acende, function () {
+      l.cartas.forEach(function (id) { var b = document.getElementById('jm-c-' + id), s = b && b.querySelector('.jm-c-salto'); if (s) s.classList.remove('estalo'); });
+      depoisDoPar(l, fala);
+    });
+  }
+  function falaDoPar(l) {
+    var j = jogoMem, e = j.partida.estado;
+    if (l.cartas.some(function (id) { return errosDaCarta(e, id) >= 2; })) return 'Agora foi. Você lembrou onde estava.';
+    var achados = e.registros.filter(function (r) { return r.certo; }).length;
+    if (achados % 3 !== 0) return null;
+    return FRASES_DO_PAR[(achados / 3 - 1) % FRASES_DO_PAR.length];
+  }
+  function depoisDoPar(l, fala) {
+    var j = jogoMem, e = j.partida.estado;
+    mudarExpressao('feliz');
+    var total = e.cartas.length / 2, acesas = papeisDosAchados(j.partida).length;
+    anunciarMem('Par achado. Lanterna ' + acesas + ' de ' + total + ' acesa.');
+    if (l.tipo === 'fim') { festaDoFim(); return; }
+    if (fala) falarMem(fala);
+    depoisMem(MEM.feliz, function () { if (jogoMem.partida.estado.fase === 'escolhendo_primeira') mudarExpressao('normal'); else if (jogoMem.partida.estado.fase === 'escolhendo_segunda') mudarExpressao('pensa'); });
+    armarConvite();
+  }
+  /* As duas luzes saem das cartas, se encontram e voam até a lanterna. */
+  function vooDaLuz(ids, indice) {
+    var j = jogoMem, raiz = $('#jogo-memoria'), L = j.L;
+    var pts = pontosDoVaral(L, j.partida.estado.cartas.length / 2)[indice];
+    if (!raiz || !pts || !raiz.animate) return;
+    var centros = ids.map(function (id) {
+      var b = document.getElementById('jm-c-' + id);
+      return b ? { x: L.mesa.x + parseFloat(b.style.left) + L.G.cw / 2, y: L.mesa.y + parseFloat(b.style.top) + L.G.ch / 2 } : null;
+    }).filter(Boolean);
+    if (centros.length < 2) return;
+    var meio = { x: (centros[0].x + centros[1].x) / 2, y: (centros[0].y + centros[1].y) / 2 };
+    centros.forEach(function (c, k) {
+      var luz = el('span', { class: 'jm-luz', 'aria-hidden': 'true', style: 'left:' + Math.round(c.x) + 'px;top:' + Math.round(c.y) + 'px' });
+      raiz.appendChild(luz);
+      var dx = meio.x - c.x, dy = meio.y - c.y, ax = pts[0] - c.x, ay = pts[1] - c.y;
+      var quadros = [{ transform: 'translate(0,0) scale(.6)', opacity: 0, offset: 0 }, { transform: 'translate(0,0) scale(1)', opacity: 1, offset: .15 },
+        { transform: 'translate(' + n1(dx) + 'px,' + n1(dy) + 'px) scale(1)', opacity: 1, offset: .46 },
+        { transform: 'translate(' + n1(dx) + 'px,' + n1(dy) + 'px) scale(1.5)', opacity: k ? 0 : 1, offset: .55 },
+        { transform: 'translate(' + n1(dx) + 'px,' + n1(dy - 60) + 'px) scale(1.2)', opacity: k ? 0 : 1, offset: .75 },
+        { transform: 'translate(' + n1(ax) + 'px,' + n1(ay) + 'px) scale(.8)', opacity: k ? 0 : 1, offset: 1 }];
+      luz.animate(quadros, { duration: MEM.livre - MEM.estalo + MEM.voo, easing: 'linear', fill: 'forwards' });
+      depoisMem(MEM.livre - MEM.estalo + MEM.voo + 30, function () { luz.remove(); });
+    });
+  }
+  /* 7.8: o fim. A última lanterna acende, as lanternas dão um estalo em onda,
+   * uma luz sobe de cada carta, o Lume fica feliz e fala; só então os botões. */
+  function festaDoFim() {
+    var j = jogoMem, menos = menosMovimentoMem(), raiz = $('#jogo-memoria');
+    registrarUltimaMemoria(j.partida);
+    guardarPartidaMemoria(j.partida);
+    j.festa = true; ocupadoMem();
+    clearTimeout(j.conviteTimer);
+    if (menos) { depoisMem(MEM.festaMenos, function () { j.festa = null; ocupadoMem(); mostrarFimMemoria(false); }); return; }
+    depoisMem(300, function () {
+      tocarSom('chegada');
+      document.querySelectorAll('#jm-varal .jm-lanterna').forEach(function (g, i) {
+        depoisMem(i * 70, function () { g.classList.add('estalo'); depoisMem(400, function () { g.classList.remove('estalo'); }); });
+      });
+      var L = j.L;
+      document.querySelectorAll('#jm-mesa .jm-carta').forEach(function (b) {
+        if (!raiz) return;
+        raiz.appendChild(el('span', { class: 'jm-sobe', 'aria-hidden': 'true', style: 'left:' + Math.round(L.mesa.x + parseFloat(b.style.left) + L.G.cw / 2) + 'px;top:' + Math.round(L.mesa.y + parseFloat(b.style.top) + L.G.ch / 2) + 'px' }));
+      });
+    });
+    depoisMem(300 + MEM.festa, function () {
+      if (raiz) raiz.querySelectorAll('.jm-sobe').forEach(function (x) { x.remove(); });
+      j.festa = null; ocupadoMem();
+      mostrarFimMemoria(false);
+    });
+  }
+  /* O momento da criança: a mesa à vista, o varal aceso, o Lume feliz e os
+   * dois botões. Sem nota, sem contagem de erros. */
+  function mostrarFimMemoria(retomada) {
+    var j = jogoMem;
+    if (!j) return;
+    j.fimMostrado = true;
+    registrarUltimaMemoria(j.partida);
+    guardarPartidaMemoria(j.partida);
+    mudarExpressao('feliz');
+    desenharLado();
+    var p = j.partida, e = p.estado;
+    var frase = e.jogadores.length > 1 ? 'A clareira acendeu inteira. Foram vocês.' : 'A clareira acendeu inteira. Foi você.';
+    var lembrou = null;
+    e.registros.forEach(function (r) { if (r.certo && !lembrou && r.cartas.some(function (id) { return errosDaCarta(e, id) >= 2; })) lembrou = r.cartas; });
+    if (lembrou) frase += ' Você tinha errado esta e depois lembrou.';
+    falarMem(frase, true);
+    if (lembrou && !retomada && !menosMovimentoMem()) {
+      lembrou.forEach(function (id) { var b = document.getElementById('jm-c-' + id); if (b) b.classList.add('pulsa'); });
+      depoisMem(900, function () { lembrou.forEach(function (id) { var b = document.getElementById('jm-c-' + id); if (b) b.classList.remove('pulsa'); }); });
+    }
+  }
+  /* O fim que ensina: tocar numa carta achada acende a parceira (o anel e o
+   * estalo do acerto) por 1,5 s, e o Lume diz as duas ("3/4 e 0,75 valem o
+   * mesmo."). Outro toque troca o destaque; com menos movimento, sem estalo. */
+  function mostrarParNoFim(id) {
+    var j = jogoMem, e = j.partida.estado;
+    var i = e.tabuleiro.cartas.map(function (c) { return c.id; }).indexOf(id);
+    if (i < 0) return;
+    var outra = -1;
+    e.chaves.forEach(function (k, x) { if (x !== i && k === e.chaves[i]) outra = x; });
+    if (outra < 0) return;
+    var idOutra = e.tabuleiro.cartas[outra].id;
+    document.querySelectorAll('#jm-mesa .jm-carta.acende').forEach(function (b) { b.classList.remove('acende'); });
+    clearTimeout(j.mostraTimer);
+    var b = document.getElementById('jm-c-' + idOutra);
+    if (b) { void b.offsetWidth; b.classList.add('acende'); }
+    j.mostra = idOutra;
+    tocarSom('memVira');
+    var nome = function (x) { return Memoria.descreverFace(e.tabuleiro.cartas[x].face); };
+    var frase = nome(i) + ' e ' + nome(outra) + ' valem o mesmo.';
+    falarMem(frase.charAt(0).toUpperCase() + frase.slice(1), true);
+    j.mostraTimer = setTimeout(function () {
+      if (jogoMem !== j) return;
+      j.mostra = null;
+      document.querySelectorAll('#jm-mesa .jm-carta.acende').forEach(function (x) { x.classList.remove('acende'); });
+    }, MEM.acendeParceira);
+  }
+  /* A dica é a luz do Lume: o halo sobre a fileira (linha ou coluna, a que
+   * tiver menos cartas ocultas) onde está o par. Não vira a carta. */
+  function pedirDicaMem() {
+    var j = jogoMem;
+    if (!j || j.pausa || j.resumo || j.festa || j.distribuindo || j.espiando) return;
+    var e = j.partida.estado;
+    if (e.fase === 'fim' || e.fase === 'mostrando_erro') return;
+    if (e.fase !== 'escolhendo_segunda') { falarMem('Vire uma primeiro. Eu ajudo com a segunda.'); return; }
+    var novo;
+    try { novo = Memoria.jogar(e, { tipo: 'dica' }); } catch (x) {
+      falarMem('O par desta carta ainda não apareceu. Vire uma que ninguém virou.');
+      return;
+    }
+    j.partida.estado = novo;
+    guardarPartidaMemoria(j.partida);
+    var L = j.L, i = novo.tabuleiro.cartas.map(function (c) { return c.id; }).indexOf(novo.lance.carta), pos = posicaoNaGrade(i, L.G);
+    var ocultasLinha = 0, ocultasColuna = 0;
+    novo.cartas.forEach(function (c, x) { var q = posicaoNaGrade(x, L.G); if (c.estado !== 'oculta') return; if (q.lin === pos.lin) ocultasLinha++; if (q.col === pos.col) ocultasColuna++; });
+    var halo = $('#jm-halo');
+    if (halo) {
+      var linha = ocultasLinha <= ocultasColuna;
+      var naLinha = Math.ceil((e.cartas.length - pos.lin * L.G.c) / 1);
+      halo.style.left = (linha ? -8 : pos.col * (L.G.cw + L.G.gx) - 8) + 'px';
+      halo.style.top = (linha ? pos.lin * (L.G.ch + L.G.g) - 8 : -8) + 'px';
+      halo.style.width = (linha ? Math.min(L.G.c, naLinha) * (L.G.cw + L.G.gx) - L.G.gx + 16 : L.G.cw + 16) + 'px';
+      halo.style.height = (linha ? L.G.ch + 16 : L.G.r * (L.G.ch + L.G.g) - L.G.g + 16) + 'px';
+      halo.hidden = false;
+      halo.classList.remove('aceso'); void halo.offsetWidth; halo.classList.add('aceso');
+      clearTimeout(j.haloTimer);
+      j.haloTimer = setTimeout(function () { if (halo) { halo.classList.remove('aceso'); setTimeout(function () { halo.hidden = true; }, 320); } }, MEM.halo);
+    }
+    tocarSom('memDica');
+    var lume = $('#jm-lume');
+    if (lume && lume.animate && !menosMovimentoMem() && halo) {
+      var hx = L.mesa.x + parseFloat(halo.style.left) + parseFloat(halo.style.width) / 2 - (L.lume.x + L.lume.w / 2);
+      var hy = L.mesa.y + parseFloat(halo.style.top) + parseFloat(halo.style.height) / 2 - (L.lume.y + L.lume.h / 2);
+      lume.animate([{ transform: 'none' }, { transform: 'translate(' + n1(hx * .55) + 'px,' + n1(hy * .55) + 'px) scale(.8)', offset: .3 },
+        { transform: 'translate(' + n1(hx * .55) + 'px,' + n1(hy * .55) + 'px) scale(.8)', offset: .75 }, { transform: 'none' }],
+      { duration: MEM.halo + MEM.vooDica, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
+    falarMem('O par está nesta fileira.');
+  }
+  function teclaNaMesa(ev) {
+    var j = jogoMem;
+    if (!j) return;
+    var alvo = ev.target.closest && ev.target.closest('.jm-carta');
+    if (!alvo) return;
+    var i = Number(alvo.getAttribute('data-i')), G = j.L.G, n = j.partida.estado.cartas.length, k = i;
+    if (ev.key === 'ArrowRight') k = Math.min(n - 1, i + 1);
+    else if (ev.key === 'ArrowLeft') k = Math.max(0, i - 1);
+    else if (ev.key === 'ArrowDown') k = Math.min(n - 1, i + G.c);
+    else if (ev.key === 'ArrowUp') k = Math.max(0, i - G.c);
+    else return;
+    ev.preventDefault();
+    var proxima = document.querySelector('#jm-mesa .jm-carta[data-i="' + k + '"]');
+    if (proxima) { alvo.setAttribute('tabindex', '-1'); proxima.setAttribute('tabindex', '0'); proxima.focus(); }
+  }
+
+  // ---------- a pausa ----------
+  function pausarMemoria() {
+    var j = jogoMem;
+    if (!j) return;
+    tocarSom('toque');
+    if (j.distribuindo || j.espiando || j.festa) pularAnimacaoMem();
+    j.pausa = true;
+    clearTimeout(j.erroTimer); clearTimeout(j.conviteTimer);
+    $('#jogo-memoria').classList.add('jm-parado');
+    desenharPausaMem();
+  }
+  function voltarDaPausa() {
+    var j = jogoMem;
+    if (!j) return;
+    j.pausa = false;
+    var f = $('#jm-pausa');
+    if (f) f.remove();
+    if (j.partida.estado.fase !== 'mostrando_erro') $('#jogo-memoria').classList.remove('jm-parado');
+    if (j.partida.estado.fase === 'mostrando_erro') armarEsconderErro();
+    armarConvite();
+  }
+  function desenharPausaMem() {
+    var j = jogoMem, raiz = $('#jogo-memoria');
+    if (!j || !raiz) return;
+    var velho = $('#jm-pausa');
+    if (velho) velho.remove();
+    var p = j.partida, menos = !!p.menosMovimento;
+    raiz.appendChild(el('div', { class: 'jm-folha-fundo', id: 'jm-pausa' }, [el('div', { class: 'jm-folha jm-folha-pausa', role: 'dialog', 'aria-label': 'Pausado' }, [
+      el('h3', { class: 'jm-folha-tit', texto: 'Pausado' }),
+      el('p', { class: 'jm-folha-texto', texto: p.teste ? 'Partida de teste: nada fica salvo no histórico nem em aula.' : 'A partida fica guardada neste tablet. Dá para continuar depois, nesta mesma aula.' }),
+      el('button', { type: 'button', class: 'jm-principal', id: 'jm-voltar-ao-jogo', texto: 'Voltar ao jogo', aoClick: voltarDaPausa }),
+      el('button', { type: 'button', class: 'jm-discreto', id: 'jm-recomecar', texto: 'Começar de novo, com outras cartas', aoClick: function () { j.pausa = false; jogarDeNovoMem(); } }),
+      el('button', { type: 'button', class: 'jm-discreto', id: 'jm-pausa-sair', texto: p.teste ? 'Sair do teste' : 'Sair (a partida fica guardada)', aoClick: sairDaMemoria }),
+      el('button', { type: 'button', class: 'jm-discreto jm-chave', id: 'jm-menos-movimento', 'aria-pressed': menos ? 'true' : 'false', texto: 'Menos movimento: ' + (menos ? 'ligado' : 'desligado'),
+        aoClick: function () { p.menosMovimento = !menos; guardarPartidaMemoria(p); montarMemoria(); } })
+    ])]));
+    var b = $('#jm-voltar-ao-jogo');
+    if (b) b.focus();
+  }
+  /* Jogar de novo: um tabuleiro novo, com a mesma escolha, num toque. */
+  function jogarDeNovoMem() {
+    var j = jogoMem;
+    if (!j) return;
+    var velha = j.partida, nova;
+    try { nova = partidaDaMemoria({ teste: velha.teste, aulaId: velha.aulaId, alunoId: velha.alunoId, nome: velha.nome, menosMovimento: velha.menosMovimento }, velha.config); } catch (x) {
+      avisar('O tabuleiro novo não pôde ser montado. Escolha outros temas.');
+      return;
+    }
+    tocarSom('toque');
+    clearTimeout(j.erroTimer); clearTimeout(j.conviteTimer); clearTimeout(j.falaTimer); clearTimeout(j.haloTimer);
+    abrirMemoria(nova);
+  }
+
+  // ---------- 4. o resumo da professora (D4: atrás de um toque dela) ----------
+  function abrirResumoMem() {
+    var j = jogoMem;
+    if (!j) return;
+    tocarSom('toque');
+    j.resumo = true;
+    desenharResumoMem();
+  }
+  function fecharResumoMem() {
+    var j = jogoMem;
+    if (!j) return;
+    j.resumo = false;
+    var f = $('#jm-resumo');
+    if (f) f.remove();
+  }
+  function miniaturaDaCarta(face) {
+    var f = faceDaMemoria(face, 92);
+    var b = el('span', { class: 'jm-mini', 'aria-label': f.rotulo, role: 'img' });
+    b.innerHTML = '<span class="jm-c-miolo' + (f.figura ? ' jm-c-miolo-fig' : '') + '">' + f.html + '</span>';
+    return b;
+  }
+  function desenharResumoMem() {
+    var j = jogoMem, raiz = $('#jogo-memoria');
+    if (!j || !raiz) return;
+    var velho = $('#jm-resumo');
+    if (velho) velho.remove();
+    var p = j.partida, e = p.estado, r = Memoria.resumoDaPartida(e), teste = !!p.teste;
+    var faces = {};
+    e.tabuleiro.cartas.forEach(function (c) { faces[c.id] = c.face; });
+    var linhas = [];
+    var linha = function (rot, valor, id) { return el('div', { class: 'jm-res-linha', id: id || null }, [el('span', { class: 'jm-res-rot', texto: rot }), el('span', { class: 'jm-res-valor', texto: valor })]); };
+    linhas.push(linha('Pares', r.pares + ' de ' + r.paresNoTabuleiro + ' (tabuleiro ' + (Memoria.nomeDoTamanho(r.paresNoTabuleiro) || 'de ' + r.paresNoTabuleiro + ' pares') + ', nível ' + (r.config.nivelMax || '') + ')', 'jm-res-pares'));
+    linhas.push(linha('Tentativas', plural(r.tentativas, 'tentativa', 'tentativas') + '. Com memória perfeita, ' + plural(r.paresNoTabuleiro, 'par dá', 'pares dão') + ' cerca de ' +
+      String(r.referenciaDeTentativas).replace('.', ',') + ' tentativas: errar faz parte do jogo.', 'jm-res-tentativas'));
+    linhas.push(linha('Duração', r.duracao || 'não medida', 'jm-res-duracao'));
+    // os temas com o nome dos botões que ela marcou na janela de começar (não o título do banco)
+    var temasNaMesa = [];
+    e.tabuleiro.cartas.forEach(function (c) {
+      var f = Memoria.familia(c.familia), t = f && f.tema ? f.tema : c.familia;
+      if (temasNaMesa.indexOf(t) < 0) temasNaMesa.push(t);
+    });
+    linhas.push(linha('Temas', juntarComEMem(temasNaMesa) + '.', 'jm-res-temas'));
+    if (r.dicas) linhas.push(linha('Dicas pedidas', String(r.dicas), 'jm-res-dicas'));
+    if (e.jogadores.length > 1) {
+      linhas.push(linha('Por jogador', e.jogadores.map(function (jog) { return jog.nome + ', ' + plural(r.paresPorJogador[jog.id] || 0, 'par', 'pares') + ' em ' + plural(r.tentativasPorJogador[jog.id] || 0, 'tentativa', 'tentativas'); }).join('; ') + '.', 'jm-res-jogadores'));
+    }
+    var corpo = [el('div', { class: 'jm-res-linhas' }, linhas)];
+    if (r.dificeis.length) {
+      corpo.push(el('h4', { class: 'jm-res-tit', texto: 'Para revisar' }));
+      corpo.push(el('ul', { class: 'jm-res-pares-lista', id: 'jm-res-revisar' }, r.dificeis.map(function (d) {
+        return el('li', { class: 'jm-res-par' }, [el('span', { class: 'jm-res-minis' }, [miniaturaDaCarta(faces[d.cartas[0]]), miniaturaDaCarta(faces[d.cartas[1]])]),
+          el('span', { class: 'jm-res-par-texto', texto: plural(d.extra, 'tentativa a mais', 'tentativas a mais') + ' depois de as duas terem aparecido' })]);
+      })));
+      corpo.push(el('p', { class: 'jm-res-aviso', texto: r.aviso }));
+    }
+    var rec = Memoria.recomendacao({ ano: null, ultimas: [ultimaDaPartidaMem(p, r)] });
+    if (rec.sugestao && !teste) {
+      var s = rec.sugestao, aceita = !!p.sugestaoAceita;
+      corpo.push(el('div', { class: 'jm-res-sugestao', id: 'jm-res-sugestao' }, [
+        el('b', { texto: s.tipo === 'nivel' ? 'Próxima: nível ' + s.nivelMax + '?' : 'Próxima: ' + s.pares + ' pares?' }),
+        el('span', { texto: s.texto }),
+        el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-aceitar', disabled: aceita, texto: aceita ? 'Combinado para a próxima' : 'Usar na próxima', aoClick: function () {
+          var g = lerEscolhaMemoria(p.alunoId) || p.config;
+          guardarEscolhaMemoria(p.alunoId, Object.assign({}, p.config, g, { pares: s.pares, nivelMax: s.nivelMax, familias: g.familias || p.config.familias, tabuadas: g.tabuadas || [] }));
+          p.sugestaoAceita = true; guardarPartidaMemoria(p); desenharResumoMem();
+        } })]));
+    }
+    var acoes = [];
+    if (teste) {
+      corpo.push(el('p', { class: 'jm-res-aviso', id: 'jm-res-teste', texto: 'Partida de teste: nada fica salvo no histórico nem em aula.' }));
+      acoes.push(el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-fechar', texto: 'Fechar', aoClick: function () { fecharModal('modal-jogo-memoria'); } }));
+    } else {
+      var area = el('textarea', { id: 'jm-res-texto', class: 'jm-res-texto', rows: '4', 'aria-label': 'Texto para o relato da aula' });
+      area.value = typeof p.texto === 'string' ? p.texto : r.texto;
+      area.addEventListener('input', function () { p.texto = area.value; guardarPartidaMemoria(p); });
+      corpo.push(el('label', { class: 'jm-res-tit', for: 'jm-res-texto', texto: 'Para o relato da aula' }));
+      corpo.push(area);
+      corpo.push(el('p', { class: 'jm-res-aviso', texto: 'Texto sugerido pelo app. Você edita antes de pôr.' }));
+      acoes.push(el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-fechar', texto: 'Fechar sem pôr', aoClick: function () { saidaDaMemoria('fechar'); } }));
+      acoes.push(el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-nota', texto: 'Só na nota minha', aoClick: function () { saidaDaMemoria('nota'); } }));
+      acoes.push(el('button', { type: 'button', class: 'jm-principal', id: 'jm-res-relato', texto: 'Pôr no relato', aoClick: function () { saidaDaMemoria('relato'); } }));
+      // as partidas anteriores desta aula (Jogar de novo sem pôr): cada uma com as suas saídas; a posta fica marcada
+      var anteriores = lerPendentesMem(p.aulaId).filter(function (x) { return x.id !== p.id; });
+      if (anteriores.length) {
+        corpo.push(el('h4', { class: 'jm-res-tit', id: 'jm-res-anteriores-tit', texto: anteriores.length === 1 ? 'A partida anterior desta aula' : 'As partidas anteriores desta aula' }));
+        corpo.push(el('div', { class: 'jm-res-anteriores', id: 'jm-res-anteriores' }, anteriores.map(function (x) {
+          var rx = Memoria.resumoDaPartida(x.estado), filhos = [el('p', { class: 'jm-res-ant-linha', texto: rx.pares + ' de ' + rx.paresNoTabuleiro + ' pares, ' + plural(rx.tentativas, 'tentativa', 'tentativas') + '.' })];
+          if (x.posta) filhos.push(el('p', { class: 'jm-res-aviso jm-res-ant-posta', texto: x.posta === 'nota' ? 'Este resumo já está na sua nota.' : 'Este resumo já está no relato.' }));
+          else {
+            var ax = el('textarea', { class: 'jm-res-texto', rows: '3', 'aria-label': 'Texto da partida anterior para o relato da aula' });
+            ax.value = typeof x.texto === 'string' ? x.texto : rx.texto;
+            ax.addEventListener('input', function () { var l = lerPendentesMem(p.aulaId); l.forEach(function (y) { if (y.id === x.id) y.texto = ax.value; }); guardarPendentesMem(p.aulaId, l); });
+            filhos.push(ax);
+            filhos.push(el('div', { class: 'jm-res-ant-acoes' }, [
+              el('button', { type: 'button', class: 'jm-discreto jm-res-ant-fechar', texto: 'Fechar sem pôr', aoClick: function () { saidaDoPendenteMem(x.id, 'fechar', ax); } }),
+              el('button', { type: 'button', class: 'jm-discreto jm-res-ant-nota', texto: 'Só na nota minha', aoClick: function () { saidaDoPendenteMem(x.id, 'nota', ax); } }),
+              el('button', { type: 'button', class: 'jm-discreto jm-res-ant-relato', texto: 'Pôr no relato', aoClick: function () { saidaDoPendenteMem(x.id, 'relato', ax); } })]));
+          }
+          return el('div', { class: 'jm-res-anterior' + (x.posta ? ' posta' : ''), 'data-partida': x.id }, filhos);
+        })));
+      }
+    }
+    acoes.push(el('button', { type: 'button', class: 'jm-discreto', id: 'jm-res-de-novo', texto: 'Jogar de novo', aoClick: function () { j.resumo = false; jogarDeNovoMem(); } }));
+    var voltar = el('button', { type: 'button', class: 'jm-folha-x', id: 'jm-res-voltar', 'aria-label': 'Voltar para a clareira', aoClick: fecharResumoMem });
+    voltar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+    raiz.appendChild(el('div', { class: 'jm-folha-fundo', id: 'jm-resumo' }, [el('div', { class: 'jm-folha jm-folha-resumo', role: 'dialog', 'aria-labelledby': 'jm-res-titulo' }, [
+      el('div', { class: 'jm-folha-cabeca' }, [el('h3', { class: 'jm-folha-tit', id: 'jm-res-titulo', texto: 'Resumo da aula' }), voltar]),
+      el('div', { class: 'jm-folha-corpo' }, corpo),
+      el('div', { class: 'jm-folha-acoes' }, acoes)
+    ])]));
+  }
+  /* As saídas: pôr no relato e na nota só dela pelo caminho do salvar sozinho
+   * (porTextoNaAula); fechar só apaga a partida do aparelho. Nada mais grava. */
+  function saidaDaMemoria(destino) {
+    var j = jogoMem;
+    if (!j || j.gravando) return;
+    var p = j.partida;
+    if (p.teste) return;
+    var area = $('#jm-res-texto'), texto = String(area ? area.value : '').trim();
+    var terminar = function (frase) {
+      j.apagada = true;
+      apagarPartidaMemoria(p.aulaId);
+      promoverPendenteMem(p.aulaId);   // um resumo anterior ainda sem destino volta para a vaga (o bloco diz "Ver o resumo")
+      fecharModal('modal-jogo-memoria', function () { atualizarBlocoJogar(); if (frase) avisar(frase); });
+    };
+    if (destino === 'fechar') { terminar('O resumo não foi para a aula.'); return; }
+    if (!texto) { avisar('O texto está vazio: escreva algo ou toque em Fechar sem pôr.'); return; }
+    if (!janelaDaAulaDaPartida(p.aulaId)) { avisar('Para pôr o texto, abra a aula desta partida e toque em Jogo da Memória, Ver o resumo. O texto fica aqui até lá.'); return; }
+    j.gravando = true;
+    p.texto = area ? area.value : p.texto;
+    var jaTentou = p.postando === destino;
+    p.postando = destino;
+    guardarPartidaMemoria(p);
+    porResumoDaPartidaMem(p, destino, texto, jaTentou).then(function (ok) {
+      if (jogoMem === j) j.gravando = false;
+      if (ok) { p.posta = destino; guardarPartidaMemoria(p); terminar(destino === 'relato' ? 'O resumo foi para o relato da aula.' : 'O resumo ficou na sua nota.'); return; }
+      avisar('A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogo da Memória, Ver o resumo.');
+    });
+  }
+  /* Uma partida vai para a aula no máximo uma vez, pela IDENTIDADE da partida e
+   * não pelo conteúdo: duas partidas com o mesmo texto (Tabuada, 4 pares, 4
+   * tentativas) entram as duas. A comparação com o campo só vale para a MESMA
+   * partida que já começou a ir para este destino (pôr, recarregar no meio e pôr
+   * de novo): `jaTentou` vem de `postando`, gravado antes de escrever. */
+  function porResumoDaPartidaMem(p, destino, texto, jaTentou) {
+    var area = $(destino === 'relato' ? '#campo-nota-texto' : '#campo-nota-privada');
+    if (jaTentou && area && texto && area.value.indexOf(texto) >= 0) return Promise.resolve(true);
+    return porTextoNaAula(p.aulaId, destino === 'relato' ? 'notaTexto' : 'notaPrivada', texto);
+  }
+  /* As saídas de uma partida anterior (na lista da aula): pôr no relato, na
+   * nota ou fechar sem pôr. A folha continua aberta, com a partida marcada. */
+  function saidaDoPendenteMem(id, destino, area) {
+    var j = jogoMem;
+    if (!j || j.gravando) return;
+    var aulaId = j.partida.aulaId, l = lerPendentesMem(aulaId), x = l.filter(function (y) { return y.id === id; })[0];
+    if (!x || x.posta) { desenharResumoMem(); return; }
+    if (destino === 'fechar') {
+      guardarPendentesMem(aulaId, l.filter(function (y) { return y.id !== id; }));
+      avisar('O resumo da partida anterior não foi para a aula.');
+      desenharResumoMem();
+      return;
+    }
+    var texto = String(area ? area.value : '').trim();
+    if (!texto) { avisar('O texto está vazio: escreva algo ou toque em Fechar sem pôr.'); return; }
+    if (!janelaDaAulaDaPartida(aulaId)) { avisar('Para pôr o texto, abra a aula desta partida e toque em Jogo da Memória, Ver o resumo. O texto fica aqui até lá.'); return; }
+    j.gravando = true;
+    x.texto = area.value;
+    var jaTentou = x.postando === destino;
+    x.postando = destino;
+    guardarPendentesMem(aulaId, l);
+    porResumoDaPartidaMem(x, destino, texto, jaTentou).then(function (ok) {
+      if (jogoMem === j) j.gravando = false;
+      if (!ok) { avisar('A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogo da Memória, Ver o resumo.'); return; }
+      var l2 = lerPendentesMem(aulaId);
+      l2.forEach(function (y) { if (y.id === id) y.posta = destino; });
+      guardarPendentesMem(aulaId, l2);
+      avisar(destino === 'relato' ? 'O resumo da partida anterior foi para o relato da aula.' : 'O resumo da partida anterior ficou na sua nota.');
+      if (jogoMem === j && j.resumo) desenharResumoMem();
     });
   }
 
