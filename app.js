@@ -41228,9 +41228,12 @@
     if (fim) lado.appendChild(el('h2', { class: 'jm-fim-tit', id: 'jm-fim-titulo', texto: 'Clareira acesa!' }));
     if (mostrarFichas) {
       var fichas = el('div', { class: 'jm-fichas', id: 'jm-fichas' });
+      // durante o erro o Lume já diz "Agora é a vez de" quem joga a seguir; a ficha diz o mesmo
+      // (no motor a vez só passa no esconder; aqui é só o que se mostra)
+      var vezMostrada = e.fase === 'mostrando_erro' && e.jogadores.length > 1 ? (e.vez + 1) % e.jogadores.length : e.vez;
       e.jogadores.forEach(function (jog, k) {
-        var papel = papelNaMemoria(p, jog.id), daVez = !fim && e.fase !== 'fim' && e.vez === k, n = e.pares[jog.id] || 0;
-        var sub = fim ? 'acendeu ' + plural(n, 'lanterna', 'lanternas') : daVez ? (e.jogadores.length > 1 ? 'é a sua vez' : 'é a sua vez') : 'espera a vez';
+        var papel = papelNaMemoria(p, jog.id), daVez = !fim && e.fase !== 'fim' && vezMostrada === k, n = e.pares[jog.id] || 0;
+        var sub = fim ? 'acendeu ' + plural(n, 'lanterna', 'lanternas') : daVez ? 'é a sua vez' : 'espera a vez';
         var fig = el('span', { class: 'jm-ficha-fig', 'aria-hidden': 'true' });
         fig.innerHTML = figuraDaFichaMem(p, jog, papel);
         fichas.appendChild(el('div', { class: 'jm-ficha' + (daVez || (fim && e.jogadores.length === 1) ? ' agora' : ''), 'data-jogador': jog.id, 'data-papel': papel }, [
@@ -41455,6 +41458,7 @@
       var frase = FRASES_DO_ERRO[(erros - 1) % FRASES_DO_ERRO.length];
       if (e.jogadores.length > 1) frase += ' Agora é a vez de ' + e.jogadores[(e.vez + 1) % e.jogadores.length].nome + '.';
       else if (e.dicas.limite > 0 && seguidos >= 3 && seguidos % 3 === 0 && j.partida.falas.luz < 2) { frase += ' Quer uma luz? Toque em mim.'; j.partida.falas.luz++; }
+      desenharLado();   // a ficha passa a mostrar a vez de quem joga a seguir, como o Lume diz
       falarMem(frase);
       setTimeout(function () { if (jogoMem === j) anunciarMem('Não combinou: ' + faces.join(' e ') + '. As cartas voltam. ' + frase); }, 60);
       guardarPartidaMemoria(j.partida);
@@ -41886,19 +41890,23 @@
     if (!janelaDaAulaDaPartida(p.aulaId)) { avisar('Para pôr o texto, abra a aula desta partida e toque em Jogo da Memória, Ver o resumo. O texto fica aqui até lá.'); return; }
     j.gravando = true;
     p.texto = area ? area.value : p.texto;
+    var jaTentou = p.postando === destino;
+    p.postando = destino;
     guardarPartidaMemoria(p);
-    porResumoDaPartidaMem(p, destino, texto).then(function (ok) {
+    porResumoDaPartidaMem(p, destino, texto, jaTentou).then(function (ok) {
       if (jogoMem === j) j.gravando = false;
       if (ok) { p.posta = destino; guardarPartidaMemoria(p); terminar(destino === 'relato' ? 'O resumo foi para o relato da aula.' : 'O resumo ficou na sua nota.'); return; }
       avisar('A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogo da Memória, Ver o resumo.');
     });
   }
-  /* Uma partida vai para a aula no máximo uma vez: se o campo já tem o texto
-   * dela (um segundo toque, ou pôr, recarregar e pôr de novo), conta como posto
-   * e nada é acrescentado. */
-  function porResumoDaPartidaMem(p, destino, texto) {
+  /* Uma partida vai para a aula no máximo uma vez, pela IDENTIDADE da partida e
+   * não pelo conteúdo: duas partidas com o mesmo texto (Tabuada, 4 pares, 4
+   * tentativas) entram as duas. A comparação com o campo só vale para a MESMA
+   * partida que já começou a ir para este destino (pôr, recarregar no meio e pôr
+   * de novo): `jaTentou` vem de `postando`, gravado antes de escrever. */
+  function porResumoDaPartidaMem(p, destino, texto, jaTentou) {
     var area = $(destino === 'relato' ? '#campo-nota-texto' : '#campo-nota-privada');
-    if (area && texto && area.value.indexOf(texto) >= 0) return Promise.resolve(true);
+    if (jaTentou && area && texto && area.value.indexOf(texto) >= 0) return Promise.resolve(true);
     return porTextoNaAula(p.aulaId, destino === 'relato' ? 'notaTexto' : 'notaPrivada', texto);
   }
   /* As saídas de uma partida anterior (na lista da aula): pôr no relato, na
@@ -41919,8 +41927,10 @@
     if (!janelaDaAulaDaPartida(aulaId)) { avisar('Para pôr o texto, abra a aula desta partida e toque em Jogo da Memória, Ver o resumo. O texto fica aqui até lá.'); return; }
     j.gravando = true;
     x.texto = area.value;
+    var jaTentou = x.postando === destino;
+    x.postando = destino;
     guardarPendentesMem(aulaId, l);
-    porResumoDaPartidaMem(x, destino, texto).then(function (ok) {
+    porResumoDaPartidaMem(x, destino, texto, jaTentou).then(function (ok) {
       if (jogoMem === j) j.gravando = false;
       if (!ok) { avisar('A aula mudou em outro aparelho e o texto não foi gravado: ele ficou aqui. Feche e abra a aula de novo e toque em Jogo da Memória, Ver o resumo.'); return; }
       var l2 = lerPendentesMem(aulaId);

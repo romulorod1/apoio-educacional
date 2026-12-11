@@ -421,6 +421,22 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await esperar('a clareira fechou', () => aberto(pag, 'modal-jogo-memoria'), v => !v, 4000);
   conf('Fechar sem pôr a de agora: a partida sai do aparelho, a lista da aula some e o relato só ganhou a anterior',
     [await partida(pag), await pendentes(pag), ((await banco(pag)).aulas.find(a => a.id === AULA).notaTexto.match(/Jogamos/g) || []).length], [null, [], 2]);
+  // N1 (revisão F5c): duas partidas com o MESMO texto entram as duas. A guarda contra pôr duas
+  // vezes é pela identidade da partida, não pelo conteúdo (Tabuada, 4 pares, 4 tentativas, em
+  // menos de 1 minuto sai igual). Aqui a de agora leva o texto idêntico ao da anterior, já no relato.
+  await comecarPeloBloco(pag);
+  await clicar(pag, '.jmc-tam[data-pares="4"]');
+  await clicar(pag, '#mem-jogar');
+  await esperar('a clareira abriu', () => aberto(pag, 'modal-jogo-memoria'), Boolean, 5000);
+  await livre(pag);
+  await terminar(pag);
+  await esperar('o fim', () => existe(pag, '#jm-ver-resumo'), Boolean, 6000);
+  await clicar(pag, '#jm-ver-resumo');
+  await pag.evaluate(t => { const a = document.querySelector('#jm-res-texto'); a.value = t; a.dispatchEvent(new Event('input', { bubbles: true })); }, textoAnterior);
+  await clicar(pag, '#jm-res-relato');
+  await esperar('a clareira fechou', () => aberto(pag, 'modal-jogo-memoria'), v => !v, 6000);
+  const duas = await esperar('o relato com o texto duas vezes', () => vezesNoRelato(textoAnterior), v => v >= 2, 8000);
+  conf('duas partidas com o mesmo texto: o relato tem o texto duas vezes (uma por partida)', [duas.ok, await vezesNoRelato(textoAnterior)], [true, 2]);
 
   // ====================================================================
   secao('6. 12 pares até o fim');
@@ -442,6 +458,9 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
     await esperar('o erro com dois jogadores', () => pag.evaluate(() => document.querySelectorAll('#jm-mesa .jm-carta.erro').length), v => v === 2, 3000);
     const f2 = await texto(pag, '#jm-balao');
     conf('com dois jogadores, a frase do erro diz "Não é par" e o nome de quem joga a seguir (Nath)', [/^Não é par/.test(f2 || ''), /Agora é a vez de Nath\.$/.test(f2 || '')], [true, true]);
+    // a ficha diz o mesmo que o Lume: durante o erro, a vez já aparece com quem joga a seguir
+    const fichasNoErro = await pag.evaluate(() => [...document.querySelectorAll('#jm-fichas .jm-ficha')].map(f => f.querySelector('.jm-ficha-nome').textContent + ': ' + f.querySelector('.jm-ficha-sub').textContent + (f.classList.contains('agora') ? ' (agora)' : '')));
+    conf('durante o erro, a ficha mostra a vez com Nath, como o Lume diz', fichasNoErro.filter(t => /é a sua vez/.test(t)).map(t => t.split(':')[0]), ['Nath']);
     await pag.evaluate(() => document.querySelector('#jm-mesa').click());
     await esperar('o erro escondeu', async () => (await partida(pag)).estado.fase, v => v === 'escolhendo_primeira', 3000);
   }
