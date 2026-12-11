@@ -298,6 +298,20 @@ function defeitosDoTabuleiro(tab, pedido) {
       if (trocada !== vi.get(c).v && horas.has(trocada)) d.push('relógio com ponteiros trocados vira outra hora do tabuleiro');
     }
   }
+  // Associações que um professor aceitaria, escritas aqui À PARTE das leituras do
+  // motor (o bloco de cubinhos é um sólido; a hora do relógio se lê como duração):
+  // uma ausência na lista do motor não se esconde atrás da mesma lista na prova.
+  const ehBlocoOuCubo = c => vi.get(c).dim === 'forma' && (vi.get(c).v === 'cubo' || vi.get(c).v === 'bloco');
+  const ehCubinhos = c => c.face.k === 'fig' && c.face.fig === 'cubos';
+  const minutosDaHora = c => c.face.k === 'hora' ? Number(c.face.t.split(':')[0]) * 60 + Number(c.face.t.split(':')[1])
+    : (c.face.k === 'fig' && c.face.fig === 'relogio' ? c.face.h * 60 + c.face.m : null);
+  const minutosDaDuracao = c => { if (vi.get(c).dim !== 'tempo') return null; const [n, q] = vi.get(c).v.split('/').map(Number); return n / q / 60; };
+  for (const a of lidas) for (const b of lidas) {
+    if (a === b || kDe(a) === kDe(b)) continue;
+    if (ehCubinhos(a) && ehBlocoOuCubo(b)) d.push('cubinhos e um sólido de outro par na mesma mesa (' + vi.get(b).v + ')');
+    const h = minutosDaHora(a), t = minutosDaDuracao(b);
+    if (h !== null && t !== null && h === t) d.push('a hora ' + (a.face.t || a.face.h + ':' + String(a.face.m).padStart(2, '0')) + ' e a duração de ' + t + ' min em pares diferentes');
+  }
   return d;
 }
 
@@ -458,10 +472,14 @@ const CERTOS = [
   [F.cubos(2, 2, 2), F.qtd('8 cubinhos', 8, 1, 'cubinhos'), 'volume_5', 1],
   [F.pizza(1, 4), F.frac(1, 4), 'figura_fracao_5', 1],
   [F.qtd('1 h', 1, 1, 'h'), F.qtd('60 min', 60, 1, 'min'), 'tempo_5', 1],
-  [F.solido('cubo'), F.texto('Cubo'), 'solidos_5', 1]
+  [F.solido('cilindro'), F.texto('Cilindro'), 'solidos_5', 1]
 ];
+const PAR_CUBO = [F.solido('cubo'), F.texto('Cubo'), 'solidos_5', 1], PAR_BLOCO = [F.solido('bloco'), F.texto('Bloco retangular'), 'solidos_5', 2];
+const RELOGIO_4 = [{ k: 'fig', fig: 'relogio', h: 4, m: 0 }, { k: 'hora', t: '4:00' }, 'relogio_3', 1];
 const codigos = tab => [...new Set(M.conferirTabuleiro(tab).map(p => p.codigo))].sort();
 conf('controle positivo: o tabuleiro certo feito à mão passa', codigos(tabuleiroDeMao(CERTOS)), []);
+conf('controle positivo: o relógio 4:00 sem 4 h na mesa passa', codigos(tabuleiroDeMao(CERTOS.concat([RELOGIO_4]))), []);
+conf('controle positivo: Cubo sem cubinhos na mesa passa', codigos(tabuleiroDeMao([CERTOS[0], CERTOS[1], CERTOS[3], CERTOS[4], PAR_CUBO])), []);
 const PROB16 = { k: 'prob', t: '16 figurinhas divididas entre 4 amigos. Quantas para cada um?', conta: '16 ÷ 4' };
 conf('controle positivo: o mesmo problema sem 16 nem 4 × 4 na mesa passa', codigos(tabuleiroDeMao(CERTOS.slice(0, 4).concat([[PROB16, F.num('4'), 'problemas_5', 1], [F.expr('5 × 5'), F.num('25'), 'contas_5', 1]]))), []);
 const venenosDeMao = [
@@ -481,7 +499,10 @@ const venenosDeMao = [
     [{ k: 'prob', t: 'Tinha 25 balas e comeu 6. Quantas sobraram?', conta: '25 − 6' }, F.num('19'), 'problemas_5', 1]])), ['problemas_demais']],
   ['superfície no nível 3', tabuleiroDeMao(CERTOS.concat([[F.dec('0,35'), F.pct('35%'), 'porcentagem_5', 3]]), { nivelMax: 3 }), ['superficie_no_nivel_alto']],
   ['tabuada fora das pedidas', tabuleiroDeMao([[F.expr('6 × 7'), F.num('42'), 'tabuada', 2], [F.expr('3 × 3'), F.num('9'), 'tabuada', 1]], { tabuadas: [6, 7], familias: ['tabuada'] }), ['tabuada_fora']],
-  ['cubo com bloco retangular', tabuleiroDeMao(CERTOS.concat([[F.solido('bloco'), F.texto('Bloco retangular'), 'solidos_5', 2]])), ['leitura_ambigua']],
+  ['cubo com bloco retangular', tabuleiroDeMao([CERTOS[0], CERTOS[1], CERTOS[3], CERTOS[4], PAR_CUBO, PAR_BLOCO]), ['leitura_ambigua']],
+  ['cubinhos 2 × 2 × 2 com Cubo', tabuleiroDeMao(CERTOS.concat([PAR_CUBO])), ['leitura_ambigua']],
+  ['cubinhos com Bloco retangular', tabuleiroDeMao(CERTOS.slice(0, 5).concat([PAR_BLOCO])), ['leitura_ambigua']],
+  ['relógio 4:00 com 4 h', tabuleiroDeMao(CERTOS.concat([RELOGIO_4, [F.qtd('4 h', 4, 1, 'h'), F.qtd('240 min', 240, 1, 'min'), 'tempo_5', 2]])), ['leitura_ambigua']],
   ['o 16 do enunciado com 16 e 4 × 4', tabuleiroDeMao(CERTOS.slice(0, 4).concat([[PROB16, F.num('4'), 'problemas_5', 1], [F.expr('4 × 4'), F.num('16'), 'contas_5', 1]])), ['leitura_ambigua']]
 ];
 for (const [nome, tab, esperado] of venenosDeMao) {

@@ -209,6 +209,16 @@
     }
     return null;
   }
+  /* Marcas de mão única: o bloco de cubinhos É um sólido (o 2 × 2 × 2 é um cubo;
+   * todo bloco é bloco retangular), então ele não divide a mesa com o cubo nem
+   * com o bloco retangular de outro par. Mas dois pares de cubinhos convivem: por
+   * isso não é leitura (leitura é simétrica). Cada face diz o que TEM e o que EVITA. */
+  function marcasDaFace(f) {
+    if (f && f.k === 'fig' && f.fig === 'cubos') return { tem: ['cubinhos'], evita: ['solido-bloco'] };
+    var x = valorDaFace(f);
+    if (x && x.dim === 'solido' && (x.v === 'cubo' || x.v === 'bloco')) return { tem: ['solido-bloco'], evita: ['cubinhos'] };
+    return { tem: [], evita: [] };
+  }
   function chaveDeValor(x) { return x.dim + ':' + (typeof x.v === 'string' ? x.v : qTexto(x.v)); }
   /* A chave canônica da face, ou null se a face não se lê. */
   function chaveDaFace(f) { var x = valorDaFace(f); return x ? chaveDeValor(x) : null; }
@@ -224,6 +234,11 @@
     // os números do enunciado: "16 figurinhas entre 4 amigos" não divide a mesa com "16" nem "4 × 4"
     if (f.k === 'prob') (String(f.t).match(/\d+(?:\.\d{3})*(?:,\d+)?/g) || []).forEach(function (s) { var v = lerNumero(s); if (v) mais('mag:' + qTexto(v)); });
     if (x.dim === 'solido' && PARECIDOS[x.v]) mais('solido:' + PARECIDOS[x.v]);
+    // a hora do relógio também se lê como duração: 4:00 com "4 h" (ou "240 min") não divide a mesa
+    if (x.dim === 'hora') {
+      var hm = f.k === 'fig' ? [f.h, f.m] : String(f.t).split(':').map(Number);
+      mais('tempo:' + (hm[0] * 60 + hm[1]));
+    }
     // o relógio lido com os ponteiros trocados (3:00 vira 12:15)
     if (f.k === 'fig' && f.fig === 'relogio' && f.m % 5 === 0) mais('hora:' + (((f.m / 5) % 12) * 60 + (f.h % 12) * 5));
     return r;
@@ -706,7 +721,10 @@
     var fichas = ['i:' + c.ideia, 's:' + assinatura(p.a), 's:' + assinatura(p.b)];
     [textoDaFace(p.a), textoDaFace(p.b)].forEach(function (t) { if (t !== null) fichas.push('t:' + t); });
     leiturasDaFace(p.a).concat(leiturasDaFace(p.b)).forEach(function (l) { if (fichas.indexOf('r:' + l) < 0) fichas.push('r:' + l); });
-    c.fichas = fichas;
+    var ma = marcasDaFace(p.a), mb = marcasDaFace(p.b), marcas = [], conflitos = [];
+    ma.tem.concat(mb.tem).forEach(function (t) { if (marcas.indexOf('tem:' + t) < 0) marcas.push('tem:' + t); if (conflitos.indexOf('evita:' + t) < 0) conflitos.push('evita:' + t); });
+    ma.evita.concat(mb.evita).forEach(function (t) { if (marcas.indexOf('evita:' + t) < 0) marcas.push('evita:' + t); if (conflitos.indexOf('tem:' + t) < 0) conflitos.push('tem:' + t); });
+    c.fichas = fichas; c.marcas = marcas; c.conflitos = conflitos;
     return c;
   }
   var GUARDADOS = {};
@@ -757,6 +775,7 @@
   function cabe(c, usado, probs) {
     if (c.prob && probs + c.prob > MAX_CARTAS_DE_PROBLEMA) return false;
     for (var i = 0; i < c.fichas.length; i++) if (usado[c.fichas[i]]) return false;
+    for (var k = 0; k < c.conflitos.length; k++) if (usado[c.conflitos[k]]) return false;
     return true;
   }
   /* A escolha em voltas: em cada volta, cada família põe no máximo um par (é
@@ -771,7 +790,7 @@
         while (ponteiro[fi] < fila.length) {
           var c = fila[ponteiro[fi]++];
           if (!cabe(c, usado, probs)) continue;
-          c.fichas.forEach(function (t) { usado[t] = 1; });
+          c.fichas.concat(c.marcas).forEach(function (t) { usado[t] = 1; });
           probs += c.prob; sel.push(c); andou = true;
           break;
         }
@@ -809,7 +828,7 @@
     if (ordenar) classes.sort(function (a, b) { return a.length - b.length; });
     var K = classes.length, usado = {}, probs = 0, atual = [], melhor = [], nos = 0, cortou = false;
     function livre(c) { return cabe(c, usado, probs); }
-    function marcar(c, d) { c.fichas.forEach(function (t) { usado[t] = (usado[t] || 0) + d; if (!usado[t]) delete usado[t]; }); probs += d * c.prob; }
+    function marcar(c, d) { c.fichas.concat(c.marcas).forEach(function (t) { usado[t] = (usado[t] || 0) + d; if (!usado[t]) delete usado[t]; }); probs += d * c.prob; }
     /* O teto do que ainda cabe: as chaves com algum candidato livre, e as
      * que só têm problema contam até o limite de cartas de problema. */
     function cabem(desde) {
@@ -864,11 +883,16 @@
     var cap = capacidadeDoPedido(p);
     if (n > cap) throw Object.assign(erroDeJogada('poucos_pares', 'só cabem ' + cap + ' pares sem ambiguidade, e foram pedidos ' + n), { achados: cap, pedidos: n });
     var todasAsFilas = [];
-    for (var t = 0; t < TENTATIVAS_DE_MONTAR && melhor.length < n; t++) {
+    // entre as tentativas, vale a mais longa e, no empate, a que tem mais temas (a marca de
+    // mão única, como cubinhos e cubo, pode tirar um tema da mesa se a primeira volta azarar)
+    var temas = function (sel) { var v = {}; sel.forEach(function (c) { v[c.familia] = 1; }); return Object.keys(v).length; };
+    var melhorTemas = 0, temasPossiveis = 0;
+    for (var t = 0; t < TENTATIVAS_DE_MONTAR && (melhor.length < n || melhorTemas < temasPossiveis); t++) {
       filas = p.familias.map(function (f) { return filaDaFamilia(f, al, p.nivelMax, p.opcoes); });
       todasAsFilas = todasAsFilas.concat(filas);
-      var sel = escolherEmVoltas(filas, n, al);
-      if (sel.length > melhor.length) melhor = sel;
+      temasPossiveis = Math.min(n, filas.filter(function (fila) { return fila.length > 0; }).length);
+      var sel = escolherEmVoltas(filas, n, al), st = temas(sel);
+      if (sel.length > melhor.length || (sel.length === melhor.length && st > melhorTemas)) { melhor = sel; melhorTemas = st; }
     }
     if (melhor.length < n) {
       // as voltas não bastaram: a busca exata sobre os candidatos de TODAS as
@@ -961,7 +985,7 @@
       var f = c && c.face, k = chaveDaFace(f);
       if (!k) { problema('sem_chave', 'a face da carta ' + nome(i) + ' não se lê', [nome(i)]); return null; }
       (porChave[k] = porChave[k] || []).push(i);
-      return { k: k, leituras: leiturasDaFace(f), assin: assinatura(f), texto: textoDaFace(f) };
+      return { k: k, leituras: leiturasDaFace(f), marcas: marcasDaFace(f), assin: assinatura(f), texto: textoDaFace(f) };
     });
     Object.keys(porChave).forEach(function (k) {
       var l = porChave[k];
@@ -1013,6 +1037,20 @@
         vistos[dupla] = 1;
         problema('leitura_ambigua', 'as cartas ' + nome(l[a]) + ' e ' + nome(l[b]) + ' se ligam pela leitura ' + r + ', mas não são par', [nome(l[a]), nome(l[b])]);
       }
+    });
+    // as marcas de mão única: cubinhos de um par com o cubo ou o bloco retangular de outro
+    info.forEach(function (x, i) {
+      if (!x) return;
+      info.forEach(function (y, j) {
+        if (!y || x.k === y.k) return;
+        x.marcas.evita.forEach(function (t) {
+          if (y.marcas.tem.indexOf(t) < 0) return;
+          var dupla = x.k < y.k ? x.k + '|' + y.k : y.k + '|' + x.k;
+          if (vistos[dupla]) return;
+          vistos[dupla] = 1;
+          problema('leitura_ambigua', 'as cartas ' + nome(i) + ' e ' + nome(j) + ' se ligam (o bloco de cubinhos também é cubo ou bloco retangular), mas não são par', [nome(i), nome(j)]);
+        });
+      });
     });
     // família, tópico, nível e tabuadas dentro do pedido (o ano nunca bloqueia)
     cartas.forEach(function (c, i) {
@@ -1249,7 +1287,7 @@
       partes.push('Pediram mais tentativas: ' + dificeis.map(function (p) {
         var i = indiceDaCarta(e, p.cartas[0]), j = indiceDaCarta(e, p.cartas[1]);
         return naFrase(i) + ' com ' + naFrase(j);
-      }).join('; ') + '.');
+      }).join('; ') + '. ' + AVISO_DOS_ERROS);
     }
     return {
       pares: achados, paresNoTabuleiro: total, completa: completa, paresPorJogador: Object.assign({}, e.pares),
@@ -1272,7 +1310,8 @@
   };
   function nomeDoTamanho(pares) { for (var i = 0; i < TAMANHOS.length; i++) if (TAMANHOS[i].pares === pares) return TAMANHOS[i].nome; return null; }
   function decimal(x) { return String(x).replace('.', ','); }
-  /* A recomendação: { ano, ultimas: [resumos, a mais recente primeiro] }. A
+  /* A recomendação: { ano, ultimas: [resumos, a mais recente primeiro] }; cada resumo
+   * { completa, tentativas, paresNoTabuleiro, config, jogadores, crianca: { pares, tentativas } }. A
    * configuração é a inicial do ano; a sugestão é só texto, comparada com a
    * referência de memória perfeita, e nada muda sozinho: ela decide. Nunca
    * sugere o nível 3 com 10 ou 12 pares. */
@@ -1290,12 +1329,22 @@
       // no nível 3, nenhuma sugestão passa de 8 pares (nem para descer de 12 para 10)
       var cabe3 = function (t) { return nivel < 3 || t.pares <= NIVEL_ALTO_ATE; };
       var acima = TAMANHOS.filter(function (t) { return t.pares > n && cabe3(t); })[0], abaixo = TAMANHOS.filter(function (t) { return t.pares < n && cabe3(t); }).pop();
+      var tentativas = ultima.tentativas;
       var conta = 'A última partida teve ' + plural(ultima.tentativas, 'tentativa', 'tentativas') + ' para ' + plural(n, 'par', 'pares') +
         '; com memória perfeita, a referência é de cerca de ' + decimal(ref) + '.';
-      if (ultima.tentativas <= ref * (1 + FOLGA_PARA_SUBIR)) {
+      // com a professora jogando junto, conta o ritmo da criança (tentativas por par dela), não a soma da mesa
+      var cr = ultima.crianca;
+      if (cr && inteiro(cr.tentativas, 0, 100000) && inteiro(cr.pares, 0, TETO_DE_PARES) && ultima.jogadores > 1) {
+        if (cr.pares < 1) return { ano: ano, config: config, sugestao: null };
+        tentativas = cr.tentativas * n / cr.pares;
+        conta = 'Na última partida, a criança achou ' + plural(cr.pares, 'par', 'pares') + ' em ' + plural(cr.tentativas, 'tentativa', 'tentativas') +
+          ', o ritmo de cerca de ' + decimal(Math.round(tentativas * 10) / 10) + ' tentativas para ' + plural(n, 'par', 'pares') + '; com memória perfeita, a referência é de cerca de ' + decimal(ref) +
+          '. Jogando em dois, a criança também aproveita as cartas que o outro virou.';
+      }
+      if (tentativas <= ref * (1 + FOLGA_PARA_SUBIR)) {
         if (acima) sugestao = { tipo: 'subir', pares: acima.pares, nivelMax: nivel, texto: conta + ' Sugestão: subir para ' + acima.pares + ' pares.' };
         else if (nivel < 3 && n <= NIVEL_ALTO_ATE) sugestao = { tipo: 'nivel', pares: n, nivelMax: nivel + 1, texto: conta + ' Sugestão: subir para o nível ' + (nivel + 1) + '.' };
-      } else if (ultima.tentativas >= ref * (1 + FOLGA_PARA_DESCER) && abaixo) {
+      } else if (tentativas >= ref * (1 + FOLGA_PARA_DESCER) && abaixo) {
         sugestao = { tipo: 'descer', pares: abaixo.pares, nivelMax: nivel, texto: conta + ' Sugestão: descer para ' + abaixo.pares + ' pares.' };
       }
     }
