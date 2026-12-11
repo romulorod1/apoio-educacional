@@ -24,7 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { divide, leTempos, mediana } = require('./divide_portao.js');
+const { divide, leTempos, mediana, FATIAS_DA_BATERIA } = require('./divide_portao.js');
 
 let passes = 0, falhas = 0;
 function conf(rotulo, obtido, esperado) {
@@ -101,29 +101,30 @@ conf('numeradas de 1 em diante, sem buraco', todas.numeros.join(',') === todas.n
 conf('nenhum nome de prova se repete (a divisão é por nome)', new Set(todas.nomes).size, todas.nomes.length);
 
 console.log('\n=== 2. Para cada N, toda prova cai em exatamente uma fatia ===');
-[3, 8].forEach(n => {
+[3, 8, FATIAS_DA_BATERIA].forEach(n => {
   const p = particao(PORTAO, n);
   conf(n + ' fatias: nenhuma falta, nenhuma repete, nenhuma inventada', dizParticao(p), BOM);
 });
 
-console.log('\n=== 3. As 8 fatias de hoje juntam exatamente as 4 de antes e o portão inteiro ===');
+const N = FATIAS_DA_BATERIA;
+console.log('\n=== 3. As ' + N + ' fatias de hoje juntam exatamente as 4 de antes e o portão inteiro ===');
 {
   const total = todas.nomes.length;
   // a regra das 4 fatias de antes: a prova de número i ia para a fatia ((i - 1) mod 4) + 1
   const antes = [1, 2, 3, 4].map(k => todas.nomes.filter((_, i) => (i % 4) + 1 === k));
   const uniaoAntes = [].concat.apply([], antes);
-  const oito = [1, 2, 3, 4, 5, 6, 7, 8].map(k => listar(PORTAO, ['--pedaco', k + '/8']).nomes);
+  const oito = Array.from({ length: N }, (_, i) => i + 1).map(k => listar(PORTAO, ['--pedaco', k + '/' + N]).nomes);
   const uniaoOito = [].concat.apply([], oito);
   console.log('  provas de navegador: ' + total + ' no portão; ' + uniaoAntes.length + ' nas 4 fatias de antes (' +
-    antes.map(f => f.length).join('+') + '); ' + uniaoOito.length + ' nas 8 de hoje (' + oito.map(f => f.length).join('+') + ')');
+    antes.map(f => f.length).join('+') + '); ' + uniaoOito.length + ' nas ' + N + ' de hoje (' + oito.map(f => f.length).join('+') + ')');
   conf('as 4 de antes somam o portão inteiro', uniaoAntes.length, total);
-  conf('as 8 de hoje somam o mesmo número de provas', uniaoOito.length, total);
-  conf('nenhuma duplicada nas 8', new Set(uniaoOito).size, uniaoOito.length);
-  conf('o conjunto das 8 é EXATAMENTE o das 4 de antes',
+  conf('as ' + N + ' de hoje somam o mesmo número de provas', uniaoOito.length, total);
+  conf('nenhuma duplicada nas ' + N, new Set(uniaoOito).size, uniaoOito.length);
+  conf('o conjunto das ' + N + ' é EXATAMENTE o das 4 de antes',
     uniaoOito.slice().sort().join('\n') === uniaoAntes.slice().sort().join('\n'), true);
   conf('e é exatamente o portão inteiro',
     uniaoOito.slice().sort().join('\n') === todas.nomes.slice().sort().join('\n'), true);
-  conf('nenhuma das 8 fatias fica vazia', oito.every(f => f.length > 0), true);
+  conf('nenhuma das ' + N + ' fatias fica vazia', oito.every(f => f.length > 0), true);
 }
 
 console.log('\n=== 4. O tempo previsto de cada fatia (tabela medida) fica equilibrado ===');
@@ -131,21 +132,21 @@ console.log('\n=== 4. O tempo previsto de cada fatia (tabela medida) fica equili
   const tempos = leTempos();
   const semTempo = todas.nomes.filter(x => !Object.prototype.hasOwnProperty.call(tempos, x));
   console.log('  provas sem tempo medido (recebem a mediana da tabela): ' + semTempo.length);
-  const r = divide(todas.nomes, tempos, 8);
+  const r = divide(todas.nomes, tempos, N);
   const min = r.tempos.map(s => (s / 60).toFixed(1));
   console.log('  previsto por fatia (min): ' + min.join(' | ') + ' | soma ' + (r.tempos.reduce((a, b) => a + b, 0) / 60).toFixed(1));
-  const media = r.tempos.reduce((a, b) => a + b, 0) / 8;
+  const media = r.tempos.reduce((a, b) => a + b, 0) / N;
   const maior = Math.max.apply(null, r.tempos), menor = Math.min.apply(null, r.tempos);
   conf('a maior fatia passa da média em no máximo 10%', maior <= media * 1.10, true);
   conf('a diferença entre a maior e a menor fatia é de no máximo 3 minutos', maior - menor <= 180, true);
   // as fatias que o script entrega são as mesmas que a função devolve
-  const doScript = [1, 2, 3, 4, 5, 6, 7, 8].map(k => listar(PORTAO, ['--pedaco', k + '/8']).nomes.slice().sort().join('\n'));
+  const doScript = Array.from({ length: N }, (_, i) => i + 1).map(k => listar(PORTAO, ['--pedaco', k + '/' + N]).nomes.slice().sort().join('\n'));
   conf('o --pedaco entrega a divisão da função, fatia por fatia',
     doScript.join('|') === r.fatias.map(f => todas.nomes.filter(x => f.indexOf(x) >= 0).sort().join('\n')).join('|'), true);
   // prova nova, sem tempo medido: cai em exatamente uma fatia, com a mediana
   const parcial = {};
   Object.keys(tempos).forEach((k, i) => { if (i % 2) parcial[k] = tempos[k]; });
-  const nova = divide(todas.nomes.concat(['prova_nova_sem_tempo']), parcial, 8);
+  const nova = divide(todas.nomes.concat(['prova_nova_sem_tempo']), parcial, N);
   conf('com metade da tabela e uma prova nova, a divisão ainda é partição',
     dizParticao(confereDivisao(todas.nomes.concat(['prova_nova_sem_tempo']), nova.fatias)), BOM);
   conf('a mediana é a de uma tabela de tempos', mediana([5, 1, 3]) + ',' + mediana([1, 2, 3, 10]), '3,2.5');

@@ -1,85 +1,168 @@
-# Tempo medido de cada prova de navegador no CI, em segundos: mediana das rodadas verdes
-# 42583672865, 42585060687, 42594429339 e da 42602346664 (09/11/2026), tirada do carimbo de
-# tempo entre uma linha de resultado e a anterior no log de cada fatia. Nome<TAB>segundos.
-# Prova que nao esta aqui recebe a mediana da tabela (divide_portao.js). Para remedir:
-# gh run view <id> --log e a mesma conta; o testa_pedacos_do_portao imprime o desequilibrio.
-testa_temas	49
-testa_busca	28
-testa_mapa_e2e	47
-testa_perfil	23
-testa_olho	15
-testa_atualizacao	22
-testa_atualizacao_real	30
-testa_assunto	46
-testa_familia	20
-testa_proposta_tela	67
-testa_novidades_navegador	11
-testa_modal_aula_navegador	4
-testa_folha_navegador	8
-testa_folha_resiliencia_navegador	6
+# Tempo medido de cada prova de navegador no CI, em segundos: mediana das fatias verdes
+# das rodadas 48761189101, 47512494479, 47507530775 (remedida em 2026-12-11 por _teste/remede_tempos_do_portao.js),
+# carimbo de tempo entre uma linha de resultado e a anterior no log de cada fatia. Nome<TAB>segundos.
+# Prova que nao esta aqui recebe a mediana da tabela (divide_portao.js). Prova que nao apareceu
+# nos logs manteve o tempo anterior. Para remedir: node _teste/remede_tempos_do_portao.js --grava <id>.
+testa_temas	50
+testa_busca	25
+testa_mapa_e2e	48
+testa_perfil	21
+testa_olho	24
+testa_atualizacao	21
+testa_atualizacao_real	29
+testa_assunto	50
+testa_familia	21
+testa_proposta_tela	71
+testa_novidades_navegador	16
+testa_modal_aula_navegador	7
+testa_folha_navegador	6
+testa_folha_resiliencia_navegador	5
 testa_desenho_incremental	3
 testa_documento_familia_navegador	14
-testa_tabela_no_app	78
-testa_ano_cadastro	6
-testa_sugestoes_matematica_navegador	6
+testa_tabela_no_app	77
+testa_ano_cadastro	5
+testa_sugestoes_matematica_navegador	13
 testa_virada_anual_navegador	6
 testa_zoom_calendario_navegador	5
-testa_dominio_navegador	22
+testa_dominio_navegador	23
 testa_sondagem_navegador	17
-e2e	59
+testa_relogio_padrao	12
+e2e	60
 e2e_correcoes	35
+relogio padrao --envenenado-sem-padrao	4
+assunto --envenenado-voltar-fecha-aula	7
+assunto --envenenado-corpo-sem-escopo	12
+modal aula --envenenado-grade-antiga	5
+folha --envenenado-folha-direto	4
 atualizacao apos fechar	4
 atualizacao --migracao	4
 atualizacao --corte-sobre-a-main	3
 atualizacao corte --envenenado-apaga-ativo	3
-atualizacao --lista-encolhe	8
-atualizacao lista --envenenado-lista-do-worker	8
+atualizacao --lista-encolhe	5
+atualizacao lista --envenenado-lista-do-worker	5
 atualizacao --troca-atomica	15
-atualizacao --abre-no-meio-do-install	11
+atualizacao --abre-no-meio-do-install	12
 atualizacao meio --envenenado-sem-marca	11
 atualizacao --falha-instalacao	3
 atualizacao --duas-janelas	5
 atualizacao --rede-lenta	2
 biblioteca importar	17
 biblioteca importar --envenenado-hash	8
-biblioteca importar --envenenado-aviso-fica	4
-biblioteca navegar	17
+biblioteca importar --envenenado-aviso-fica	3
+importar varios	7
+importar varios --envenenado-para-na-falha	5
+importar varios --envenenado-reimporta-igual	4
+importar varios --envenenado-le-todos-antes	3
+importar varios --envenenado-livro-velho-volta	8
+biblioteca navegar	18
 biblioteca navegar --envenenado-apelidos	7
+navegacao biblioteca	22
+navegacao biblioteca --envenenado-rotulo-corta	6
+biblioteca livros tela	90
+biblioteca livros tela --envenenado-capitulo-abre-pagina-errada	11
+biblioteca livros tela --envenenado-zoom-sem-ancora	69
+biblioteca livros tela --envenenado-giro-sem-ancora-guardada	68
+biblioteca livros tela --envenenado-largura-vai-ao-alto	68
+biblioteca livros tela --envenenado-vizinhas-sem-desenho	71
+biblioteca livros tela --envenenado-canvas-sem-soltar	68
+biblioteca livros tela --envenenado-sumario-dos-marcadores	20
+biblioteca livros tela --envenenado-pagina-presa	80
+biblioteca livros tela --envenenado-capitulo-vira-assunto	12
+biblioteca livros tela --envenenado-assunto-sumido	11
+biblioteca livros tela --envenenado-ano-nao-filtra	13
+biblioteca livros tela --envenenado-outros-anos-juntos	12
+leitor pinca	15
+leitor pinca --envenenado-gesto-sem-ponto	15
+leitor pinca --envenenado-gesto-grava-pela-ancora	14
+leitor nitidez	12
+leitor nitidez --envenenado-sem-detalhe	12
+leitor nitidez --envenenado-sem-teto	8
+leitor nitidez --envenenado-direcao-errada	12
+leitor nitidez --envenenado-sem-meia-densidade	12
+leitor voltar	18
+leitor voltar --envenenado-volta-no-topo	17
+leitor voltar --envenenado-continua-depois-do-toque	17
+leitor voltar --envenenado-nao-some	20
+leitor voltar --envenenado-aparece-na-rolagem	17
+leitor voltar --controle-pai	30
+dominio troca de aula	6
+dominio troca de aula --envenenado-sequestro	9
+dominio troca de aula --envenenado-rebase-velho	10
+dominio troca de aula --envenenado-bloco-guardado	10
+leitor texto	20
+leitor texto --envenenado-sem-camada	13
+leitor texto --envenenado-sem-selecao	18
+leitor texto --envenenado-caneta-seleciona	6
+leitor texto --envenenado-texto-sem-soltar	15
+leitor texto --envenenado-escaneado-com-camada	19
+leitor texto --envenenado-aviso-repetido	21
+leitor texto --envenenado-sem-fim-do-conteudo	6
+leitor texto --envenenado-camada-visivel	5
+leitor texto --envenenado-letra-fora-da-camada	5
+assunto lado a lado	20
+assunto lado a lado --envenenado-nao-trata-vira-sem-mapa	5
+assunto lado a lado --envenenado-mapa-vazio-nao-trata	5
+assunto lado a lado --envenenado-parcial-nao-trata	8
+biblioteca tela principal	10
+biblioteca tela principal --envenenado-some-sem-material	5
+biblioteca tela principal --envenenado-tudo-apagado	5
+biblioteca tela principal --envenenado-estante-nao-abre	15
+biblioteca tela principal --envenenado-continuar-de-outra-materia	9
+biblioteca tela principal --envenenado-minhas-listas-dobrada	8
+biblioteca tela principal --controle-pai	20
+bloco teoria e exercicios	14
+bloco teoria e exercicios --envenenado-sem-outro-ano	5
 biblioteca mirim	9
 biblioteca mirim --envenenado-equivalentes	4
 biblioteca mirim --envenenado-diversos	9
+biblioteca cadernos sme	7
+biblioteca cadernos sme --envenenado-sem-origem	4
+biblioteca credito da licenca	24
+biblioteca credito da licenca --envenenado-cartao	24
+biblioteca credito da licenca --envenenado-visor	24
+biblioteca credito da licenca --envenenado-previa	24
+biblioteca credito da licenca --envenenado-edicao	24
+biblioteca credito da licenca --envenenado-link	25
+biblioteca credito da licenca --envenenado-abrir	24
+biblioteca credito da licenca --envenenado-listafolha	24
+biblioteca credito da licenca --envenenado-pdf	24
+gabarito do agente	12
+gabarito do agente --envenenado-sem-marca-visor	12
+gabarito do agente --envenenado-sem-marca-pdf	12
 biblioteca compor	11
 biblioteca compor --envenenado-sem-solucao	11
-biblioteca aula	78
+biblioteca aula	79
 biblioteca aula --envenenado-aluno	8
 biblioteca aula --envenenado-acento	11
 biblioteca dificuldade	13
-biblioteca dificuldade --envenenado-etiqueta	8
-limpeza do acervo	6
-limpeza do acervo --envenenado-lista	34
-mudou de endereco (B4)	17
+biblioteca dificuldade --envenenado-etiqueta	7
+limpeza do acervo	7
+limpeza do acervo --envenenado-lista	35
+mudou de endereco (B4)	16
 sem material autoral	14
-biblioteca caminho curto	37
+biblioteca caminho curto	38
 caminho curto --envenenado-cheio	9
 caminho curto --envenenado-visor	29
 caminho curto --envenenado-modulo	35
-caminho curto --envenenado-volta	9
+caminho curto --envenenado-volta	10
 biblioteca remover pacote	9
 remover pacote --envenenado-dela	7
-salvar grava no commit	30
+salvar grava no commit	43
 salvar --envenenado-grava-no-pedido	26
-salvar --envenenado-escreve-no-pedido	27
-salvar --envenenado-salvar-no-pedido	27
-salvar --envenenado-nao-rejeita	7
+salvar --envenenado-escreve-no-pedido	23
+salvar --envenenado-salvar-no-pedido	40
+salvar --envenenado-nota-no-pedido	23
+salvar --envenenado-arquivo-no-pedido	39
+salvar --envenenado-nao-rejeita	10
 salvar --envenenado-nao-rele	6
 falha de gravacao	56
-falha --envenenado-sem-tratamento	8
-falha --envenenado-olho-espera	9
-falha --envenenado-faixa-por-cima	9
+falha --envenenado-sem-tratamento	9
+falha --envenenado-olho-espera	8
+falha --envenenado-faixa-por-cima	8
 falha --envenenado-rele-grava	41
 falha --envenenado-rele-calado	41
-falha --envenenado-desfazer-trava	47
-falha --envenenado-ponto-segura	48
+falha --envenenado-desfazer-trava	48
+falha --envenenado-ponto-segura	47
 falha --envenenado-confirma-calado	25
 falha --envenenado-nada-descarta	42
 falha --envenenado-atualiza-calado	48
@@ -87,44 +170,44 @@ falha --envenenado-desfeita-calada	55
 falha --envenenado-desfeita-apaga	56
 biblioteca kits (aditivo)	6
 biblioteca kits --envenenado-app-recusa	5
-biblioteca listas prontas	267
+biblioteca listas prontas	277
 biblioteca listas --envenenado-ordem	8
 biblioteca listas --envenenado-seta	9
 biblioteca listas --envenenado-curadoria	4
-biblioteca listas --envenenado-camadas	257
+biblioteca listas --envenenado-camadas	263
 biblioteca listas --envenenado-coluna	8
 biblioteca listas --envenenado-flutua	8
 biblioteca listas --envenenado-frase	8
 biblioteca listas --envenenado-dificuldade	8
-biblioteca listas --envenenado-agrupa	8
+biblioteca listas --envenenado-agrupa	7
 biblioteca listas --envenenado-aviso-velho	25
-biblioteca listas --envenenado-sairam	24
+biblioteca listas --envenenado-sairam	25
 biblioteca listas --envenenado-recarrega	15
 biblioteca listas --envenenado-volta	14
-biblioteca listas --envenenado-lixeira	264
-biblioteca listas --envenenado-redesenho	26
+biblioteca listas --envenenado-lixeira	265
+biblioteca listas --envenenado-redesenho	27
 biblioteca listas --envenenado-uma-aula	33
-biblioteca listas --envenenado-anexada	40
-biblioteca listas --envenenado-nome-anexo	45
-biblioteca listas --envenenado-gabarito-junto	41
+biblioteca listas --envenenado-anexada	41
+biblioteca listas --envenenado-nome-anexo	46
+biblioteca listas --envenenado-gabarito-junto	40
 biblioteca listas --envenenado-troca-ao-ver	12
-biblioteca listas --envenenado-desfazer-apaga	69
-biblioteca listas --envenenado-anexar-apaga	81
+biblioteca listas --envenenado-desfazer-apaga	68
+biblioteca listas --envenenado-anexar-apaga	82
 biblioteca listas --envenenado-intacta-entra	68
 biblioteca listas --envenenado-quarta-fica	130
-biblioteca listas --envenenado-heranca	217
+biblioteca listas --envenenado-heranca	219
 biblioteca listas --envenenado-restam	29
 biblioteca listas --envenenado-porta-usar	63
-biblioteca listas --envenenado-porta-carregar	204
-biblioteca listas --envenenado-porta-aula	160
-biblioteca listas --envenenado-porta-anexar	186
-biblioteca listas --envenenado-porta-desmarcar	225
-biblioteca listas --envenenado-recencia	205
-biblioteca listas --envenenado-grava-falha	232
+biblioteca listas --envenenado-porta-carregar	209
+biblioteca listas --envenenado-porta-aula	162
+biblioteca listas --envenenado-porta-anexar	189
+biblioteca listas --envenenado-porta-desmarcar	226
+biblioteca listas --envenenado-recencia	210
+biblioteca listas --envenenado-grava-falha	235
 biblioteca listas --envenenado-atribuicao-solta	0
 biblioteca listas --envenenado-sem-etiqueta	53
-biblioteca listas --envenenado-orfao	249
-minhas listas	31
+biblioteca listas --envenenado-orfao	254
+minhas listas	30
 minhas listas --envenenado-sem-espelho	11
 minhas listas --envenenado-copia-sem-listas	22
 minhas listas --envenenado-uso-sem-lista	21
@@ -132,151 +215,418 @@ minhas listas --envenenado-ordem-velha	18
 minhas listas --envenenado-diario-antes	10
 minhas listas --envenenado-memoria-velha	28
 minhas listas --envenenado-uso-por-conteudo	22
-minhas listas --envenenado-nomear-duplica	26
+minhas listas --envenenado-nomear-duplica	25
+pdf pronto	16
+pdf pronto --envenenado-baixa-ao-cancelar	17
+pdf pronto --envenenado-so-hoje	6
+pdf pronto --envenenado-sem-sugestao	7
+pdf pronto --envenenado-sugere-depois	7
+pdf pronto --envenenado-filtro-fora	9
+pdf pronto --envenenado-voltar	20
+pdf pronto --envenenado-guarda-pdf	15
 banco v3	13
 banco v3 --envenenado-versao-tecnica	8
 banco v3 --envenenado-troca-calada	18
 banco v5 (N1)	7
-banco v5 --envenenado-perde-registro	3
+banco v5 --envenenado-perde-registro	2
 banco v5 --envenenado-regrava-tudo	3
 banco v5 --envenenado-restauro-sem-fila	4
 rollback v4 (N1)	7
 rollback v4 --envenenado-registros-ressuscitam	7
+planejamento (fluxo, IA fase 2)	66
+planejamento --envenenado-salva-duplo	24
+planejamento --envenenado-sem-preparando	11
+planejamento (registro e versao antiga)	3
+planejamento --envenenado-cascata-deixa-plano	3
+jogos (J1, publicador, nuvem e tela)	16
+jogos --envenenado-publicador-sem-conferir	9
+jogos --envenenado-publicador-escreve-fora	10
+jogos --envenenado-publicador-sem-carimbo	33
+jogos --envenenado-app-aceita-malformado	20
+jogos --envenenado-aprovacao-sem-hash	16
+jogos --envenenado-cascata-deixa-historico	17
+jogos --envenenado-cascata-por-prefixo	16
+jogos --envenenado-sem-precondicao	12
+jogos (J2, a Trilha)	64
+jogos --envenenado-certa-vira-errada	26
+jogos --envenenado-sem-equivalente (J2)	21
+jogos --envenenado-errada-nao-volta	26
+jogos --envenenado-historico-nao-grava	49
+jogos --envenenado-novas-repete	34
+jogos --envenenado-relato-sem-a-aula	51
+jogos --envenenado-partida-dobra (J2)	30
+jogos --envenenado-republicada-fica	28
+jogos --envenenado-texto-some-no-conflito	56
+memoria (F4, a Clareira)	107
+jogos (J3, boneco e visuais)	44
+jogos --envenenado-boneco-nao-grava	18
+jogos --envenenado-convidado-grava	20
+jogos --envenenado-visual-nao-segue-ano (J3)	30
+jogos --envenenado-escala-vaza	5
+jogos (J4, dado e circuito)	163
+jogos --envenenado-tela-mostra-outro	161
+jogos --envenenado-figura-entrega-resposta (tela)	163
+jogos --envenenado-peao-fora-da-casa (revisão do tabuleiro)	160
+jogos --envenenado-peoes-espalhados (revisão do tabuleiro)	161
+jogos --envenenado-seta-para-tras (revisão do tabuleiro)	164
+trilha (carta-surpresa)	46
+trilha --envenenado-carta-depois-de-andar	47
+trilha --envenenado-estrela-depois-de-andar	46
+trilha --envenenado-ordem-com-menos-movimento	46
+trilha --envenenado-carta-vira-na-hora	44
+trilha --envenenado-carta-espera-para-sempre	57
+trilha --envenenado-giro-com-menos-movimento	48
+trilha --envenenado-bonus-abre-antes-da-carta	48
+jogos (J5, figurinhas, ajuda e duelo)	46
+jogos --envenenado-resposta-a-vista	47
+assistente (fluxo, IA fase 3)	40
+assistente que grava (fluxo, IA fase 4a)	115
+assistente --envenenado-toque-duplo	12
+assistente --envenenado-sem-acao	23
+assistente --envenenado-sem-conferencia	46
 banco cura (N1)	6
 banco cura --envenenado-sem-cura	4
-livros	19
+livros	21
 livros --envenenado-copia-com-livros	8
 livros --envenenado-epub-com-scripts	13
-livros --envenenado-sem-posicao	9
+livros --envenenado-sem-posicao	10
 livros --envenenado-destroy	39
 livros --envenenado-zip-inteiro	19
-livros --envenenado-so-id	16
-livros mapa	12
+livros --envenenado-so-id	17
+livros indice	84
+livros indice --envenenado-indice-na-copia	26
+livros indice --envenenado-refaz-indexado	14
+livros indice --envenenado-com-acento	17
+livros indice --envenenado-erro-vira-pronto	50
+livros indice --envenenado-apagar-espera-indice	109
+livros indice --envenenado-pagina-ruim-derruba-livro	62
+livros indice --envenenado-busca-sem-capitulos	36
+livros indice --envenenado-pagina-solta-vira-resultado	25
+livros mapa	11
 livros mapa --envenenado-correcao-so-na-memoria	11
-livros mapa --envenenado-sem-ano-na-tela	11
-livros mapa --envenenado-faixa-refeita	9
-livros exportar	12
+livros mapa --envenenado-sem-ano-na-tela	12
+livros mapa --envenenado-faixa-refeita	8
+livros mapa epub	6
+livros mapa epub --envenenado-sem-ancora	6
+livros mapa epub --envenenado-cobre-sem-ancora	6
+livros mapa epub --envenenado-posicao-solta	5
+livros reimportar mapa	5
+livros reimportar mapa --envenenado-meta-nao-troca	6
+livros nuvem posicao	6
+livros nuvem posicao --envenenado-solta-no-meta	3
+livros nuvem posicao --envenenado-solta-no-sumario	2
+livros nuvem posicao --envenenado-solta-na-troca	3
+livros nuvem posicao --envenenado-nao-ajusta	3
+livros nuvem posicao --envenenado-sem-traducao	3
+livros nuvem posicao --envenenado-sem-aviso	5
+livros nuvem posicao --envenenado-orfa-some-da-tela	16
+livros nuvem posicao --envenenado-grava-por-cima-na-tela	5
+livros nuvem posicao --envenenado-solta-no-removido	3
+livros nuvem posicao --envenenado-volta-sem-regra	2
+livros nuvem posicao --envenenado-ajuste-sai-na-abertura	5
+livros nuvem posicao --envenenado-troca-sem-perguntar	7
+livros nuvem posicao --envenenado-desfazer-tudo	5
+livros entre materias	11
+livros entre materias --envenenado-sem-materia-no-nome	6
+livros entre materias --envenenado-materia-pelo-prefixo	5
+livros entre materias --envenenado-propria-materia-marcada	5
+livros entre materias --envenenado-corrigir-sem-a-de-fora	6
+livros entre materias --envenenado-pagina-sem-materia	11
+livros entre materias --envenenado-outra-materia-na-frente	12
+livros entre materias --envenenado-materia-pela-chave	11
+livros exportar	19
 livros exportar --envenenado-gabarito-do-outro	6
-livros exportar --envenenado-sem-fonte	6
-livros exportar --envenenado-travessao	7
+livros exportar --envenenado-sem-fonte	7
+livros exportar --envenenado-travessao	6
 livros exportar --envenenado-pdf-na-copia	7
+livros exportar --envenenado-cancelar-baixa	13
+livros exportar --envenenado-exportar-direto	8
+livros exportar --envenenado-ver-troca-livro	10
 lista de base	6
 lista de base --envenenado-base-recusada	3
 lista de base --envenenado-sem-etiqueta	4
-titulos e roteiro do fechamento	21
+titulos e roteiro do fechamento	20
 preparar e enviar	8
+preparar e enviar --envenenado-folhas-direto	6
 leitor de pdf	34
-anexo como folha	16
+anexo como folha	15
 pago em	26
 copia confirmada	7
+alerta da copia com a nuvem	63
+alerta da copia --envenenado-alerta-so-local	59
+alerta da copia --envenenado-idade-do-envio	60
 exclusao de aluno em cascata	6
-relato e Voltar	13
+relato e Voltar	11
+Voltar sem entrada velha	8
+Voltar sem entrada velha --envenenado-entrada-velha	20
+aula salva sozinha	57
+aula salva sozinha --envenenado-grava-por-cima	8
+aula salva sozinha --envenenado-sem-rascunho-ao-sair	7
+aula salva sozinha --envenenado-retrato-absorve-tudo	9
+aula salva sozinha --envenenado-descartar-velho	6
+aula salva sozinha --envenenado-volta-atras	8
+aula salva sozinha --envenenado-desfazer-tudo	6
+aula salva sozinha --envenenado-desfazer-so-no-lote	9
+aula salva sozinha --envenenado-voltar-nao-pergunta	5
+Voltar do aparelho nas telas	42
+Voltar do aparelho --envenenado-voltar-sem-tela	40
+Voltar do aparelho --envenenado-volta-dois-passos	9
+Voltar do aparelho --envenenado-seta-nao-tira	47
+Voltar do aparelho --envenenado-pergunta-da-lista-some	43
+Voltar do aparelho --envenenado-folha-fora-do-historico	46
+Voltar do aparelho --envenenado-pergunta-do-formulario-some	42
+Voltar do aparelho --envenenado-guarda-depois-da-janela	51
+Voltar do aparelho --envenenado-sem-ramo-bib	42
+Voltar do aparelho --envenenado-estante-fora-do-retrato	55
+Voltar do aparelho --envenenado-vista-nao-volta	46
 copia ZIP e restauracao atomica	3
-nuvem fase 0	54
-nuvem fase 0 --envenenado-regra-aberta	53
-nuvem fase 0 --envenenado-leitor-escreve	54
-nuvem fase 0 --envenenado-observador-edita	52
-nuvem fase 0 --envenenado-sobe-vazio	42
-nuvem fase 0 --envenenado-anterior-cega	65
-nuvem fase 0 --envenenado-pendente-zerado	48
-nuvem registros (N1 fatia 2)	22
-nuvem registros --envenenado-fila-fora-da-transacao	17
-nuvem registros --envenenado-culpa-na-recusa-total	15
-nuvem recebe (N1 fatia 3)	35
-nuvem recebe --envenenado-ignora-lapide	19
-nuvem recebe --envenenado-velho-por-cima	18
+publicador do catalogo	9
+publicador do catalogo --envenenado-aceita-id-trocado	8
+publicador do catalogo --envenenado-escreve-fora-da-lista	7
+publicador do catalogo --envenenado-dois-lotes	5
+publicador do catalogo --envenenado-regra-herda-escrita	10
+publicador do catalogo --envenenado-repetido-ultima-vence	7
+publicador do catalogo --envenenado-nome-cortado	8
+publicador do catalogo --envenenado-registro-vazio-passa	8
+publicador do catalogo --envenenado-relatorio-grava	8
+publicador do catalogo --envenenado-so-pelo-id	10
+publicador do catalogo --envenenado-homonimo-na-lista	8
+publicador de arquivos	10
+publicador de arquivos --envenenado-reenvia	8
+publicador de arquivos --envenenado-grava-token	5
+publicador de arquivos --envenenado-catalogo-antes	9
+publicador de arquivos --envenenado-aceita-token	9
+publicador de arquivos --envenenado-sem-md5	9
+publicador de arquivos --envenenado-sem-conteudo	13
+biblioteca na nuvem, metas	23
+biblioteca na nuvem, metas --envenenado-troca-o-blob	19
+biblioteca na nuvem, metas --envenenado-solta-a-posicao	22
+biblioteca na nuvem, metas --envenenado-aceita-meta-invalido	19
+biblioteca na nuvem, metas --envenenado-liga-na-abertura	20
+biblioteca na nuvem, metas --envenenado-regrava-o-igual	19
+biblioteca na nuvem, metas --envenenado-store-aceita-outro-id	19
+biblioteca na nuvem, metas --envenenado-aceita-outro-formato	22
+biblioteca na nuvem, metas --envenenado-aceita-outras-paginas	20
+biblioteca na nuvem, metas --envenenado-aceita-mapa-texto	19
+biblioteca na nuvem, metas --envenenado-um-lote-so	24
+biblioteca na nuvem, metas --envenenado-app-aceita-outro-id	22
+biblioteca na nuvem, metas --envenenado-vencida-pede-tente	23
+biblioteca na nuvem, metas --envenenado-junta-as-contas	22
+regras do storage	5
+regras do storage --envenenado-outra-conta	7
+regras do storage --envenenado-sem-login	7
+regras do storage --envenenado-escrita	5
+regras do storage --envenenado-leitor-le	7
+regras do storage --envenenado-nome-livre	5
+livros da nuvem, baixar	86
+livros da nuvem, baixar --envenenado-sem-hash	40
+livros da nuvem, baixar --envenenado-guarda-parcial	40
+livros da nuvem, baixar --envenenado-baixa-dois	57
+livros da nuvem, baixar --envenenado-aceita-curto	43
+livros da nuvem, baixar --envenenado-cor-pela-posicao	42
+livros da nuvem, baixar --envenenado-grava-na-conta-nova	72
+livros da nuvem, baixar --envenenado-sem-prazo	53
+livros da nuvem, baixar --envenenado-cancelar-nao-solta	57
+livros da nuvem, baixar --envenenado-copia-inteira	62
+livros da nuvem, baixar --envenenado-solta-antes-do-redesenho	54
+livros da nuvem, baixar --envenenado-camada-presa	66
+pacotes da nuvem, atualizar	46
+pacotes da nuvem, atualizar --envenenado-pacote-duplica	12
+pacotes da nuvem, atualizar --envenenado-pacote-sem-hash	14
+pacotes da nuvem, atualizar --envenenado-pacote-para-tudo	11
+pacotes da nuvem, atualizar --envenenado-pacote-removido-volta	17
+pacotes da nuvem, atualizar --envenenado-sem-livro-sem-botao	44
+pacotes da nuvem, atualizar --envenenado-livros-baixa-sempre	21
+pacotes da nuvem, atualizar --envenenado-sem-conferir-espaco	24
+pacotes da nuvem, atualizar --envenenado-sem-vez-unica	43
+pacotes da nuvem, atualizar --envenenado-livros-param-pacotes	129
+pacotes da nuvem, atualizar --envenenado-importar-durante-serie	53
+pacotes da nuvem, atualizar --envenenado-removido-por-outro-nome	45
+pacotes da nuvem, atualizar --envenenado-frase-por-podeatualizar	10
+pacotes da nuvem, atualizar --envenenado-sem-ouvinte-das-frases	14
+celular, pacotes da nuvem (A1)	159
+celular, pacotes da nuvem --envenenado-porta-aceita-dados	16
+celular, pacotes da nuvem --envenenado-celular-grava-lista	62
+celular, pacotes da nuvem --envenenado-baixa-sem-wifi	14
+celular, pacotes da nuvem --envenenado-observador-baixa	44
+celular, pacotes da nuvem --envenenado-porta-sem-conferir-lista	13
+celular, pacotes da nuvem --envenenado-continua-sem-wifi	50
+celular, pacotes da nuvem --envenenado-pacote-falho-em-laco	58
+celular, Biblioteca so leitura (A2)	111
+celular, Biblioteca --envenenado-celular-mostra-no-material	25
+celular, Biblioteca --envenenado-celular-grava-ao-navegar	111
+celular, Biblioteca --envenenado-diz-que-sumiu	20
+celular, Biblioteca --envenenado-resto-pelo-pacote-do-modulo	26
+celular, Biblioteca --envenenado-pacote-pelo-prefixo	99
+celular, Biblioteca --envenenado-nao-tem-antes-de-prontos	91
+celular, Biblioteca --envenenado-redesenho-leve-velho	32
+celular, PDF da lista (A3)	41
+celular, PDF --envenenado-pdf-grava-no-celular	10
+celular, PDF --envenenado-pdf-sem-gabarito-separado	9
+celular, PDF --envenenado-pdf-pronto-tres-numa-linha	9
+nuvem fase 0	45
+nuvem fase 0 --envenenado-regra-aberta	44
+nuvem fase 0 --envenenado-leitor-escreve	44
+nuvem fase 0 --envenenado-observador-edita	48
+nuvem fase 0 --envenenado-sobe-vazio	36
+nuvem fase 0 --envenenado-anterior-cega	62
+nuvem fase 0 --envenenado-pendente-zerado	43
+nuvem registros (N1 fatia 2)	16
+nuvem registros --envenenado-fila-fora-da-transacao	15
+nuvem registros --envenenado-culpa-na-recusa-total	13
+nuvem recebe (N1 fatia 3)	32
+nuvem recebe --envenenado-ignora-lapide	16
+nuvem recebe --envenenado-velho-por-cima	13
 nuvem recebe --envenenado-pagina-so-carimbo	31
-nuvem recebe --envenenado-sem-already-exists	19
-nuvem recebe --envenenado-fusao-pelo-prefixo	22
-nuvem recebe --envenenado-eco-so-sem-carimbo	18
-nuvem diagnostico (D7)	31
-nuvem diagnostico --envenenado-diagnostico-aberto	32
-nuvem diagnostico --envenenado-observador-grava	32
-nuvem recebe --envenenado-fila-sobrevive-ao-apagar	26
-nuvem recebe --envenenado-aplica-desligado	26
-nuvem recebe --envenenado-celular-enfileira-fusao	28
-nuvem recebe --envenenado-restauro-sem-iguais	30
-nuvem recebe --envenenado-confirma-sem-apagado	18
-nuvem recebe --envenenado-religar-sem-enfileirar	27
-nuvem recebe --envenenado-sem-pulo	28
-celular so leitura	75
-celular so leitura --envenenado-envia	51
-celular so leitura --envenenado-edicao	20
-celular so leitura --envenenado-grava	17
-celular so leitura --envenenado-tela	57
-celular so leitura --envenenado-limite-640	56
-celular so leitura --envenenado-janela-640	56
-celular so leitura --envenenado-grava-abertura	20
-celular edita (D6b)	60
-celular edita --envenenado-celular-envia-copia	52
-celular edita --envenenado-observador-edita	55
-celular edita --envenenado-corte-sobe	45
-celular edita --envenenado-remarca-todas	24
-celular edita --envenenado-remarca-solta	22
-celular edita --envenenado-sem-choque	21
-celular edita --envenenado-duracao-padrao	24
-celular edita --envenenado-cancela-sempre-sem	33
-celular edita --envenenado-cobranca-volta	19
-celular edita --envenenado-rolagem-antiga	18
-celular ficha (D6c lote 2)	37
-celular ficha --envenenado-sem-55	18
-celular ficha --envenenado-texto-errado	17
-celular ficha --envenenado-abre-sozinho	17
-celular ficha --envenenado-campo-obrigatorio	19
-celular ficha --envenenado-campos-nao-sobem	24
-celular ficha --envenenado-cobranca-retrato	27
-celular ficha --envenenado-observador-cadastra	32
-celular ficha --envenenado-extracao-antiga	21
-celular ficha --envenenado-aceita-http	21
-celular ficha --envenenado-nunca-desatualizado	27
-celular dinheiro (D6c lote 3)	31
-celular dinheiro --envenenado-selo-pelo-mes	19
-celular dinheiro --envenenado-parcial-vira-pago	19
-celular dinheiro --envenenado-aberto-vira-nada	18
-celular dinheiro --envenenado-total-do-mes	18
-celular dinheiro --envenenado-proposto-do-mes	20
-celular dinheiro --envenenado-cancelada-cobra	19
-celular dinheiro --envenenado-nome-antigo	18
-celular dinheiro --envenenado-pago-fora-da-acao	23
-celular dinheiro --envenenado-preco-de-hoje	24
-celular dinheiro --envenenado-observador-paga	27
-celular dinheiro --envenenado-sem-cancelada-a-frente	19
-celular dinheiro --envenenado-tira-hoje-do-proposto	19
-celular dinheiro --envenenado-falta-e-o-total	19
-celular dinheiro --envenenado-sem-meses-anteriores	19
-celular dinheiro --envenenado-cancela-sem-confirmar	19
-celular dinheiro --envenenado-sem-redesenho	19
-celular avisos (D6c lote 4)	39
-celular avisos --envenenado-cobra-antes-do-dia-6	21
-celular avisos --envenenado-observador-cobra	28
-celular avisos --envenenado-telefone-de-texto-vira-link	33
-celular avisos --envenenado-valor-fora-do-selo	19
-celular avisos --envenenado-registrada-falta-registrar	19
-celular avisos --envenenado-mais-de-3-avisos	24
-celular avisos --envenenado-lembrete-fora-da-janela	24
-celular avisos --envenenado-observador-sem-sessao	33
+nuvem recebe --envenenado-sem-already-exists	12
+nuvem recebe --envenenado-fusao-pelo-prefixo	17
+nuvem recebe --envenenado-eco-so-sem-carimbo	16
+nuvem diagnostico (D7)	26
+nuvem diagnostico --envenenado-diagnostico-aberto	26
+nuvem diagnostico --envenenado-observador-grava	26
+nuvem folhas (N2 fatia 1)	30
+nuvem folhas --envenenado-sem-hash	9
+nuvem folhas --envenenado-regrava-igual	12
+nuvem folhas --envenenado-celular-edita-folha	15
+nuvem folhas --envenenado-aplica-sem-conferir-hash	13
+nuvem folhas --envenenado-lapide-orfa	15
+nuvem folhas --envenenado-exclui-sem-lapide	18
+nuvem folhas --envenenado-limpa-por-cursor	18
+nuvem folhas --envenenado-restauro-sem-lapide	19
+nuvem folhas --envenenado-precondicao-prende	18
+nuvem folhas --envenenado-apaga-estado-no-apagar-tudo	29
+nuvem folhas --envenenado-pagina-grande-tenta	29
+nuvem folhas --envenenado-sem-reconciliar	35
+nuvem folhas --envenenado-quarentena-sobrevive-ao-restauro	24
+nuvem anexos (N2 fatia 2)	44
+nuvem anexos --envenenado-sha-errado	23
+nuvem anexos --envenenado-sobe-duas-vezes	20
+nuvem anexos --envenenado-lapida-o-recebido	38
+nuvem anexos --envenenado-sem-defesa	39
+nuvem recebe --envenenado-fila-sobrevive-ao-apagar	22
+nuvem recebe --envenenado-aplica-desligado	23
+nuvem recebe --envenenado-celular-enfileira-fusao	22
+nuvem recebe --envenenado-restauro-sem-iguais	24
+nuvem recebe --envenenado-confirma-sem-apagado	13
+nuvem recebe --envenenado-religar-sem-enfileirar	23
+nuvem recebe --envenenado-sem-pulo	23
+celular so leitura	68
+celular so leitura --envenenado-envia	46
+celular so leitura --envenenado-edicao	15
+celular so leitura --envenenado-grava	14
+celular so leitura --envenenado-tela	51
+celular so leitura --envenenado-limite-640	54
+celular so leitura --envenenado-janela-640	51
+celular so leitura --envenenado-grava-abertura	14
+celular edita (D6b)	58
+celular edita --envenenado-celular-envia-copia	50
+celular edita --envenenado-observador-edita	54
+celular edita --envenenado-corte-sobe	43
+celular edita --envenenado-remarca-todas	20
+celular edita --envenenado-remarca-solta	17
+celular edita --envenenado-sem-choque	19
+celular edita --envenenado-duracao-padrao	21
+celular edita --envenenado-cancela-sempre-sem	27
+celular edita --envenenado-cobranca-volta	17
+celular edita --envenenado-rolagem-antiga	13
+celular edita --envenenado-ajuste-todas	18
+celular edita --envenenado-ajuste-lista-fixa	20
+celular ficha (D6c lote 2)	31
+celular ficha --envenenado-sem-55	14
+celular ficha --envenenado-texto-errado	12
+celular ficha --envenenado-abre-sozinho	13
+celular ficha --envenenado-campo-obrigatorio	16
+celular ficha --envenenado-campos-nao-sobem	19
+celular ficha --envenenado-cobranca-retrato	23
+celular ficha --envenenado-observador-cadastra	28
+celular ficha --envenenado-extracao-antiga	15
+celular ficha --envenenado-planejamento-solto	12
+celular ficha --envenenado-aceita-http	15
+celular ficha --envenenado-nunca-desatualizado	22
+celular dinheiro (D6c lote 3)	27
+celular dinheiro --envenenado-selo-pelo-mes	14
+celular dinheiro --envenenado-parcial-vira-pago	13
+celular dinheiro --envenenado-aberto-vira-nada	14
+celular dinheiro --envenenado-total-do-mes	13
+celular dinheiro --envenenado-proposto-do-mes	14
+celular dinheiro --envenenado-cancelada-cobra	13
+celular dinheiro --envenenado-nome-antigo	14
+celular dinheiro --envenenado-pago-fora-da-acao	19
+celular dinheiro --envenenado-preco-de-hoje	18
+celular dinheiro --envenenado-observador-paga	22
+celular dinheiro --envenenado-sem-cancelada-a-frente	17
+celular dinheiro --envenenado-tira-hoje-do-proposto	15
+celular dinheiro --envenenado-falta-e-o-total	13
+celular dinheiro --envenenado-sem-meses-anteriores	16
+celular dinheiro --envenenado-cancela-sem-confirmar	14
+celular dinheiro --envenenado-sem-redesenho	15
+carga inicial so nas provas	22
+carga inicial --envenenado-carga-em-producao	22
+celular avisos (D6c lote 4)	72
+celular avisos --envenenado-cobra-antes-do-dia-6	14
+celular avisos --envenenado-observador-cobra	23
+celular avisos --envenenado-telefone-de-texto-vira-link	28
+celular avisos --envenenado-valor-fora-do-selo	15
+celular avisos --envenenado-registrada-falta-registrar	13
+celular avisos --envenenado-lembrete-fora-da-janela	19
+celular avisos --envenenado-observador-sem-sessao	28
+celular transbordo	132
+celular transbordo --envenenado-aviso-largo	135
+celular transbordo --envenenado-elemento-largo	132
+celular transbordo --envenenado-aba-estreita	133
+celular transbordo --envenenado-observador-ve-botao	132
+celular mensagem do mes	63
+celular mensagem --envenenado-texto-fora-do-pdf	18
+celular mensagem --envenenado-texto-nao-sobe	48
+celular mensagem --envenenado-observador-edita-texto	47
+celular mensagem --envenenado-vale-o-primeiro	36
+celular mensagem --envenenado-vale-quem-chega-depois	24
+celular mensagem --envenenado-resumo-sem-precondicao	43
+celular mensagem --envenenado-tablet-antigo-edita	71
+celular avisos --envenenado-lista-aberta-por-padrao	12
+celular avisos --envenenado-marca-em-registrada	41
+celular avisos --envenenado-marca-e-lista-discordam	39
+celular avisos --envenenado-avisos-empilhados	34
+celular avisos --envenenado-recolhido-empurra	37
+celular avisos --envenenado-dispensa-para-sempre	59
+celular avisos --envenenado-dispensa-nao-some	44
+celular avisos --envenenado-dispensa-na-nuvem	46
+celular avisos --envenenado-topo-alto	38
 cabecalho tablet em pe	5
 alvos de toque tablet (B6)	7
+sistema visual na tela (F1)	10
+sistema visual --envenenado-botao-verde	9
+sistema visual --envenenado-fonte-11px	9
+sistema visual --envenenado-glifo-solto	10
+sistema visual --envenenado-icone-vazio	9
 trilha vinculos corrigidos	8
-preço descartado não vaza	5
+trilha do zero e Voltar	35
+trilha do zero --envenenado-trilha-antes-do-voltar	7
+seletor: sinais = pagina do assunto	28
+seletor --envenenado-sinais-do-modulo	26
+seletor --envenenado-voltar-fecha-seletor	13
+seletor --envenenado-sem-enem-no-sinal	14
+seletor --envenenado-vizinhos-de-todos-os-sinais	27
+preço descartado não vaza	6
 ações de aula no fechamento	6
 documento do ciclo (tela)	31
 biblioteca lerKits	15
-biblioteca lerKits --envenenado-guarda	4
-biblioteca lerKits --envenenado-empate	8
+biblioteca lerKits --envenenado-guarda	5
+biblioteca lerKits --envenenado-empate	7
 biblioteca lerKits --envenenado-ajuda	6
 folha avisa mudancas	3
 folha --envenenado-cancela	3
-folha --envenenado-lixeira-muda	3
-folha --envenenado-alca	3
-folha --envenenado-traco-cancelado	3
-biblioteca listas --envenenado-palma	257
-biblioteca listas --envenenado-contorno	258
-biblioteca listas --envenenado-apara	257
+folha --envenenado-lixeira-muda	2
+folha --envenenado-alca	2
+folha --envenenado-traco-cancelado	2
+biblioteca listas --envenenado-palma	260
+biblioteca listas --envenenado-contorno	260
+biblioteca listas --envenenado-apara	259
 biblioteca listas --envenenado-lembra	20
 painel de valores	16
 painel de valores --envenenado-aberto	14
 painel de valores --envenenado-esquece	16
-gerador da biblioteca	82
-banco da biblioteca	3
-provas da biblioteca	6
+gerador da biblioteca	66
+banco da biblioteca	4
+provas da biblioteca	5
+cadernos sme da biblioteca	10

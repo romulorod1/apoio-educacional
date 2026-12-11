@@ -273,7 +273,13 @@ conf('controle: bateria com PORTAO_SELECAO numa copia do yml e pega', /PORTAO_SE
 conf('controle: o job seguinte nao entra no recorte do job (o recorte para no proximo job)', /portao-navegador:\n/.test(nivel1) || /portao-tocadas:\n/.test(nivel1), false);
 conf('o instrumento ve os dois jobs', bateria.length > 200 && nivel1.length > 200, true);
 conf('a bateria (portao-navegador-fatia) nunca define PORTAO_SELECAO', /PORTAO_SELECAO/.test(bateria), false);
-conf('a bateria roda o portao inteiro em 8 fatias fixas', /fatia: \[1, 2, 3, 4, 5, 6, 7, 8\]/.test(bateria) && /confere_tudo\.sh --pedaco \$\{\{ matrix\.fatia \}\}\/8/.test(bateria), true);
+{
+  const N = require('./divide_portao.js').FATIAS_DA_BATERIA;
+  const lista = 'fatia: [' + Array.from({ length: N }, (_, i) => i + 1).join(', ') + ']';
+  conf('a bateria roda o portao inteiro em ' + N + ' fatias fixas (a matriz e 1..FATIAS_DA_BATERIA)',
+    bateria.indexOf(lista) >= 0 && bateria.indexOf('confere_tudo.sh --pedaco ${{ matrix.fatia }}/' + N) >= 0 &&
+    bateria.indexOf('(fatia ${{ matrix.fatia }} de ' + N + ')') >= 0, true);
+}
 conf('o nivel 1 define PORTAO_SELECAO', /PORTAO_SELECAO=/.test(nivel1), true);
 conf('o nivel 1 roda com --provas (o confere_tudo diz que e so o nivel 1)', /confere_tudo\.sh --provas /.test(nivel1), true);
 conf('PORTAO_SELECAO so aparece no job do nivel 1', (yml.match(/PORTAO_SELECAO/g) || []).length, (nivel1.match(/PORTAO_SELECAO/g) || []).length);

@@ -21,6 +21,7 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
   await RELOGIO.naPagina(pag);
   const erros = [];
   pag.on('pageerror', e => erros.push(e.message));
+  await require('./_sem_ibge').semIbge(pag);  // o IBGE fica de fora: erro de console de terceiro nao reprova a prova
   pag.on('dialog', async d => { try { await d.accept(); } catch (e) { } });
   await pag.goto('http://127.0.0.1:8777/index.html', { waitUntil: 'networkidle0' });
   await esp(2200);
