@@ -88,7 +88,7 @@ const RE_COR = new RegExp(
  * seletores da lista começam por um destes ids (o id inteiro: um
  * "#modal-jogo-trilhas" não é o jogo, e um "body #modal-jogo-trilha" também
  * não, porque o começo da regra é outro). */
-const ESCOPO_DO_JOGO = ['#modal-jogo-trilha', '#modal-jogo-comecar', '#modal-jogo-fim', '#modal-jogo-boneco', '#modal-jogo-album'];   // J5: o álbum
+const ESCOPO_DO_JOGO = ['#modal-jogo-trilha', '#modal-jogo-comecar', '#modal-jogo-fim', '#modal-jogo-boneco', '#modal-jogo-album', '#modal-jogo-memoria'];   // J5: o álbum; F4: a Memória
 function dividirSeletores(sel) {
   const partes = [];
   let nivel = 0, atual = '';
