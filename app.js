@@ -40341,62 +40341,85 @@
     s += '<rect x="' + (x - 7) + '" y="' + (y - 21) + '" width="14" height="6" rx="2" fill="' + (MEM_COR_PAPEL[papel] || MEM_COR_PAPEL.aluno) + '" stroke="' + borda + '" stroke-width="2"/>';
     return s;
   }
-  // as figuras: um traço só (contorno de tinta 2,6 sobre 100), no máximo três tons, sem degradê
+  /* As figuras: um traço só, no máximo três tons, sem degradê. Cada desenho tem
+   * a caixa justa (o viewBox abraça o desenho e meio traço), para a figura
+   * ocupar a largura útil da carta; o traço que separa fatias e partes é o
+   * mais grosso (jm-f-sep), para contar de longe. Uma figura muito alta ganha
+   * folga dos lados (no máximo 1,2 de altura por largura), para caber na carta. */
+  var MEM_FIG_ALTURA_MAX = 1.2;
+  function caixaDaFigura(x, y, w, h, folga) {
+    var f = folga === undefined ? 2.4 : folga;
+    x -= f; y -= f; w += 2 * f; h += 2 * f;
+    if (h / w > MEM_FIG_ALTURA_MAX) { var nw = h / MEM_FIG_ALTURA_MAX; x -= (nw - w) / 2; w = nw; }
+    return n1(x) + ' ' + n1(y) + ' ' + n1(w) + ' ' + n1(h);
+  }
   function pizzaMem(n, d) {
-    var s = '<circle class="jm-f-tr" cx="50" cy="50" r="46" fill="#F3E3C0"/>', i, a0, a1, r = 39;
+    var s = '<circle class="jm-f-tr" cx="50" cy="50" r="46" fill="#F3E3C0"/>', i, a0, a1, r = 40;
     for (i = 0; i < d; i++) {
       a0 = -Math.PI / 2 + i * 2 * Math.PI / d; a1 = a0 + 2 * Math.PI / d;
-      s += '<path class="jm-f-tr" d="M50 50L' + n1(50 + r * Math.cos(a0)) + ' ' + n1(50 + r * Math.sin(a0)) + 'A' + r + ' ' + r + ' 0 0 1 ' + n1(50 + r * Math.cos(a1)) + ' ' + n1(50 + r * Math.sin(a1)) + 'Z" fill="' + (i < n ? '#E4572E' : '#FFFBF0') + '"/>';
+      s += '<path class="jm-f-sep" d="M50 50L' + n1(50 + r * Math.cos(a0)) + ' ' + n1(50 + r * Math.sin(a0)) + 'A' + r + ' ' + r + ' 0 0 1 ' + n1(50 + r * Math.cos(a1)) + ' ' + n1(50 + r * Math.sin(a1)) + 'Z" fill="' + (i < n ? '#E4572E' : '#FFFBF0') + '"/>';
     }
-    return svgMem('0 0 100 100', s);
+    return svgMem(caixaDaFigura(4, 4, 92, 92), s);
   }
   function barraMem(n, d) {
     var s = '', i, w = 92 / d;
-    for (i = 0; i < d; i++) s += '<rect class="jm-f-tr" x="' + n1(4 + i * w) + '" y="34" width="' + n1(w) + '" height="32" fill="' + (i < n ? '#E4572E' : '#FFFBF0') + '"/>';
-    return svgMem('0 0 100 100', s);
+    for (i = 0; i < d; i++) s += '<rect class="jm-f-sep" x="' + n1(4 + i * w) + '" y="32" width="' + n1(w) + '" height="36" fill="' + (i < n ? '#E4572E' : '#FFFBF0') + '"/>';
+    return svgMem(caixaDaFigura(4, 32, 92, 36, 2.6), s);
   }
-  function cubosMem(a, b, c) {
+  function cubosMem(a0, b0, c0) {
+    // o bloco deitado (a menor aresta em pé): o volume é o mesmo e o desenho cabe largo na carta, sem bloco alto e fino
+    var arestas = [a0, b0, c0].sort(function (x, y) { return y - x; }), a = arestas[0], b = arestas[1], c = arestas[2];
     var u = 100 / ((a + b) * 0.866 + 0.6), ux = 0.866 * u, uy = 0.5 * u, uz = u;
     var larg = (a + b) * ux, alt = (a + b) * uy + c * uz, esc = Math.min(1, 96 / alt, 96 / larg);
-    ux *= esc; uy *= esc; uz *= esc; alt *= esc;
+    ux *= esc; uy *= esc; uz *= esc; alt *= esc; larg *= esc;
     var ox = 50 + (b - a) * ux / 2, oy = (100 - alt) / 2 + c * uz;
     function p(i, j, k) { return n1(ox + (i - j) * ux) + ' ' + n1(oy + (i + j) * uy - k * uz); }
     var s = '', i, j, k;
     for (i = 0; i < a; i++) for (j = 0; j < b; j++) s += '<path class="jm-f-tr" fill="#BFE6FF" d="M' + p(i, j, c) + 'L' + p(i + 1, j, c) + 'L' + p(i + 1, j + 1, c) + 'L' + p(i, j + 1, c) + 'Z"/>';
     for (i = 0; i < a; i++) for (k = 0; k < c; k++) s += '<path class="jm-f-tr" fill="#5AA9E6" d="M' + p(i, b, k) + 'L' + p(i + 1, b, k) + 'L' + p(i + 1, b, k + 1) + 'L' + p(i, b, k + 1) + 'Z"/>';
     for (j = 0; j < b; j++) for (k = 0; k < c; k++) s += '<path class="jm-f-tr" fill="#2F6FB5" d="M' + p(a, j, k) + 'L' + p(a, j + 1, k) + 'L' + p(a, j + 1, k + 1) + 'L' + p(a, j, k + 1) + 'Z"/>';
-    return svgMem('0 0 100 100', s);
+    return svgMem(caixaDaFigura(ox - b * ux, oy - c * uz, larg, alt), s);
   }
   /* Os sólidos em verde-menta (aresta escondida em tracejado fino): os cinco do
-   * protótipo e, no mesmo traço, o bloco retangular e o prisma de base triangular. */
+   * protótipo e, no mesmo traço, o bloco retangular e o prisma de base triangular.
+   * [desenho, caixa justa x, y, largura, altura]. */
   var SOLIDOS_DA_MEMORIA = {
-    cilindro: '<path class="jm-f-tr" fill="#5CC9A7" d="M18 26V74A32 12 0 0 0 82 74V26Z"/><ellipse class="jm-f-tr" fill="#C9F2E3" cx="50" cy="26" rx="32" ry="12"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M18 74A32 12 0 0 1 82 74"/>',
-    cubo: '<path class="jm-f-tr" fill="#C9F2E3" d="M50 10 86 28 50 46 14 28Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M14 28 50 46V90L14 72Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M86 28 50 46V90L86 72Z"/>',
-    bloco: '<path class="jm-f-tr" fill="#C9F2E3" d="M8 34 58 18 92 32 42 48Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M8 34 42 48V80L8 66Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M92 32 42 48V80L92 64Z"/>',
-    cone: '<path class="jm-f-tr" fill="#5CC9A7" d="M50 8 18 76A32 12 0 0 0 82 76Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M18 76A32 12 0 0 1 82 76"/>',
-    piramide: '<path class="jm-f-tr" fill="#5CC9A7" d="M50 8 12 70 44 90Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M50 8 44 90 88 66Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M12 70 58 52 88 66M58 52 50 8"/>',
-    prisma: '<path class="jm-f-tr" fill="#2E9C7C" d="M30 40 70 18 92 62 52 84Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M30 40 70 18 48 62 8 84Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M48 62 92 62"/><path class="jm-f-tr" fill="#C9F2E3" d="M8 84 52 84 30 40Z"/>',
-    esfera: '<circle class="jm-f-tr" fill="#5CC9A7" cx="50" cy="50" r="40"/><path class="jm-f-fio" d="M10 50A40 13 0 0 0 90 50"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M10 50A40 13 0 0 1 90 50"/><path fill="#C9F2E3" d="M30 26q10-10 22-8q-14 4-18 16Z"/>'
+    cilindro: ['<path class="jm-f-tr" fill="#5CC9A7" d="M12 26V74A38 12 0 0 0 88 74V26Z"/><ellipse class="jm-f-tr" fill="#C9F2E3" cx="50" cy="26" rx="38" ry="12"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M12 74A38 12 0 0 1 88 74"/>', 12, 14, 76, 72],
+    cubo: ['<path class="jm-f-tr" fill="#C9F2E3" d="M50 10 86 28 50 46 14 28Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M14 28 50 46V90L14 72Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M86 28 50 46V90L86 72Z"/>', 14, 10, 72, 80],
+    bloco: ['<path class="jm-f-tr" fill="#C9F2E3" d="M8 34 58 18 92 32 42 48Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M8 34 42 48V80L8 66Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M92 32 42 48V80L92 64Z"/>', 8, 18, 84, 62],
+    cone: ['<path class="jm-f-tr" fill="#5CC9A7" d="M50 8 12 76A38 12 0 0 0 88 76Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M12 76A38 12 0 0 1 88 76"/>', 12, 8, 76, 80],
+    piramide: ['<path class="jm-f-tr" fill="#5CC9A7" d="M50 8 12 70 44 90Z"/><path class="jm-f-tr" fill="#2E9C7C" d="M50 8 44 90 88 66Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M12 70 58 52 88 66M58 52 50 8"/>', 12, 8, 76, 82],
+    prisma: ['<path class="jm-f-tr" fill="#2E9C7C" d="M30 40 70 18 92 62 52 84Z"/><path class="jm-f-tr" fill="#5CC9A7" d="M30 40 70 18 48 62 8 84Z"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M48 62 92 62"/><path class="jm-f-tr" fill="#C9F2E3" d="M8 84 52 84 30 40Z"/>', 8, 18, 84, 66],
+    esfera: ['<circle class="jm-f-tr" fill="#5CC9A7" cx="50" cy="50" r="40"/><path class="jm-f-fio" d="M10 50A40 13 0 0 0 90 50"/><path class="jm-f-fio" stroke-dasharray="3 5" d="M10 50A40 13 0 0 1 90 50"/><path fill="#C9F2E3" d="M30 26q10-10 22-8q-14 4-18 16Z"/>', 10, 10, 80, 80]
   };
+  function solidoMem(nome) { var x = SOLIDOS_DA_MEMORIA[nome] || SOLIDOS_DA_MEMORIA.cubo; return svgMem(caixaDaFigura(x[1], x[2], x[3], x[4]), x[0]); }
   /* As planificações, faces em menta clara com uma destacada. */
   function planificacaoMem(nome) {
-    var C = '#C9F2E3', D = '#5CC9A7', s = '';
+    var C = '#C9F2E3', D = '#5CC9A7', s = '', cx;
     function ret(x, y, w, h, cor) { return '<rect class="jm-f-tr" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + cor + '"/>'; }
     function tri(p, cor) { return '<path class="jm-f-tr" fill="' + cor + '" d="M' + p + 'Z"/>'; }
     if (nome === 'bloco') {
       s = ret(26, 20, 24, 18, C) + ret(8, 38, 18, 24, C) + ret(26, 38, 24, 24, D) + ret(50, 38, 18, 24, C) + ret(68, 38, 24, 24, C) + ret(26, 62, 24, 18, C);
+      cx = [8, 20, 84, 60];
     } else if (nome === 'piramide') {
       s = ret(35, 35, 30, 30, D) + tri('35 35 65 35 50 8', C) + tri('35 65 65 65 50 92', C) + tri('35 35 35 65 8 50', C) + tri('65 35 65 65 92 50', C);
+      cx = [8, 8, 84, 84];
     } else if (nome === 'prisma') {
-      s = ret(17, 30, 22, 40, C) + ret(39, 30, 22, 40, D) + ret(61, 30, 22, 40, C) + tri('39 30 61 30 50 11', C) + tri('39 70 61 70 50 89', C);
+      // três faces de 26 de largo e as duas bases (triângulos de lado 26) na face do meio
+      s = ret(11, 30, 26, 40, C) + ret(37, 30, 26, 40, D) + ret(63, 30, 26, 40, C) + tri('37 30 63 30 50 7.5', C) + tri('37 70 63 70 50 92.5', C);
+      cx = [11, 7.5, 78, 85];
     } else if (nome === 'cilindro') {
-      s = ret(18, 37, 64, 26, D) + '<circle class="jm-f-tr" cx="50" cy="24" r="13" fill="' + C + '"/><circle class="jm-f-tr" cx="50" cy="76" r="13" fill="' + C + '"/>';
+      // a face de lado tem a largura da volta da base (2 x pi x 13, cerca de 80)
+      s = ret(10, 37, 80, 26, D) + '<circle class="jm-f-tr" cx="50" cy="24" r="13" fill="' + C + '"/><circle class="jm-f-tr" cx="50" cy="76" r="13" fill="' + C + '"/>';
+      cx = [10, 11, 80, 78];
     } else if (nome === 'cone') {
-      s = '<path class="jm-f-tr" fill="' + D + '" d="M50 10 78 58A52 52 0 0 1 22 58Z"/><circle class="jm-f-tr" cx="50" cy="76" r="13" fill="' + C + '"/>';
+      s = '<path class="jm-f-tr" fill="' + D + '" d="M50 6 88 50A58.1 58.1 0 0 1 12 50Z"/><circle class="jm-f-tr" cx="50" cy="76.1" r="12" fill="' + C + '"/>';
+      cx = [12, 6, 76, 82.1];
     } else {
       [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2]].forEach(function (q, i) { s += ret(4 + q[0] * 23, 15.5 + q[1] * 23, 23, 23, i === 2 ? D : C); });
+      cx = [4, 15.5, 92, 69];
     }
-    return svgMem('0 0 100 100', s);
+    return svgMem(caixaDaFigura(cx[0], cx[1], cx[2], cx[3]), s);
   }
   function relogioMem(h, m) {
     var s = '<circle class="jm-f-tr" cx="50" cy="50" r="44" fill="#FFFBF0"/>', i, a;
@@ -40405,7 +40428,7 @@
     s += '<path class="jm-f-tr" stroke-width="5" d="M50 50L' + n1(50 + 22 * Math.sin(a)) + ' ' + n1(50 - 22 * Math.cos(a)) + '"/>';
     a = m * Math.PI / 30;
     s += '<path class="jm-f-ponteiro" d="M50 50L' + n1(50 + 33 * Math.sin(a)) + ' ' + n1(50 - 33 * Math.cos(a)) + '"/><circle cx="50" cy="50" r="3.6" fill="#3B2A4A"/>';
-    return svgMem('0 0 100 100', s);
+    return svgMem(caixaDaFigura(6, 6, 88, 88), s);
   }
 
   /* A face da carta (o que o motor descreve, desenhado): { html, rotulo }. A
@@ -40457,11 +40480,11 @@
     if (f.k === 'prob') return { html: '<span class="jm-m jm-m-p" style="' + px1(.125 * cw) + '">' + escMem(f.t) + '</span>', rotulo: f.t };
     if (f.k === 'fig') {
       var d = f.fig === 'pizza' ? pizzaMem(f.n, f.d) : f.fig === 'barra' ? barraMem(f.n, f.d) : f.fig === 'cubos' ? cubosMem(f.a, f.b, f.c) :
-        f.fig === 'relogio' ? relogioMem(f.h, f.m) : f.fig === 'planificacao' ? planificacaoMem(f.nome) : svgMem('0 0 100 100', SOLIDOS_DA_MEMORIA[f.nome] || SOLIDOS_DA_MEMORIA.cubo);
+        f.fig === 'relogio' ? relogioMem(f.h, f.m) : f.fig === 'planificacao' ? planificacaoMem(f.nome) : solidoMem(f.nome);
       rotulo = f.fig === 'pizza' ? 'Pizza com ' + f.n + ' de ' + f.d + ' fatias pintadas' : f.fig === 'barra' ? 'Barra com ' + f.n + ' de ' + f.d + ' partes pintadas' :
         f.fig === 'cubos' ? 'Bloco de cubinhos: ' + f.a + ' por ' + f.b + ' por ' + f.c : f.fig === 'relogio' ? 'Relógio de ponteiros' :
         f.fig === 'planificacao' ? 'Planificação de um sólido' : 'Desenho de um sólido';
-      return { html: '<span class="jm-figura">' + d + '</span>', rotulo: rotulo };
+      return { html: '<span class="jm-figura">' + d + '</span>', rotulo: rotulo, figura: true };
     }
     return { html: '<span class="jm-m" style="' + px1(.2 * cw) + '">' + escMem(f.t || '') + '</span>', rotulo: String(f.t || '') };
   }
@@ -40992,7 +41015,7 @@
       b._rotulo = face.rotulo;
       b.style.setProperty('--jm-cresce', String(L.cresce));
       b.innerHTML = '<span class="jm-c-chao"></span><span class="jm-c-pose"><span class="jm-c-anel"></span><span class="jm-c-salto"><span class="jm-c-in">' +
-        '<span class="jm-c-lado jm-c-verso">' + VERSO_DA_MEMORIA + '</span><span class="jm-c-lado jm-c-frente"><span class="jm-c-miolo">' + face.html + '</span><span class="jm-c-selo"></span></span>' +
+        '<span class="jm-c-lado jm-c-verso">' + VERSO_DA_MEMORIA + '</span><span class="jm-c-lado jm-c-frente"><span class="jm-c-miolo' + (face.figura ? ' jm-c-miolo-fig' : '') + '">' + face.html + '</span><span class="jm-c-selo"></span></span>' +
         '</span></span></span>';
       var cel = el('div', { class: 'jm-cel', role: 'gridcell' }, [b]);
       linhas[pos.lin].appendChild(cel);
@@ -41647,7 +41670,7 @@
   function miniaturaDaCarta(face) {
     var f = faceDaMemoria(face, 92);
     var b = el('span', { class: 'jm-mini', 'aria-label': f.rotulo, role: 'img' });
-    b.innerHTML = '<span class="jm-c-miolo">' + f.html + '</span>';
+    b.innerHTML = '<span class="jm-c-miolo' + (f.figura ? ' jm-c-miolo-fig' : '') + '">' + f.html + '</span>';
     return b;
   }
   function desenharResumoMem() {

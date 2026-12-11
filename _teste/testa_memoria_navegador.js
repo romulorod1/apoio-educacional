@@ -390,9 +390,28 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   await clicar(pag, '#jogos-testar-memoria');
   await esperar('o começar do teste', () => aberto(pag, 'modal-jogo-comecar'), Boolean, 5000);
   conf('o começar do teste avisa que nada fica salvo', /Nada fica salvo/.test(await texto(pag, '#mem-aviso-teste')), true);
-  await clicar(pag, '.jmc-tam[data-pares="3"]');
+  // as figuras (pizza, barra, cubos, sólido, planificação): 12 pares só de figura
+  await clicar(pag, '#mem-limpar');
+  for (const t of ['figura_fracao_5', 'solidos_5', 'planificacoes_5', 'volume_5']) await clicar(pag, '.jmc-tema[data-familia="' + t + '"]');
+  await clicar(pag, '.jmc-tam[data-pares="12"]');
   await jogar(pag);
-  const ids = await pag.evaluate(() => Array.from(document.querySelectorAll('#jm-mesa .jm-carta')).map(b => b.getAttribute('data-carta')));
+  /* A largura útil é a de dentro da borda da frente; a figura é a caixa do que está
+   * desenhado (a união das formas do svg, sem o traço). A carta para baixo também
+   * tem a frente montada: a medida não precisa virar. */
+  const figuras = await pag.evaluate(() => Array.from(document.querySelectorAll('#jm-mesa .jm-carta')).map(b => {
+    const fig = b.querySelector('.jm-figura svg');
+    if (!fig) return null;
+    const frente = b.querySelector('.jm-c-frente'), fr = frente.getBoundingClientRect(), borda = parseFloat(getComputedStyle(frente).borderLeftWidth) || 0;
+    let x0 = Infinity, x1 = -Infinity;
+    fig.querySelectorAll('circle, ellipse, rect, path').forEach(s => { if (s.classList.contains('jm-f-fio')) return; const r = s.getBoundingClientRect(); if (!r.width) return; x0 = Math.min(x0, r.left); x1 = Math.max(x1, r.right); });
+    return { tipo: (b._rotulo || '').split(' ')[0], razao: Math.round((x1 - x0) / (fr.width - 2 * borda) * 1000) / 1000 };
+  }).filter(Boolean));
+  const tiposDeFigura = Array.from(new Set(figuras.map(f => f.tipo))).sort();
+  const pequenas = figuras.filter(f => f.razao < 0.8);
+  if (pequenas.length) console.log('   figuras abaixo de 80%: ' + JSON.stringify(pequenas));
+  conf('as figuras ocupam 80% ou mais da largura útil da carta (' + figuras.length + ' figuras: ' + tiposDeFigura.join(', ') + '; a menor com ' +
+    (figuras.length ? Math.round(Math.min.apply(null, figuras.map(f => f.razao)) * 100) : 0) + '%)', [figuras.length >= 8, tiposDeFigura.length >= 3, pequenas.length], [true, true, 0]);
+  const ids = await pag.evaluate(() => Array.from(document.querySelectorAll('#jm-mesa .jm-carta')).map(b => b.getAttribute('data-carta')).slice(0, 6));
   for (let k = 0; k + 1 < ids.length; k += 2) {
     await clicar(pag, '#jm-c-' + ids[k]);
     await clicar(pag, '#jm-c-' + ids[k + 1]);
