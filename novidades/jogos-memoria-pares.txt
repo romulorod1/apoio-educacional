@@ -1,0 +1,3 @@
+Novo na aula: o Jogo da Memória, também para quem não tem baralho. O par vale o mesmo, como 1/2 e 0,5.
+Ele abre com o recomendado para o ano: um toque em Jogar e a partida começa.
+No fim, o resumo da aula fica atrás de um botão e vai para o relato num toque.
