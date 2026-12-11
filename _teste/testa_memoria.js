@@ -224,10 +224,14 @@ function algarismos(f) {
   return null;
 }
 const deSuperficie = (a, b) => algarismos(a) !== null && algarismos(a) === algarismos(b);
-/* O número escrito como a escola: sem ponto até 9.999, com ponto de 10.000 em diante. */
+/* O número escrito como a escola: ponto de milhar a partir de 1.000, em todo lugar. */
 function formatoEscolar(s) {
   const int = s.split(',')[0], valor = Number(int.replace(/\./g, ''));
-  return valor >= 10000 ? /^\d{1,3}(\.\d{3})+$/.test(int) : /^\d+$/.test(int);
+  return valor >= 1000 ? /^\d{1,3}(\.\d{3})+$/.test(int) : /^\d+$/.test(int);
+}
+/* Os números escritos num enunciado, como texto e como valor. */
+function numerosDoTexto(t) {
+  return (String(t).match(/\d+(?:\.\d{3})*(?:,\d+)?/g) || []).map(s => ({ s, v: rTxt(numero(s)) }));
 }
 
 /* O tabuleiro conferido do zero. Devolve a lista de defeitos (vazia se bom). */
@@ -264,6 +268,15 @@ function defeitosDoTabuleiro(tab, pedido) {
     if (c.face.k === 'prob' && c.face.t.split(/\s+/).length > 10) d.push('problema com mais de 10 palavras: ' + c.face.t);
     if (['num', 'dec'].includes(c.face.k) && !formatoEscolar(c.face.t)) d.push('número fora do formato: ' + c.face.t);
     if (c.face.k === 'expr' && /[×÷+−]/.test(c.face.t) && !c.face.t.split(' ').filter((x, i) => i !== 1).every(formatoEscolar)) d.push('conta fora do formato: ' + c.face.t);
+    if (c.face.k === 'qtd' && /^[\d.,]+ /.test(c.face.t) && !formatoEscolar(c.face.t.split(' ')[0])) d.push('medida fora do formato: ' + c.face.t);
+    if (c.face.k === 'prob') for (const x of numerosDoTexto(c.face.t)) {
+      if (!formatoEscolar(x.s)) d.push('enunciado fora do formato: ' + c.face.t);
+      for (const o of cartas) {
+        if (o === c || !vi.get(o) || kDe(o) === k) continue;
+        const ot = o.face.k === 'frac' ? o.face.n + '/' + o.face.d : o.face.t;
+        if (numeroAVista(o.face) === x.v || ot === x.s) d.push('o número ' + x.s + ' do enunciado "' + c.face.t + '" é a carta ' + ot + ' de outro par');
+      }
+    }
     if (c.nivel > pedido.nivelMax) d.push('nível ' + c.nivel + ' acima de ' + pedido.nivelMax);
     if (pedido.familias && !pedido.familias.includes(c.familia)) d.push('família fora: ' + c.familia);
     if (pedido.topicos && !pedido.topicos.includes(c.topico)) d.push('tópico fora: ' + c.topico);
@@ -449,6 +462,8 @@ const CERTOS = [
 ];
 const codigos = tab => [...new Set(M.conferirTabuleiro(tab).map(p => p.codigo))].sort();
 conf('controle positivo: o tabuleiro certo feito à mão passa', codigos(tabuleiroDeMao(CERTOS)), []);
+const PROB16 = { k: 'prob', t: '16 figurinhas divididas entre 4 amigos. Quantas para cada um?', conta: '16 ÷ 4' };
+conf('controle positivo: o mesmo problema sem 16 nem 4 × 4 na mesa passa', codigos(tabuleiroDeMao(CERTOS.slice(0, 4).concat([[PROB16, F.num('4'), 'problemas_5', 1], [F.expr('5 × 5'), F.num('25'), 'contas_5', 1]]))), []);
 const venenosDeMao = [
   ['3 × 4 e 6 × 2 no mesmo tabuleiro', tabuleiroDeMao(CERTOS.concat([[F.expr('3 × 4'), F.num('12'), 'contas_5', 1], [F.expr('6 × 2'), F.expr('24 ÷ 2'), 'contas_5', 1]])), ['chave_repetida', 'nao_concluivel']],
   ['1/2 e 0,5 com 50%', (() => { const t = tabuleiroDeMao(CERTOS); t.cartas.push({ id: 'c99', par: 'p1', face: F.pct('50%'), familia: 'porcentagem_5', topico: 'MAT05-06', nivel: 1 }); t.pedido.pares = 6; return t; })(),
@@ -463,10 +478,11 @@ const venenosDeMao = [
   ['três cartas de problema', tabuleiroDeMao(CERTOS.slice(0, 3).concat([
     [{ k: 'prob', t: '3 gatos. Quantas patas ao todo?', conta: '3 × 4' }, F.num('12'), 'problemas_5', 1],
     [{ k: 'prob', t: '4 times com 11 jogadores. Quantos jogadores?', conta: '4 × 11' }, F.num('44'), 'problemas_5', 1],
-    [{ k: 'prob', t: 'Tinha 25 balas e comeu 4. Quantas sobraram?', conta: '25 − 4' }, F.num('21'), 'problemas_5', 1]])), ['problemas_demais']],
+    [{ k: 'prob', t: 'Tinha 25 balas e comeu 6. Quantas sobraram?', conta: '25 − 6' }, F.num('19'), 'problemas_5', 1]])), ['problemas_demais']],
   ['superfície no nível 3', tabuleiroDeMao(CERTOS.concat([[F.dec('0,35'), F.pct('35%'), 'porcentagem_5', 3]]), { nivelMax: 3 }), ['superficie_no_nivel_alto']],
   ['tabuada fora das pedidas', tabuleiroDeMao([[F.expr('6 × 7'), F.num('42'), 'tabuada', 2], [F.expr('3 × 3'), F.num('9'), 'tabuada', 1]], { tabuadas: [6, 7], familias: ['tabuada'] }), ['tabuada_fora']],
-  ['cubo com bloco retangular', tabuleiroDeMao(CERTOS.concat([[F.solido('bloco'), F.texto('Bloco retangular'), 'solidos_5', 2]])), ['leitura_ambigua']]
+  ['cubo com bloco retangular', tabuleiroDeMao(CERTOS.concat([[F.solido('bloco'), F.texto('Bloco retangular'), 'solidos_5', 2]])), ['leitura_ambigua']],
+  ['o 16 do enunciado com 16 e 4 × 4', tabuleiroDeMao(CERTOS.slice(0, 4).concat([[PROB16, F.num('4'), 'problemas_5', 1], [F.expr('4 × 4'), F.num('16'), 'contas_5', 1]])), ['leitura_ambigua']]
 ];
 for (const [nome, tab, esperado] of venenosDeMao) {
   const obtido = codigos(tab);

@@ -75,7 +75,8 @@
   // ------------------------------------------------------------------ números em pt-BR
 
   function comPontos(s) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-  /* O número em pt-BR: vírgula decimal; o ponto de milhar só acima de 9.999.
+  /* O número em pt-BR: vírgula decimal; o ponto de milhar a partir de 1.000,
+   * igual em conta, resultado e medida ("1.000 − 290", "1.000 mL").
    * Só decimal finito; o resto é erro (a fração vai em face de fração). */
   function textoDoNumero(v) {
     if (typeof v === 'number') v = q(v);
@@ -89,7 +90,7 @@
     var s = String(neg ? -inteiro : inteiro);
     while (s.length <= casas) s = '0' + s;
     var ip = s.slice(0, s.length - casas), fp = s.slice(s.length - casas);
-    if (ip.length > 4) ip = comPontos(ip);
+    if (ip.length > 3) ip = comPontos(ip);
     return (neg ? '-' : '') + ip + (casas ? ',' + fp : '');
   }
   /* "12", "1000", "1.000", "12.345", "0,75" para fração exata; null se não for. */
@@ -220,6 +221,8 @@
     // a magnitude ingênua: o número que a criança lê na carta
     if (x.dim === 'n' && f.k !== 'pct' && f.k !== 'texto') mais('mag:' + qTexto(x.v));
     if ((f.k === 'pct' || f.k === 'qtd') && x.mostrado) mais('mag:' + qTexto(x.mostrado));
+    // os números do enunciado: "16 figurinhas entre 4 amigos" não divide a mesa com "16" nem "4 × 4"
+    if (f.k === 'prob') (String(f.t).match(/\d+(?:\.\d{3})*(?:,\d+)?/g) || []).forEach(function (s) { var v = lerNumero(s); if (v) mais('mag:' + qTexto(v)); });
     if (x.dim === 'solido' && PARECIDOS[x.v]) mais('solido:' + PARECIDOS[x.v]);
     // o relógio lido com os ponteiros trocados (3:00 vira 12:15)
     if (f.k === 'fig' && f.fig === 'relogio' && f.m % 5 === 0) mais('hora:' + (((f.m / 5) % 12) * 60 + (f.h % 12) * 5));
@@ -860,17 +863,21 @@
     // acima da capacidade da seleção, o erro sai já (sem montar nada)
     var cap = capacidadeDoPedido(p);
     if (n > cap) throw Object.assign(erroDeJogada('poucos_pares', 'só cabem ' + cap + ' pares sem ambiguidade, e foram pedidos ' + n), { achados: cap, pedidos: n });
+    var todasAsFilas = [];
     for (var t = 0; t < TENTATIVAS_DE_MONTAR && melhor.length < n; t++) {
       filas = p.familias.map(function (f) { return filaDaFamilia(f, al, p.nivelMax, p.opcoes); });
+      todasAsFilas = todasAsFilas.concat(filas);
       var sel = escolherEmVoltas(filas, n, al);
       if (sel.length > melhor.length) melhor = sel;
     }
     if (melhor.length < n) {
-      // as voltas não bastaram: a busca exata, na ordem das voltas (famílias intercaladas)
+      // as voltas não bastaram: a busca exata sobre os candidatos de TODAS as
+      // tentativas (a última sozinha pode ter sorteado só problemas cujos
+      // números do enunciado batem com outra carta), famílias intercaladas
       var intercalada = [], resta = true;
       for (var i = 0; resta; i++) {
         resta = false;
-        filas.forEach(function (fila) { if (i < fila.length) { intercalada.push(fila[i]); resta = true; } });
+        todasAsFilas.forEach(function (fila) { if (i < fila.length) { intercalada.push(fila[i]); resta = true; } });
       }
       var achou = buscarConjunto(intercalada, n);
       if (achou.pares.length > melhor.length) melhor = achou.pares;
