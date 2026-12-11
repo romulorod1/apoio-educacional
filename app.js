@@ -40240,13 +40240,22 @@
   function lerUltimasMemoria(alunoId) {
     try { var l = JSON.parse(localStorage.getItem(PREFIXO_ULTIMAS_MEMORIA + alunoId) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
   }
+  /* O que a recomendação lê de uma partida: com dois jogadores, o ritmo da
+   * criança (os pares e as tentativas do aluno) vai à parte, para a sugestão
+   * não usar a soma da mesa. */
+  function ultimaDaPartidaMem(p, r) {
+    var aluno = p.alunoId;
+    return { id: p.id, completa: r.completa, tentativas: r.tentativas, paresNoTabuleiro: r.paresNoTabuleiro, config: { nivelMax: r.config.nivelMax },
+      jogadores: p.estado.jogadores.length,
+      crianca: { pares: (r.paresPorJogador && r.paresPorJogador[aluno]) || 0, tentativas: (r.tentativasPorJogador && r.tentativasPorJogador[aluno]) || 0 } };
+  }
   /* As últimas partidas (até 5, a mais recente primeiro), uma vez por partida. */
   function registrarUltimaMemoria(p) {
     if (!p || p.teste || p.registrada) return;
     try {
       var r = Memoria.resumoDaPartida(p.estado);
       var l = lerUltimasMemoria(p.alunoId).filter(function (x) { return x.id !== p.id; });
-      l.unshift({ id: p.id, completa: r.completa, tentativas: r.tentativas, paresNoTabuleiro: r.paresNoTabuleiro, config: { nivelMax: r.config.nivelMax } });
+      l.unshift(ultimaDaPartidaMem(p, r));
       localStorage.setItem(PREFIXO_ULTIMAS_MEMORIA + p.alunoId, JSON.stringify(l.slice(0, 5)));
       p.registrada = true;
     } catch (e) { /* sem armazenamento: a recomendação fica com a do ano */ }
@@ -41731,7 +41740,7 @@
       })));
       corpo.push(el('p', { class: 'jm-res-aviso', texto: r.aviso }));
     }
-    var rec = Memoria.recomendacao({ ano: null, ultimas: [{ completa: r.completa, tentativas: r.tentativas, paresNoTabuleiro: r.paresNoTabuleiro, config: { nivelMax: r.config.nivelMax } }] });
+    var rec = Memoria.recomendacao({ ano: null, ultimas: [ultimaDaPartidaMem(p, r)] });
     if (rec.sugestao && !teste) {
       var s = rec.sugestao, aceita = !!p.sugestaoAceita;
       corpo.push(el('div', { class: 'jm-res-sugestao', id: 'jm-res-sugestao' }, [
