@@ -6084,6 +6084,7 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
   --jogo-mem-vagalume: #FFE27A; --jogo-mem-vagalume-luz: rgba(255, 226, 122, .55);
   --jogo-mem-halo: rgba(255, 226, 122, .22); --jogo-mem-halo-borda: #FFE27A;
   --jogo-mem-raio: 16px; --jogo-mem-borda: 3px; --jogo-mem-espessura: 6px;
+  --jogo-mem-curva-sai: cubic-bezier(.2, .8, .2, 1); --jogo-mem-curva-vira: cubic-bezier(.45, .05, .3, 1);
 }
 #modal-jogo-memoria { padding: 0; background: var(--jogo-mem-fundo); }
 #modal-jogo-memoria .jm {
@@ -6120,9 +6121,9 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-c-chao { position: absolute; left: 6%; right: 6%; bottom: -7%; height: 16%; border-radius: 50%; background: var(--jogo-mem-sombra-carta); filter: blur(5px); }
 #modal-jogo-memoria .jm-c-pose, #modal-jogo-memoria .jm-c-salto, #modal-jogo-memoria .jm-c-in { position: absolute; inset: 0; }
 /* a carta aberta cresce por cima das vizinhas, mas o toque vale pela caixa dela: a vizinha coberta continua tocável */
-#modal-jogo-memoria .jm-c-pose { transform-origin: inherit; transition: transform 220ms cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+#modal-jogo-memoria .jm-c-pose { transform-origin: inherit; transition: transform 220ms var(--jogo-mem-curva-sai); pointer-events: none; }
 #modal-jogo-memoria .jm-c-salto, #modal-jogo-memoria .jm-c-in { transform-style: preserve-3d; }
-#modal-jogo-memoria .jm-c-in { transition: transform 300ms cubic-bezier(.45, .05, .3, 1); }
+#modal-jogo-memoria .jm-c-in { transition: transform 300ms var(--jogo-mem-curva-vira); }
 #modal-jogo-memoria .jm-carta.virada .jm-c-in { transform: rotateY(180deg); transition-duration: 380ms; }
 #modal-jogo-memoria .jm-carta.tocada .jm-c-pose { transform: translateY(3px) scale(.97); transition-duration: 90ms; }
 #modal-jogo-memoria .jm-carta.aberta .jm-c-pose { transform: scale(var(--jm-cresce)); }

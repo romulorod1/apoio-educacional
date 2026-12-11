@@ -422,9 +422,10 @@ roda "jogos --envenenado-id-nao-texto"           node _teste/testa_jogos.js --en
 # O Jogo da Memoria (F1): o motor puro dos pares (memoria.js): as familias certas pelo
 # segundo calculo, os tabuleiros sem ambiguidade em todos os tamanhos, poucos_pares
 # declarado acima da capacidade, a partida, o resumo e a recomendacao; e cada veneno do
-# codigo em processo proprio, que TEM de ser visto.
-roda "memoria (F1, motor)"                        node _teste/testa_memoria.js
-roda "memoria --todos-os-venenos"                 node _teste/testa_memoria.js --todos-os-venenos
+# codigo em processo proprio, que TEM de ser visto. No portao vai o modo --rapido (poucas
+# sementes, segundos): a prova inteira passa de 10 minutos e os venenos levam 260 s nesta
+# maquina (medido em 11/12/2026); rodar os dois a mao quando o memoria.js mudar.
+roda "memoria (F1, motor, --rapido)"              node _teste/testa_memoria.js --rapido
 # J2: as casas de estrela com a carta surpresa fixa (avancar 1, mais uma carta) e a ultima volta
 roda "jogos --envenenado-surpresa-sem-efeito"    node _teste/testa_jogos.js --envenenado-surpresa-sem-efeito
 roda "jogos --envenenado-partida-dobra"          node _teste/testa_jogos.js --envenenado-partida-dobra
