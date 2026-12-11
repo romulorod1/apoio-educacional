@@ -40183,9 +40183,11 @@
   var CHAVE_MEMORIA_VISTA = 'jogo-memoria-visto';
   var ANO_PADRAO_DA_MEMORIA = '05';
   /* Os tempos da especificação (seções 7 e 9.2), em ms. */
-  var MEM = { vira: 380, volta: 300, segunda: 60, toque: 90, estalo: 140, encontro: 300, voo: 380, acende: 250, livre: 520, assenta: 520,
+  var MEM = { vira: 300, volta: 300, segunda: 60, toque: 90, estalo: 140, encontro: 300, voo: 380, acende: 250, livre: 520, assenta: 520,
     pausaErro: 200, lerErro: 2400, lerErroLongo: 3600, halo: 1600, vooDica: 400, festa: 1600, festaMenos: 600, convite: 8000,
-    distribui: 260, entre: 45, entreMuitas: 28, espiada: 2000, onda: 30, troca: 150, acendeParceira: 1500, fala: 4200, feliz: 1200 };
+    distribui: 260, entre: 45, entreMuitas: 28, espiada: 2000, onda: 30, troca: 150, acendeParceira: 1500, fala: 4200, feliz: 1200,
+    // a virada é de 300 ms (a regra da pesquisa, de 250 a 350); a trava do toque no acerto encolhe na mesma proporção (520 x 300 / 380)
+    travaPar: 410 };
   var NIVEIS_DA_MEMORIA = [[1, 'Primeiros passos'], [2, 'Do ano'], [3, 'Desafio']];
   var QUEM_JOGA_NA_MEMORIA = [['sozinho', 'Sozinho'], ['professora', 'Com a professora'], ['convidado', 'Com um convidado']];
   var FRASES_DO_PAR = ['Valem o mesmo.', 'Fechou.', 'Essa você guardou bem.', 'Mais uma acesa.'];
@@ -41480,7 +41482,7 @@
     var ida = menos ? MEM.troca : MEM.vira;
     j.segurar = l.cartas.slice();
     girarCarta(l.cartas[1]);
-    j.travaAte = Date.now() + (menos ? 200 : MEM.livre);
+    j.travaAte = Date.now() + (menos ? 200 : MEM.travaPar);
     calarMem();
     var fala = falaDoPar(l);
     if (menos) {

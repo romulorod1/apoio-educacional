@@ -6124,14 +6124,14 @@ body.modo-celular #modal-jogos .jg-modal { height: 100%; max-height: 100%; max-w
 #modal-jogo-memoria .jm-c-pose { transform-origin: inherit; transition: transform 220ms var(--jogo-mem-curva-sai); pointer-events: none; }
 #modal-jogo-memoria .jm-c-salto, #modal-jogo-memoria .jm-c-in { transform-style: preserve-3d; }
 #modal-jogo-memoria .jm-c-in { transition: transform 300ms var(--jogo-mem-curva-vira); }
-#modal-jogo-memoria .jm-carta.virada .jm-c-in { transform: rotateY(180deg); transition-duration: 380ms; }
+#modal-jogo-memoria .jm-carta.virada .jm-c-in { transform: rotateY(180deg); transition-duration: 300ms; }
 #modal-jogo-memoria .jm-carta.tocada .jm-c-pose { transform: translateY(3px) scale(.97); transition-duration: 90ms; }
 #modal-jogo-memoria .jm-carta.aberta .jm-c-pose { transform: scale(var(--jm-cresce)); }
 #modal-jogo-memoria .jm-carta.erro.e1 .jm-c-pose { transform: scale(var(--jm-cresce)) rotate(-2.2deg); }
 #modal-jogo-memoria .jm-carta.erro.e2 .jm-c-pose { transform: scale(var(--jm-cresce)) rotate(2deg); }
 #modal-jogo-memoria .jm-carta.achada .jm-c-pose { transform: scale(.955); }
 #modal-jogo-memoria .jm-carta.achada .jm-c-chao { opacity: .35; }
-#modal-jogo-memoria .jm-c-salto.gira { animation: jm-gira 380ms cubic-bezier(.45, .05, .3, 1); }
+#modal-jogo-memoria .jm-c-salto.gira { animation: jm-gira 300ms cubic-bezier(.45, .05, .3, 1); }
 @keyframes jm-gira { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 #modal-jogo-memoria .jm-c-salto.estalo { animation: jm-estalo 300ms cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes jm-estalo { 0% { transform: scale(1); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
