@@ -55,3 +55,19 @@ Regras novas do manifesto:
 - Só entra modelo com licença de uso comercial lida na fonte. O FLUX.2 klein 9B é não comercial: fora.
 - O bruto fica guardado fora do commit; o commit leva só o arquivo de entrega.
 - Texto, placa e número nunca vêm do modelo.
+
+## No app desde a F4 do Jogo da Memória (10/12/2026, ramo `jogos/memoria-pares`)
+
+As duas pinturas vêm da F3 (Clareira dos Vagalumes): especificação em `agents-comms-coordination/design/jogos/memoria/conceitos/ESPECIFICACAO.md`, seção 11, e o registro das chamadas em `conceitos/arte/registro.jsonl`, na pasta de coordenação do Drive. Copiadas sem mudança; o SHA-256 foi conferido na cópia.
+
+| asset | arquivo no app | origem | licença | peso e memória | SHA-256 |
+|---|---|---|---|---|---|
+| cenário da Clareira, paisagem | `arte/memoria-clareira-paisagem.webp` (1280 x 800), no cache do service worker | gerado por IA em 10/12/2026 às 22:51: Cloudflare Workers AI, modelo `@cf/black-forest-labs/flux-2-klein-4b`, com o esboço `clareira-p4.png` como única referência (desenhado por script, `ferramentas/esboco_clareira.py`, sem IA); prompt de edição no arquivo `clareira_noite2.txt`, citado pelo registro, e na cópia `clareira_noite_paisagem_final.txt`, citada pela especificação (o texto dos dois é igual, conferido em 10/12/2026); escolhido entre 6 candidatos; convertido para WebP qualidade 80. Linha `clareira_p_f.png` do registro: HTTP 200, 109,55 neurons | a do cenário da Trilha, acima: modelo Apache 2.0 (lida em 02/12/2026, **não relida nesta rodada**); o Workers AI trata a saída como conteúdo do cliente; os termos proíbem apresentar a saída como inteiramente feita por humano, e a janela de começar mostra "Cenário ilustrado com ajuda de IA."; protegibilidade por direito autoral: decisão do dono | 105.610 bytes; 4,1 MB decodificada | `80e48553457e9918db4724bcf7fa08325b148b4b29fd596ceb0391c61a8f158c` |
+| o bruto da paisagem | `conceitos/arte/brutos/clareira_p_f.png` (fora do commit) | idem, antes da conversão | idem | 784.056 bytes | `cfc9d6041e4a9aca8d3ce742d32e727bea30e9c4a59bcdad0e6fe0bbc78edbc9` |
+| cenário da Clareira, retrato | `arte/memoria-clareira-retrato.webp` (800 x 1280), no cache do service worker | idem, em 10/12/2026 às 22:52, com o esboço `clareira-r4.png` e o prompt `clareira_noite_retrato.txt`; escolhido entre 2 candidatos. Linha `clareira_r_b.png` do registro: HTTP 200, 109,55 neurons | idem | 110.028 bytes; 4,1 MB decodificada | `47c0d1a442fdf2d4e154b0b4fa48eb8f1d34b86e094b5fa58d5f2f1d6a1690a5` |
+| o bruto do retrato | `conceitos/arte/brutos/clareira_r_b.png` (fora do commit) | idem | idem | 780.656 bytes | `be5fb71228e2e68834d544918997bc355a501030723654d296afea865b3712c7` |
+| varal, lanternas, verso da carta, selos, figuras das cartas (pizza, barra, cubinhos, sólidos, planificações, relógio), Lume | gerados no `app.js` (SVG) e no `styles.css` | portados do protótipo da F3 e desenhados no código; o bloco retangular, o prisma e as planificações do bloco, da pirâmide, do prisma, do cilindro e do cone foram desenhados na F4, no mesmo traço | do projeto | sem arquivo | |
+| raposa e coruja das fichas | `bustoMem` no `app.js` | os bichos da Trilha, no pedestal do papel | do projeto | sem arquivo | |
+| sons da Memória (virar, voltar, distribuir, lanterna, "ainda não", dica) | Web Audio no `app.js` (`SONS_DO_JOGO.mem*`) | sintetizados no aparelho | sem arquivo | | |
+
+Só uma pintura vai à tela por vez (a da orientação do aparelho); as duas ficam no cache para a Memória abrir sem sinal.

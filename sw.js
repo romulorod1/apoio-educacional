@@ -233,6 +233,12 @@ var ARQUIVOS = [
    * de 341 kB (gerada com IA, origem e licença em docs/game-studio/design-system/
    * ASSET_MANIFEST.md). Fora da lista, a Trilha sem sinal abriria sem o mundo. */
   './arte/trilha-mundo-paisagem.webp',
+  /* O Jogo da Memória (F1 e F4): o motor dos pares e as duas pinturas da
+   * clareira (WebP de 106 e 110 kB, geradas com IA, origem e licença no
+   * ASSET_MANIFEST.md). Fora da lista, a Memória sem sinal não abriria. */
+  './memoria.js',
+  './arte/memoria-clareira-paisagem.webp',
+  './arte/memoria-clareira-retrato.webp',
   './app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
