@@ -2,7 +2,7 @@
 
 Data: 10/12/2026. Frente F3. Para o executor da F4 (tela e integração). Cópia da especificação da pasta de coordenação, revisada em 11/12/2026 para o que foi de fato implementado (seção 0). A escolha do conceito está em `03-DIRECOES-VISUAIS.md`.
 
-**Onde estão os arquivos citados.** Os caminhos com barra invertida (`img\`, `prototipo\`, `ferramentas\`, `arte\`) são relativos à pasta da F3 no Drive do dono: `agents-comms-coordination\design\jogos\memoria\conceitos\`. Não estão no repositório, de propósito (o protótipo, as ferramentas de medida e os brutos da pintura). Os lado a lado e a partida vencedora foram copiados para `evidence/conceito-*.png`; as pinturas entregues estão em `arte/` na raiz do repositório.
+**Onde estão os arquivos citados.** Os caminhos com barra invertida (`img\`, `prototipo\`, `ferramentas\`, `arte\`) são relativos à pasta da F3 no Drive do dono: `agents-comms-coordination\design\jogos\memoria\conceitos\`. Não estão no repositório, de propósito (o protótipo, as ferramentas de medida e os brutos da pintura). Os lado a lado e a partida vencedora foram copiados para `evidence/conceito-*.jpg`; as pinturas entregues estão em `arte/` na raiz do repositório.
 
 ## 0. O que mudou na implementação (revisão de 11/12/2026)
 

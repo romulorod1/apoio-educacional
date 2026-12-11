@@ -1,6 +1,6 @@
 # 03. Três conceitos de arte e a escolha
 
-Frente F3, 10/12/2026. Fonte: a comparação da direção de arte, `COMPARACAO.md`, na pasta de coordenação do Drive do dono (`agents-comms-coordination\design\jogos\memoria\conceitos\`). As imagens dos três conceitos e o protótipo (`prototipo\index.html`) ficaram lá; aqui estão só os lado a lado e a partida vencedora (`evidence/conceito-*.png`).
+Frente F3, 10/12/2026. Fonte: a comparação da direção de arte, `COMPARACAO.md`, na pasta de coordenação do Drive do dono (`agents-comms-coordination\design\jogos\memoria\conceitos\`). As imagens dos três conceitos e o protótipo (`prototipo\index.html`) ficaram lá; aqui estão só os lado a lado e a partida vencedora (`evidence/conceito-*.jpg`).
 
 **FATO:** são conceitos fotografados em emulação, num protótipo só. **AVALIAÇÃO:** as notas, de uma avaliadora, sobre imagem parada. Nenhum aluno viu estas telas.
 
@@ -52,11 +52,11 @@ A comparação foi feita com os três em vetor. A coordenação olhou a Clareira
 
 | imagem | o que mostra |
 |---|---|
-| `evidence/conceito-lado-a-lado-partida-1280x800.png` | vetor e pintura, tablet deitado |
-| `evidence/conceito-lado-a-lado-partida-800x1280.png` | vetor e pintura, tablet em pé |
-| `evidence/conceito-lado-a-lado-12pares-1280x800.png` | vetor e pintura com 12 pares |
-| `evidence/conceito-lado-a-lado-cinza-1280x800.png` | os dois em cinza (a hierarquia continua) |
-| `evidence/conceito-clareira-partida-1280x800.png` | a partida vencedora, já pintada, no protótipo |
+| `evidence/conceito-lado-a-lado-partida-1280x800.jpg` | vetor e pintura, tablet deitado |
+| `evidence/conceito-lado-a-lado-partida-800x1280.jpg` | vetor e pintura, tablet em pé |
+| `evidence/conceito-lado-a-lado-12pares-1280x800.jpg` | vetor e pintura com 12 pares |
+| `evidence/conceito-lado-a-lado-cinza-1280x800.jpg` | os dois em cinza (a hierarquia continua) |
+| `evidence/conceito-clareira-partida-1280x800.jpg` | a partida vencedora, já pintada, no protótipo |
 
 Com a pintura, a nota de qualidade artística sobe de 4 para 5 e a de desempenho continua 4 (saem dois filtros SVG, entra uma imagem de 4,1 MB decodificada). O vencedor não muda. O contraste do verso contra o chão pintado só passa de 3:1 com o véu de CSS de 40% (MEDIDO; `04-ESPECIFICACAO.md`, seção 10). Por causa da pintura, a janela de começar leva "Cenário ilustrado com ajuda de IA." Arquivos, prompts, custo (887,08 neurons em 8 chamadas) e licença: `04-ESPECIFICACAO.md`, seções 6 e 11, e `../../design-system/ASSET_MANIFEST.md`.
 
