@@ -9,7 +9,7 @@ description: Ponto de entrada para qualquer tarefa nos jogos pedagógicos do NW 
 Primeira leitura de qualquer sessão que vai mexer em jogo do NW. Não carregue as outras skills todas: este roteador diz quais.
 
 ## Primeiro, o estado real
-1. `git fetch` e `git log origin/main`: o que já entrou (J1 a J6 em 02/12/2026; depois a revisão do tabuleiro #264, o ritmo #265, o mundo em aquarela #266, o game polish #267, a integridade pedagógica #268 e a carta-surpresa com a auditoria #269). O Jogo da Memória (Clareira dos Vagalumes) vem no PR do ramo `jogos/memoria-pares` (motor `memoria.js`, a tela no `app.js`; estado em `games/jogo-da-memoria/README.md`).
+1. `git fetch` e `git log origin/main`: o que já entrou (J1 a J6 em 02/12/2026; depois a revisão do tabuleiro #264, o ritmo #265, o mundo em aquarela #266, o game polish #267, a integridade pedagógica #268 e a carta-surpresa com a auditoria #269). O Jogo da Memória (Clareira dos Vagalumes) veio no PR #274 (ramo `jogos/memoria-pares`) (motor `memoria.js`, a tela no `app.js`; estado em `games/jogo-da-memoria/README.md`).
 2. `docs/game-studio/WORK_STATUS.md` (onde parou) e `docs/game-studio/ROADMAP.md` (o que vem, P0 a P3, e as decisões abertas).
 3. A coordenação do projeto, fora do repositório: `00-LEIA-PRIMEIRO.md`, `design\PRINCIPIOS.md`, `design\jogos\` (no Drive H: do dono). Ela manda mais que estas skills.
 

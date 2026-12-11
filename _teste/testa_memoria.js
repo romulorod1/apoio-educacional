@@ -740,6 +740,8 @@ secao('5. Resumo e recomendação');
   const dupla = M.recomendacao({ ano: '05', ultimas: [Object.assign(ult(10, 6, 2), { jogadores: 2, crianca: { pares: 2, tentativas: 8 } })] }).sugestao;
   conf('com dois jogadores, a sugestão olha o ritmo da criança (2 pares em 8 tentativas = 24 para 6 pares: descer), não as 10 da mesa (que diriam subir)',
     [dupla && dupla.tipo, dupla && /^Na última partida, a criança achou 2 pares em 8 tentativas/.test(dupla.texto)], ['descer', true]);
+  const sorte = [[1, 1], [1, 2], [0, 3]].map(([pp, tt]) => M.recomendacao({ ano: '05', ultimas: [Object.assign(ult(6, 6, 2), { jogadores: 2, crianca: { pares: pp, tentativas: tt } })] }).sugestao);
+  conf('com dois jogadores, criança com menos de 2 pares (ou de um terço da mesa) não leva sugestão: um par de sorte não vira subir', sorte, [null, null, null]);
   conf('a configuração inicial de nenhum ano é nível 3 com 10 ou 12 pares', Object.values(M.RECOMENDADO).filter(r => r.nivelMax === 3 && r.pares >= 10), []);
   conf('montarTabuleiro aceita o nível 3 com 12 pares quando pedido', M.montarTabuleiro({ ano: '05', pares: 12, nivelMax: 3, semente: 1 }).cartas.length, 24);
   // o relato nunca vira nota

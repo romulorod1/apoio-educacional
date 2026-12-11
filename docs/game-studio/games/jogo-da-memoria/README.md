@@ -41,6 +41,7 @@ A numeração segue a da Trilha (`../trilha-de-cartas/README.md`), só com o que
 | o motor: API, famílias, integridade | `MOTOR.md` |
 | a implementação: arquitetura, corrida, estado salvo, temas | `05-IMPLEMENTACAO.md` |
 | as provas, os números e o que não foi provado | `06-TESTES-E-EVIDENCIAS.md` |
+| as duas revisões, a matriz e a dívida registrada | `07-REVISAO-FINAL.md` |
 | revisão final (matriz e achados da F5) | ainda não escrita: a coordenação escreve o 07 depois da revisão independente |
 | o roteiro da primeira partida com a professora | `08-PLAYTEST-PROFESSORA.md` |
 | imagens | `evidence/` (prints da tela com a aluna sintética "Ana Teste" e a professora sintética "Nath"; imagens dos conceitos da F3) |

@@ -23,7 +23,7 @@ Do `Memoria.recomendacao` (`memoria.js`) e da tela do resumo do Jogo da Memória
 7. **Nunca o nível 3 com 10 ou 12 pares** na sugestão (nem para descer de 12 para 10 no nível 3). A professora ainda pode escolher; o motor aceita.
 8. **Só texto, transparente:** "A última partida teve 8 tentativas para 6 pares; com memória perfeita, a referência é de cerca de 9,2. Sugestão: subir para 8 pares." Com um botão para usar na próxima; nada muda sozinho, nada muda no meio da partida.
 9. **As últimas partidas ficam no aparelho** (as 5 mais recentes, sem dado novo na nuvem); o modo teste não conta.
-10. **O que não entra na conta:** dicas, erros de memória por jogador, quem ganhou. Com dois jogadores, a sugestão usa só as jogadas da criança (pares e tentativas dela, levados à escala da mesa); se a criança não achou nenhum par, não há sugestão.
+10. **O que não entra na conta:** dicas, erros de memória por jogador, quem ganhou. Com dois jogadores, a sugestão usa só as jogadas da criança (pares e tentativas dela, levados à escala da mesa); com menos de 2 pares da criança (ou de um terço da mesa), não há sugestão: um par de sorte não vira "subir" (revisão F5c, M10).
 
 ## Critérios
 - Prova do motor: a recomendação de cada ano, a sugestão de subir e de descer, e nunca o nível 3 com 10 ou 12 pares.

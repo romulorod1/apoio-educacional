@@ -1358,7 +1358,8 @@
       // com a professora jogando junto, conta o ritmo da criança (tentativas por par dela), não a soma da mesa
       var cr = ultima.crianca;
       if (cr && inteiro(cr.tentativas, 0, 100000) && inteiro(cr.pares, 0, TETO_DE_PARES) && ultima.jogadores > 1) {
-        if (cr.pares < 1) return { ano: ano, config: config, sugestao: null };
+        // pouco para extrapolar: um par de sorte não vira 'subir' (revisão F5c, M10); pelo menos 2 pares e um terço da mesa
+        if (cr.pares < Math.max(2, Math.ceil(n / 3))) return { ano: ano, config: config, sugestao: null };
         tentativas = cr.tentativas * n / cr.pares;
         conta = 'Na última partida, a criança achou ' + plural(cr.pares, 'par', 'pares') + ' em ' + plural(cr.tentativas, 'tentativa', 'tentativas') +
           ', o ritmo de cerca de ' + decimal(Math.round(tentativas * 10) / 10) + ' tentativas para ' + plural(n, 'par', 'pares') + '; com memória perfeita, a referência é de cerca de ' + decimal(ref) +

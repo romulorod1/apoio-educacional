@@ -63,4 +63,9 @@ O jogo inteiro, os vídeos (webm) e a folha de quadros da virada, do acerto, do 
 
 ## Depois da revisão
 
-**[A COORDENAÇÃO COMPLETA ESTA SEÇÃO: os números da prova inteira do motor rodada em segundo plano (mesas, sementes, tempo), o resultado da revisão independente (REVISAO_F5) e do polimento (F5b, `jogos/memoria-polish`), as provas rodadas de novo depois deles, e a troca dos prints de `evidence/` pelos polidos, se for o caso.]**
+- **Prova inteira do motor** (commit `b5c7901`, motor da matriz de conflitos e da reserva): 1.343.900 tabuleiros em 10.998 combinações (família, nível, tamanho), 14.740 `poucos_pares` declarados acima da capacidade, 1.682 reservas conferidas nas duas contas, em 1.059 s; 111 passaram, 0 falharam. Venenos de código (`--todos-os-venenos`): 11 vistos, 0 não vistos. Controle: a tabela de conflitos acusa 1.679 conflitos no motor de `f2b91bd` e zero no consertado.
+- **Revisões:** F5 reprovou (75,5, falha crítica C1); a F5c, diferencial, aprovou com consertos (86,5, nenhuma falha crítica). Detalhe em `07-REVISAO-FINAL.md`.
+- **Polimento (F5b)** juntado: a prova de navegador passou de 60 para 88 verificações; as novas falham no código anterior (60 passaram e 22 falharam na cópia de `7a905f5`). A3 medido com 0 px² de cobertura nas três medidas com 12 pares.
+- **Depois de juntar tudo** (cabeça do PR #274): Memória no navegador 88/0, Trilha no navegador 99/0, motor `--rapido` 112/0. Os consertos de N1, B6 e M10 entraram com caso próprio na prova, que falha no código anterior (controle: 86 passaram e 2 falharam).
+- **Prints** de `evidence/` trocados pelos polidos (`tela-01` a `tela-07`).
+- **CI:** o job `motor-memoria-inteiro` roda a prova inteira e os venenos quando o PR mexe no `memoria.js`, na prova ou no `banco/topicos/matematica.json`.
