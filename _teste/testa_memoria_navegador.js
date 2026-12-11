@@ -282,6 +282,14 @@ const pressionado = (pag, sel) => pag.evaluate(s => Array.from(document.querySel
   p = await partida(pag);
   conf('o resumo: os pares, as tentativas com a referência do acaso, a duração e os temas', [/6 de 6/.test(await texto(pag, '#jm-res-pares')),
     /Com memória perfeita, 6 pares dão cerca de 9,2 tentativas/.test(await texto(pag, '#jm-res-tentativas')), !!(await texto(pag, '#jm-res-duracao')), !!(await texto(pag, '#jm-res-temas'))], [true, true, true, true]);
+  const temasDosBotoes = await pag.evaluate(a => {
+    const vistos = [], salvo = JSON.parse(localStorage.getItem('jogo-memoria:' + a));
+    salvo.estado.tabuleiro.cartas.forEach(c => { const t = Memoria.familia(c.familia).tema; if (vistos.indexOf(t) < 0) vistos.push(t); });
+    return vistos;
+  }, AULA).catch(e => { console.log('    (não li o tabuleiro salvo: ' + e.message + ')'); return null; });
+  const linhaTemas = await texto(pag, '#jm-res-temas');
+  conf('a linha Temas usa o nome dos botões da janela de começar (nenhum título do banco)',
+    !!temasDosBotoes && temasDosBotoes.length > 0 && temasDosBotoes.every(t => linhaTemas.indexOf(t) >= 0) && !/primeiros passos|a mesma ideia|mesmo denominador/.test(linhaTemas), true);
   conf('os pares que pediram mais tentativas, com o aviso de que não é diagnóstico', [await existe(pag, '#jm-res-revisar'), /não é diagnóstico|não são diagnóstico|não diagnostica/i.test(await texto(pag, '#jm-resumo'))], [true, true]);
   const sugerido = await pag.evaluate(() => document.querySelector('#jm-res-texto').value);
   conf('o texto sugerido para o relato é o do motor', /^Jogamos a Memória de /.test(sugerido), true);

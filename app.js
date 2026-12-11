@@ -41661,7 +41661,13 @@
     linhas.push(linha('Tentativas', plural(r.tentativas, 'tentativa', 'tentativas') + '. Com memória perfeita, ' + plural(r.paresNoTabuleiro, 'par dá', 'pares dão') + ' cerca de ' +
       String(r.referenciaDeTentativas).replace('.', ',') + ' tentativas: errar faz parte do jogo.', 'jm-res-tentativas'));
     linhas.push(linha('Duração', r.duracao || 'não medida', 'jm-res-duracao'));
-    linhas.push(linha('Temas', juntarComEMem(r.topicos) + '.', 'jm-res-temas'));
+    // os temas com o nome dos botões que ela marcou na janela de começar (não o título do banco)
+    var temasNaMesa = [];
+    e.tabuleiro.cartas.forEach(function (c) {
+      var f = Memoria.familia(c.familia), t = f && f.tema ? f.tema : c.familia;
+      if (temasNaMesa.indexOf(t) < 0) temasNaMesa.push(t);
+    });
+    linhas.push(linha('Temas', juntarComEMem(temasNaMesa) + '.', 'jm-res-temas'));
     if (r.dicas) linhas.push(linha('Dicas pedidas', String(r.dicas), 'jm-res-dicas'));
     if (e.jogadores.length > 1) {
       linhas.push(linha('Por jogador', e.jogadores.map(function (jog) { return jog.nome + ', ' + plural(r.paresPorJogador[jog.id] || 0, 'par', 'pares') + ' em ' + plural(r.tentativasPorJogador[jog.id] || 0, 'tentativa', 'tentativas'); }).join('; ') + '.', 'jm-res-jogadores'));
